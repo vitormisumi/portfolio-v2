@@ -13,7 +13,9 @@ const t = content[lang].contact;
   <div class="container">
     <header class="section-head">
       <p class="section-label">{t.label}</p>
-      <h2 class="section-title" id="contact-title">{t.title}</h2>
+      <h2 class="section-title" id="contact-title">
+        {t.title}
+      </h2>
       <p class="section-intro">{t.intro}</p>
     </header>
 
@@ -29,14 +31,16 @@ const t = content[lang].contact;
         <input
           type="checkbox"
           name="botcheck"
-          style="display:none"
+          style="display: none"
           tabindex="-1"
           autocomplete="off"
           aria-hidden="true"
         />
 
         <div class="form-field">
-          <label class="form-label" for="contact-name">{t.form.name}</label>
+          <label class="form-label" for="contact-name">
+            {t.form.name}
+          </label>
           <input
             class="form-input"
             id="contact-name"
@@ -49,7 +53,9 @@ const t = content[lang].contact;
         </div>
 
         <div class="form-field">
-          <label class="form-label" for="contact-email">{t.form.email}</label>
+          <label class="form-label" for="contact-email">
+            {t.form.email}
+          </label>
           <input
             class="form-input"
             id="contact-email"
@@ -62,17 +68,22 @@ const t = content[lang].contact;
         </div>
 
         <div class="form-field">
-          <label class="form-label" for="contact-message">{t.form.message}</label>
+          <label class="form-label" for="contact-message">
+            {t.form.message}
+          </label>
           <textarea
             class="form-input"
             id="contact-message"
             name="message"
             rows="5"
             required
-            placeholder={t.form.messagePlaceholder}></textarea>
+            placeholder={t.form.messagePlaceholder}
+          ></textarea>
         </div>
 
-        <button class="btn btn-primary contact-submit" type="submit">{t.form.submit}</button>
+        <button class="btn btn-primary contact-submit" type="submit">
+          {t.form.submit}
+        </button>
       </form>
 
       <aside class="contact-aside">
@@ -80,11 +91,15 @@ const t = content[lang].contact;
         <nav class="contact-socials" aria-label={t.socialsLabel}>
           <a class="contact-social" href={socials.github} target="_blank" rel="noopener">
             <span>GitHub</span>
-            <span class="contact-social-arrow" aria-hidden="true">↗</span>
+            <span class="contact-social-arrow" aria-hidden="true">
+              ↗
+            </span>
           </a>
           <a class="contact-social" href={socials.linkedin} target="_blank" rel="noopener">
             <span>LinkedIn</span>
-            <span class="contact-social-arrow" aria-hidden="true">↗</span>
+            <span class="contact-social-arrow" aria-hidden="true">
+              ↗
+            </span>
           </a>
         </nav>
         <p class="contact-status" role="status" aria-live="polite"></p>

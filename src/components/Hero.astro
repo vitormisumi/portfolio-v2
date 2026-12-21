@@ -16,11 +16,21 @@ const nameRest = nameParts.slice(1).join(' ');
 <section class="hero container" aria-labelledby="hero-title">
   <div class="hero-copy">
     <p class="hero-tag">{t.hero.tag}</p>
-    <h1 class="hero-title" id="hero-title">{nameFirst} <br />{nameRest}<span class="cursor" aria-hidden="true">_</span></h1>
+    <h1 class="hero-title" id="hero-title">
+      {nameFirst} <br />
+      {nameRest}
+      <span class="cursor" aria-hidden="true">
+        _
+      </span>
+    </h1>
     <p class="hero-lead">{t.hero.lead}</p>
     <div class="hero-actions">
-      <a class="btn btn-primary" href="#contact">{t.hero.ctaPrimary}</a>
-      <a class="btn btn-secondary" href="#work">{t.hero.ctaSecondary}</a>
+      <a class="btn btn-primary" href="#contact">
+        {t.hero.ctaPrimary}
+      </a>
+      <a class="btn btn-secondary" href="#work">
+        {t.hero.ctaSecondary}
+      </a>
     </div>
   </div>
   <TerminalCard lang={lang} />

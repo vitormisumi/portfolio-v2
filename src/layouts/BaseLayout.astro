@@ -44,7 +44,9 @@ const t = content[lang];
   </head>
   <body id="top">
     <div class="grid-glow" aria-hidden="true"></div>
-    <a class="skip-link" href="#main">{t.nav.skip}</a>
+    <a class="skip-link" href="#main">
+      {t.nav.skip}
+    </a>
     <Header lang={lang} />
     <main id="main">
       <slot />

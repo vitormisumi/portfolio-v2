@@ -122,8 +122,7 @@ const enProjects: Project[] = [
   {
     id: 8,
     title: 'Planenrac ERP',
-    description:
-      'Internal management system covering projects, proposals, contacts and finances.',
+    description: 'Internal management system covering projects, proposals, contacts and finances.',
     category: 'Web app · ERP',
     period: 'Nov 2024 — Aug 2025',
     year: '2025',
@@ -280,8 +279,7 @@ export const content: Record<Lang, SiteContent> = {
     work: {
       label: '01_work',
       title: 'Selected work',
-      intro:
-        'Recent websites, apps and internal systems built for small and medium businesses.',
+      intro: 'Recent websites, apps and internal systems built for small and medium businesses.',
       range: '2022 — 2026',
     },
     services: {
@@ -313,11 +311,7 @@ export const content: Record<Lang, SiteContent> = {
           title: 'Care & evolution',
           summary:
             'Updates, new features, performance and accessibility improvements after launch.',
-          items: [
-            'Ongoing updates',
-            'Performance & accessibility',
-            'New pages & features',
-          ],
+          items: ['Ongoing updates', 'Performance & accessibility', 'New pages & features'],
         },
       ],
     },
@@ -400,8 +394,7 @@ export const content: Record<Lang, SiteContent> = {
     work: {
       label: '01_trabalhos',
       title: 'Trabalhos selecionados',
-      intro:
-        'Websites, aplicativos e sistemas internos recentes para pequenos e médios negócios.',
+      intro: 'Websites, aplicativos e sistemas internos recentes para pequenos e médios negócios.',
       range: '2022 — 2026',
     },
     services: {
@@ -415,11 +408,7 @@ export const content: Record<Lang, SiteContent> = {
           title: 'Websites',
           summary:
             'Sites rápidos e fáceis de atualizar, bonitos em qualquer tela e que transformam visitantes em clientes.',
-          items: [
-            'Design e desenvolvimento',
-            'Gestão de conteúdo (CMS)',
-            'SEO básico e analytics',
-          ],
+          items: ['Design e desenvolvimento', 'Gestão de conteúdo (CMS)', 'SEO básico e analytics'],
         },
         {
           id: 'S.02',

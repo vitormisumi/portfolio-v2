@@ -15,9 +15,13 @@ const t = content[lang].about;
       <div class="about-copy">
         <header class="section-head about-head">
           <p class="section-label">{t.label}</p>
-          <h2 class="section-title" id="about-title">{t.title}</h2>
+          <h2 class="section-title" id="about-title">
+            {t.title}
+          </h2>
         </header>
-        {t.paragraphs.map((paragraph) => <p class="about-paragraph">{paragraph}</p>)}
+        {t.paragraphs.map((paragraph) => (
+          <p class="about-paragraph">{paragraph}</p>
+        ))}
       </div>
 
       <dl class="about-facts">
