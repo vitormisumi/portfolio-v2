@@ -1006,7 +1006,6 @@ button {
 .form-input:focus,
 .form-input:focus-visible {
   border-color: var(--accent);
-  outline: none;
 }
 
 textarea.form-input {
