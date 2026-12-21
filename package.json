@@ -14,7 +14,9 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
   },
   "dependencies": {
     "astro": "^7.5.2"
@@ -28,6 +30,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "happy-dom": "^21.0.4",
+    "oxfmt": "^0.84.0",
     "storybook": "^11.0.7",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
