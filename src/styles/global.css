@@ -11,6 +11,8 @@
   --panel: #fbfaf5;
   --line: #d9d5c7;
   --grid: rgba(24, 32, 27, 0.045);
+  --grid-glow-rgb: 31 68 54;
+  --grid-lit-alpha: 0.26;
   --text: #18201b;
   --muted: #5c6a5e;
   --accent: #1f4436;
@@ -34,6 +36,8 @@
   --panel: #1c2223;
   --line: rgba(255, 255, 255, 0.11);
   --grid: rgba(255, 255, 255, 0.028);
+  --grid-glow-rgb: 143 192 169;
+  --grid-lit-alpha: 0.28;
   --text: #e6ebe8;
   --muted: #93a09b;
   --accent: #8fc0a9;
@@ -74,6 +78,8 @@ body {
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 56px 56px;
+  background-attachment: fixed;
+  isolation: isolate;
   color: var(--text);
   font-family: var(--font-body);
   font-size: 1rem;
@@ -178,6 +184,31 @@ button {
 
 .skip-link:focus {
   top: 1rem;
+}
+
+.grid-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--grid-opacity, 0);
+  transition: opacity 0.45s ease;
+  background-image:
+    linear-gradient(rgb(var(--grid-glow-rgb) / var(--grid-lit-alpha)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--grid-glow-rgb) / var(--grid-lit-alpha)) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(
+    circle 440px at var(--grid-x, 50%) var(--grid-y, 50%),
+    #000 0%,
+    rgb(0 0 0 / 0.5) 45%,
+    transparent 72%
+  );
+  mask-image: radial-gradient(
+    circle 440px at var(--grid-x, 50%) var(--grid-y, 50%),
+    #000 0%,
+    rgb(0 0 0 / 0.5) 45%,
+    transparent 72%
+  );
 }
 
 /* Buttons ---------------------------------------------------------------- */
@@ -1106,5 +1137,9 @@ textarea.form-input {
   .brand-cursor,
   .ticker-track {
     animation: none;
+  }
+
+  .grid-glow {
+    display: none;
   }
 }
