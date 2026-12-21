@@ -250,7 +250,7 @@ button {
 }
 
 .btn-secondary {
-  background: transparent;
+  background: var(--bg);
   border-color: var(--line);
   color: var(--text);
 }
@@ -1185,6 +1185,10 @@ textarea.form-input {
   justify-content: center;
   gap: 0.75rem;
   margin-top: 1.75rem;
+}
+
+.not-found-actions .btn-secondary {
+  background: var(--panel);
 }
 
 /* Reduced motion --------------------------------------------------------- */
