@@ -30,3 +30,16 @@ test('TerminalCard Portuguese renders terminal output', async () => {
   expect(terminal).toHaveTextContent('disponível para novos projetos');
   expect(terminal).not.toHaveTextContent('available for new projects');
 });
+
+test('TerminalCard renders three traffic-light dots', async () => {
+  await renderStory(English);
+
+  const terminal = screen.getByRole('complementary', { name: 'Terminal' });
+  const dots = terminal.querySelector('.terminal-dots');
+
+  expect(dots).toHaveAttribute('aria-hidden', 'true');
+  expect(dots?.querySelectorAll('.terminal-dot')).toHaveLength(3);
+  expect(dots?.querySelector('.terminal-dot--red')).toBeInTheDocument();
+  expect(dots?.querySelector('.terminal-dot--yellow')).toBeInTheDocument();
+  expect(dots?.querySelector('.terminal-dot--green')).toBeInTheDocument();
+});
