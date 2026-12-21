@@ -1,6 +1,6 @@
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import Header from './Header.astro';
 import {
   darkGlobals,
@@ -14,6 +14,65 @@ import {
   tabletGlobals,
 } from './story-helpers';
 
+const scriptWaits = new WeakMap<HTMLScriptElement, Promise<void>>();
+let scriptObserver: MutationObserver | undefined;
+
+function matchesComponentScript(script: HTMLScriptElement): boolean {
+  return script.type === 'module' && script.src.includes('Header.astro');
+}
+
+function trackComponentScript(script: HTMLScriptElement): Promise<void> {
+  const existing = scriptWaits.get(script);
+  if (existing) {
+    return existing;
+  }
+  const wait = new Promise<void>((resolve, reject) => {
+    script.addEventListener('load', () => resolve(), { once: true });
+    script.addEventListener(
+      'error',
+      () => reject(new Error('Header component script failed to load')),
+      { once: true },
+    );
+  });
+  scriptWaits.set(script, wait);
+  return wait;
+}
+
+function observeComponentScripts(): void {
+  if (typeof MutationObserver === 'undefined') {
+    return;
+  }
+  if (!scriptObserver) {
+    scriptObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of Array.from(mutation.addedNodes)) {
+          const scripts =
+            node instanceof HTMLScriptElement
+              ? [node]
+              : node instanceof Element
+                ? Array.from(
+                    node.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
+                  )
+                : [];
+          for (const script of scripts) {
+            if (matchesComponentScript(script)) {
+              trackComponentScript(script);
+            }
+          }
+        }
+      }
+    });
+  }
+  scriptObserver.observe(document.documentElement, { childList: true, subtree: true });
+}
+
+async function waitForComponentScripts(): Promise<void> {
+  const scripts = Array.from(
+    document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
+  ).filter(matchesComponentScript);
+  await Promise.all(scripts.map((script) => trackComponentScript(script)));
+}
+
 const meta = {
   title: 'Components/Header',
   component: Header,
@@ -23,6 +82,12 @@ const meta = {
       control: 'inline-radio' as const,
       options: ['en', 'pt'],
     },
+  },
+  beforeEach: () => {
+    observeComponentScripts();
+  },
+  afterEach: async () => {
+    await waitForComponentScripts();
   },
 };
 
@@ -155,6 +220,65 @@ export const Tablet = {
     await settleLayout();
     expectViewport('tablet');
     expectSingleRowHeader();
+  },
+};
+
+export const ThemeToggle = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await waitForComponentScripts();
+    const t = content.en;
+    const { header, toggle } = headerParts();
+    const root = document.documentElement;
+    const moon = toggle.querySelector<SVGElement>('.icon-moon');
+    const sun = toggle.querySelector<SVGElement>('.icon-sun');
+    if (!moon || !sun) {
+      throw new Error('Theme toggle icons are missing');
+    }
+
+    expect(root.dataset.theme, 'story starts in light mode').toBe('light');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveAttribute('aria-label', t.theme.toDark);
+    expect(toggle).toHaveAttribute('title', t.theme.toDark);
+    expect(localStorage.getItem('vm-theme'), 'no stored theme initially').toBeNull();
+    expect(getComputedStyle(moon).display, 'moon icon shown in light mode').not.toBe('none');
+    expect(getComputedStyle(sun).display, 'sun icon hidden in light mode').toBe('none');
+
+    await userEvent.click(toggle);
+
+    expect(root.dataset.theme, 'mouse click switches root to dark theme').toBe('dark');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveAttribute('aria-label', t.theme.toLight);
+    expect(toggle).toHaveAttribute('title', t.theme.toLight);
+    expect(localStorage.getItem('vm-theme'), 'dark theme persisted').toBe('dark');
+    expect(getComputedStyle(moon).display, 'moon icon hidden in dark mode').toBe('none');
+    expect(getComputedStyle(sun).display, 'sun icon shown in dark mode').not.toBe('none');
+    expect(
+      within(header).getByRole('button', { name: t.theme.toLight }),
+      'toggle is found by its light-mode label',
+    ).toBe(toggle);
+
+    expect(document.activeElement, 'mouse click focuses the toggle').toBe(toggle);
+    await userEvent.tab({ shift: true });
+    await userEvent.tab();
+    expect(document.activeElement, 'keyboard tab returns focus to the toggle').toBe(toggle);
+    expect(toggle.matches(':focus-visible'), 'keyboard-focused toggle matches :focus-visible').toBe(
+      true,
+    );
+    const toggleStyle = getComputedStyle(toggle);
+    expect(toggleStyle.outlineStyle, 'focused toggle outline style').not.toBe('none');
+    expect(parseFloat(toggleStyle.outlineWidth), 'focused toggle outline width').toBeGreaterThan(0);
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(root.dataset.theme, 'keyboard activation returns root to light theme').toBe('light');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveAttribute('aria-label', t.theme.toDark);
+    expect(toggle).toHaveAttribute('title', t.theme.toDark);
+    expect(localStorage.getItem('vm-theme'), 'light theme persisted').toBe('light');
+    expect(getComputedStyle(moon).display, 'moon icon shown again').not.toBe('none');
+    expect(getComputedStyle(sun).display, 'sun icon hidden again').toBe('none');
+    expect(within(header).getByRole('button', { name: t.theme.toDark })).toBe(toggle);
   },
 };
 

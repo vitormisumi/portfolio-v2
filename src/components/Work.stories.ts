@@ -1,6 +1,6 @@
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen } from 'storybook/test';
+import { expect, screen, userEvent } from 'storybook/test';
 import Work from './Work.astro';
 import {
   darkGlobals,
@@ -72,6 +72,46 @@ function expectWorkRows(viewport: 'mobile' | 'tablet' | 'desktop') {
 
   return { data, section, heading, rows, categories };
 }
+
+export const LinkFocus = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    const { rows } = workParts();
+    const linkedRows = rows.filter((row) => row.matches('a.work-row--link'));
+    const firstLink = linkedRows[0];
+    if (!firstLink) {
+      throw new Error('Work is missing its linked project rows');
+    }
+    const data = content.en;
+    const firstLinkedProject = data.projects.find((project) => project.link);
+    expect(firstLink.textContent, 'first linked row is the Maria Bonita project').toContain(
+      firstLinkedProject!.title,
+    );
+    expect(firstLink).toHaveAttribute('href', firstLinkedProject!.link!);
+    expect(linkedRows, 'all linked rows are anchors').toHaveLength(
+      data.projects.filter((project) => project.link).length,
+    );
+
+    await userEvent.tab();
+
+    expect(document.activeElement, 'first tab focuses the first linked work row').toBe(firstLink);
+    expect(firstLink.matches(':focus-visible'), 'focused work link matches :focus-visible').toBe(
+      true,
+    );
+    const style = getComputedStyle(firstLink);
+    expect(style.outlineStyle, 'focused work link outline style').not.toBe('none');
+    expect(parseFloat(style.outlineWidth), 'focused work link outline width').toBeGreaterThan(0);
+    expect(style.backgroundColor, 'focused work link accent background').toBe('rgb(31, 68, 54)');
+    expect(style.color, 'focused work link accent ink').toBe('rgb(247, 245, 238)');
+
+    await userEvent.tab();
+    expect(document.activeElement, 'second tab moves to the next linked work row').toBe(
+      linkedRows[1],
+    );
+
+    expectNoHorizontalOverflow();
+  },
+};
 
 export const Mobile = {
   args: { lang: 'en' as Lang },

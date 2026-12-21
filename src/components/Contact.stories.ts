@@ -1,6 +1,6 @@
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen } from 'storybook/test';
+import { expect, screen, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import Contact from './Contact.astro';
 import {
   darkGlobals,
@@ -14,6 +14,65 @@ import {
   tabletGlobals,
 } from './story-helpers';
 
+const scriptWaits = new WeakMap<HTMLScriptElement, Promise<void>>();
+let scriptObserver: MutationObserver | undefined;
+
+function matchesComponentScript(script: HTMLScriptElement): boolean {
+  return script.type === 'module' && script.src.includes('Contact.astro');
+}
+
+function trackComponentScript(script: HTMLScriptElement): Promise<void> {
+  const existing = scriptWaits.get(script);
+  if (existing) {
+    return existing;
+  }
+  const wait = new Promise<void>((resolve, reject) => {
+    script.addEventListener('load', () => resolve(), { once: true });
+    script.addEventListener(
+      'error',
+      () => reject(new Error('Contact component script failed to load')),
+      { once: true },
+    );
+  });
+  scriptWaits.set(script, wait);
+  return wait;
+}
+
+function observeComponentScripts(): void {
+  if (typeof MutationObserver === 'undefined') {
+    return;
+  }
+  if (!scriptObserver) {
+    scriptObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of Array.from(mutation.addedNodes)) {
+          const scripts =
+            node instanceof HTMLScriptElement
+              ? [node]
+              : node instanceof Element
+                ? Array.from(
+                    node.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
+                  )
+                : [];
+          for (const script of scripts) {
+            if (matchesComponentScript(script)) {
+              trackComponentScript(script);
+            }
+          }
+        }
+      }
+    });
+  }
+  scriptObserver.observe(document.documentElement, { childList: true, subtree: true });
+}
+
+async function waitForComponentScripts(): Promise<void> {
+  const scripts = Array.from(
+    document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
+  ).filter(matchesComponentScript);
+  await Promise.all(scripts.map((script) => trackComponentScript(script)));
+}
+
 const meta = {
   title: 'Components/Contact',
   component: Contact,
@@ -23,6 +82,12 @@ const meta = {
       control: 'inline-radio' as const,
       options: ['en', 'pt'],
     },
+  },
+  beforeEach: () => {
+    observeComponentScripts();
+  },
+  afterEach: async () => {
+    await waitForComponentScripts();
   },
 };
 
@@ -117,6 +182,180 @@ function expectSideBySideContact() {
   expectNoHorizontalOverflow();
   return { form, submit, section, fields };
 }
+
+function contactFormParts() {
+  const parts = contactParts();
+  const { t, form, section } = parts;
+  const name = within(form).getByLabelText(t.form.name) as HTMLInputElement;
+  const email = within(form).getByLabelText(t.form.email) as HTMLInputElement;
+  const message = within(form).getByLabelText(t.form.message) as HTMLTextAreaElement;
+  const status = within(section).getByRole('status');
+  return { ...parts, name, email, message, status };
+}
+
+function expectVisibleFocus(element: HTMLElement) {
+  const label = element.id || element.className;
+  expect(element.matches(':focus-visible'), `${label} matches :focus-visible`).toBe(true);
+  const style = getComputedStyle(element);
+  expect(style.outlineStyle, `${label} outline style`).not.toBe('none');
+  expect(parseFloat(style.outlineWidth), `${label} outline width`).toBeGreaterThan(0);
+}
+
+export const FormInvalid = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await waitForComponentScripts();
+    const { name, email, message, submit, status } = contactFormParts();
+    const fetchSpy = spyOn(window, 'fetch').mockImplementation((() => {
+      throw new Error('fetch must not be called for an invalid form');
+    }) as typeof fetch);
+
+    try {
+      expect(name.value).toBe('');
+      expect(email.value).toBe('');
+      expect(message.value).toBe('');
+
+      await userEvent.click(submit);
+
+      expect(fetchSpy, 'invalid form never calls fetch').not.toHaveBeenCalled();
+      expect(status.textContent, 'no status message while validation blocks submit').toBe('');
+      expect(status).not.toHaveClass('is-error');
+      expect(submit, 'submit button stays enabled after blocked submit').toBeEnabled();
+
+      expect(name.validity.valueMissing, 'name is required').toBe(true);
+      expect(email.validity.valueMissing, 'email is required').toBe(true);
+      expect(message.validity.valueMissing, 'message is required').toBe(true);
+      expect(name.matches(':invalid'), 'name field is invalid').toBe(true);
+      expect(email.matches(':invalid'), 'email field is invalid').toBe(true);
+      expect(message.matches(':invalid'), 'message field is invalid').toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  },
+};
+
+export const FormSuccess = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await waitForComponentScripts();
+    const { t, name, email, message, submit, status } = contactFormParts();
+    let resolveFetch!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    const fetchSpy = spyOn(window, 'fetch').mockReturnValue(pending);
+
+    try {
+      await userEvent.type(name, 'Ada Lovelace');
+      await userEvent.type(email, 'ada@example.com');
+      await userEvent.type(message, 'I need a website for my studio.');
+
+      await userEvent.click(submit);
+
+      await waitFor(() => {
+        expect(status.textContent, 'sending status shown while request is pending').toBe(
+          t.form.sending,
+        );
+      });
+      expect(submit, 'submit disabled while request is pending').toBeDisabled();
+      expect(fetchSpy, 'valid submit calls fetch once').toHaveBeenCalledTimes(1);
+
+      const [url, init] = fetchSpy.mock.calls[0]!;
+      expect(url, 'posts to the Web3Forms endpoint').toBe('https://api.web3forms.com/submit');
+      expect(init?.method, 'uses POST').toBe('POST');
+      expect(JSON.parse(String(init?.body)), 'sends the field values').toMatchObject({
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        message: 'I need a website for my studio.',
+      });
+
+      resolveFetch(
+        new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+      await waitFor(() => {
+        expect(status.textContent, 'success status shown after response').toBe(t.form.success);
+      });
+      expect(status).not.toHaveClass('is-error');
+      expect(name.value, 'name field reset after success').toBe('');
+      expect(email.value, 'email field reset after success').toBe('');
+      expect(message.value, 'message field reset after success').toBe('');
+      expect(submit, 'submit re-enabled after success').toBeEnabled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  },
+};
+
+export const FormError = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await waitForComponentScripts();
+    const { t, name, email, message, submit, status } = contactFormParts();
+    const fetchSpy = spyOn(window, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: false }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    try {
+      await userEvent.type(name, 'Ada Lovelace');
+      await userEvent.type(email, 'ada@example.com');
+      await userEvent.type(message, 'I need a website for my studio.');
+
+      await userEvent.click(submit);
+
+      await waitFor(() => {
+        expect(status.textContent, 'API failure shows error status').toBe(t.form.error);
+      });
+      expect(status, 'error status styled as error').toHaveClass('is-error');
+      expect(name.value, 'form values kept after API failure').toBe('Ada Lovelace');
+      expect(submit, 'submit re-enabled after API failure').toBeEnabled();
+      expect(fetchSpy, 'API failure made one request').toHaveBeenCalledTimes(1);
+
+      await userEvent.click(submit);
+
+      await waitFor(() => {
+        expect(fetchSpy, 'network failure still makes a request').toHaveBeenCalledTimes(2);
+        expect(status.textContent, 'network rejection shows error status').toBe(t.form.error);
+      });
+      expect(status, 'error status keeps error styling after rejection').toHaveClass('is-error');
+      expect(submit, 'submit re-enabled after network rejection').toBeEnabled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  },
+};
+
+export const KeyboardFocus = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await waitForComponentScripts();
+    const { fields, submit } = contactParts();
+
+    for (const field of fields) {
+      await userEvent.tab();
+      expect(document.activeElement, 'tab reaches the next form field').toBe(field);
+      expectVisibleFocus(field);
+    }
+
+    await userEvent.tab();
+    expect(document.activeElement, 'tab reaches the submit button').toBe(submit);
+    expectVisibleFocus(submit);
+
+    expect(fields.map((field) => field.id)).toEqual([
+      'contact-name',
+      'contact-email',
+      'contact-message',
+    ]);
+  },
+};
 
 export const Mobile = {
   args: { lang: 'en' as Lang },
