@@ -1,0 +1,55 @@
+---
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>404 — Vitor Misumi</title>
+    <meta name="description" content="Page not found — Vitor Misumi." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('vm-theme');
+        if (t !== 'light' && t !== 'dark') {
+          t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = t;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
+  </head>
+  <body id="top">
+    <main id="main" class="not-found container">
+      <section class="not-found-panel" aria-labelledby="not-found-title">
+        <p class="not-found-brand">
+          vitor<span class="brand-dot">.</span>misumi<span aria-hidden="true">_</span>
+        </p>
+        <p class="not-found-code" aria-hidden="true">404</p>
+        <h1 class="not-found-title" id="not-found-title">Page not found</h1>
+        <p class="not-found-pt" lang="pt-BR">Página não encontrada</p>
+        <p class="not-found-text">
+          This page doesn't exist or has moved. Pick a language to head back home.
+        </p>
+        <div class="not-found-actions">
+          <a class="btn btn-primary" href="/en/">
+            English home <span aria-hidden="true">→</span>
+          </a>
+          <a class="btn btn-secondary" href="/pt/" lang="pt-BR">
+            Página inicial em português <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
