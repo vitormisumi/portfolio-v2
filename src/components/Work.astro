@@ -1,0 +1,51 @@
+---
+import { content, type Lang } from '../content/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = content[lang].work;
+const projects = content[lang].projects;
+---
+
+<section class="section work-section" id="work" aria-labelledby="work-title">
+  <div class="container">
+    <header class="section-head">
+      <div class="section-head-row">
+        <p class="section-label">{t.label}</p>
+        <span class="section-range">{t.range}</span>
+      </div>
+      <h2 class="section-title" id="work-title">{t.title}</h2>
+      <p class="section-intro">{t.intro}</p>
+    </header>
+
+    <div class="work-list">
+      {projects.map((project, i) => {
+        const index = String(i + 1).padStart(2, '0');
+        const className = `work-row ${project.link ? 'work-row--link' : 'work-row--static'}${i === 0 ? ' featured' : ''}`;
+        const rowContent = (
+          <>
+            <span class="work-index" aria-hidden="true">{index}</span>
+            <span class="work-main">
+              <span class="work-title">{project.title}</span>
+              <span class="work-desc">{project.description}</span>
+            </span>
+            <span class="work-category">{project.category}</span>
+            <span class="work-year">{project.year}</span>
+            <span class="work-arrow" aria-hidden="true">↗</span>
+          </>
+        );
+
+        return project.link ? (
+          <a class={className} href={project.link} target="_blank" rel="noopener">
+            {rowContent}
+          </a>
+        ) : (
+          <article class={className}>{rowContent}</article>
+        );
+      })}
+    </div>
+  </div>
+</section>

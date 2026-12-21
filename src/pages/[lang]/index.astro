@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Hero from '../../components/Hero.astro';
+import Ticker from '../../components/Ticker.astro';
+import Work from '../../components/Work.astro';
+import Services from '../../components/Services.astro';
+import About from '../../components/About.astro';
+import Contact from '../../components/Contact.astro';
+import { content, langs, type Lang } from '../../content/site';
+
+export function getStaticPaths() {
+  return langs.map((lang) => ({ params: { lang } }));
+}
+
+const rawLang = Astro.params.lang;
+if (!rawLang || !langs.includes(rawLang as Lang)) {
+  return new Response('Not found', { status: 404 });
+}
+
+const lang = rawLang as Lang;
+const t = content[lang];
+---
+
+<BaseLayout lang={lang} title={t.meta.title} description={t.meta.description}>
+  <Hero lang={lang} />
+  <Ticker lang={lang} />
+  <Work lang={lang} />
+  <Services lang={lang} />
+  <About lang={lang} />
+  <Contact lang={lang} />
+</BaseLayout>

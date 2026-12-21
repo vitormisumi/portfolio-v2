@@ -1,0 +1,33 @@
+---
+import { content, type Lang } from '../content/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = content[lang].services;
+---
+
+<section class="section services-section" id="services" aria-labelledby="services-title">
+  <div class="container">
+    <header class="section-head">
+      <p class="section-label">{t.label}</p>
+      <h2 class="section-title" id="services-title">{t.title}</h2>
+      <p class="section-intro">{t.intro}</p>
+    </header>
+
+    <div class="services-grid">
+      {t.items.map((service) => (
+        <article class="service-card">
+          <p class="service-id">{service.id}</p>
+          <h3 class="service-title">{service.title}</h3>
+          <p class="service-summary">{service.summary}</p>
+          <ul class="service-items">
+            {service.items.map((item) => <li>{item}</li>)}
+          </ul>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
