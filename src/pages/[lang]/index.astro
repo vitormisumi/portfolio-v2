@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { content, langs, type Lang } from '../../content/site';
+
+export function getStaticPaths() {
+  return langs.map((lang) => ({ params: { lang } }));
+}
+
+const rawLang = Astro.params.lang;
+if (!rawLang || !langs.includes(rawLang as Lang)) {
+  return new Response('Not found', { status: 404 });
+}
+
+const lang = rawLang as Lang;
+const t = content[lang];
+---
+
+<BaseLayout lang={lang} title={t.meta.title} description={t.meta.description}>
+  <div class="home-sections"></div>
+</BaseLayout>
