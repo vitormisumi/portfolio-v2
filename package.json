@@ -10,13 +10,26 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "astro": "astro"
+    "astro": "astro",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "astro": "^7.5.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "typescript": "^6.0.3"
+    "@storybook-astro/framework": "^2.1.0",
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/builder-vite": "^11.0.7",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "happy-dom": "^21.0.4",
+    "storybook": "^11.0.7",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
   }
 }

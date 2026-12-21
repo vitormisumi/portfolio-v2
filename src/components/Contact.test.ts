@@ -1,0 +1,90 @@
+import { screen, within } from '@testing-library/dom';
+import { expect, test } from 'vitest';
+import { composeStories, renderStory } from '@storybook-astro/framework/testing';
+import { content, socials, type Lang } from '../content/site';
+import * as stories from './Contact.stories';
+
+const { English, Portuguese } = composeStories(stories);
+
+function assertContact(lang: Lang, otherLang: Lang) {
+  const t = content[lang];
+  const other = content[otherLang];
+
+  const section = screen.getByRole('region', { name: t.contact.title });
+  expect(section).toHaveAttribute('id', 'contact');
+  expect(
+    within(section).getByRole('heading', { level: 2, name: t.contact.title }),
+  ).toBeInTheDocument();
+  expect(within(section).getByText(t.contact.label)).toBeInTheDocument();
+  expect(within(section).getByText(t.contact.intro)).toBeInTheDocument();
+  expect(within(section).getByText(t.contact.note)).toBeInTheDocument();
+
+  const form = section.querySelector('form.contact-form');
+  expect(form).toBeInTheDocument();
+  expect(form!.tagName).toBe('FORM');
+  expect(form).toHaveAttribute('data-sending', t.contact.form.sending);
+  expect(form).toHaveAttribute('data-success', t.contact.form.success);
+  expect(form).toHaveAttribute('data-error', t.contact.form.error);
+
+  const formEl = form as HTMLElement;
+
+  const nameInput = within(formEl).getByLabelText(t.contact.form.name);
+  expect(nameInput).toHaveAttribute('name', 'name');
+  expect(nameInput).toHaveAttribute('type', 'text');
+  expect(nameInput).toHaveAttribute('required');
+  expect(nameInput).toHaveAttribute('placeholder', t.contact.form.namePlaceholder);
+  expect(nameInput).toHaveAttribute('autocomplete', 'name');
+
+  const emailInput = within(formEl).getByLabelText(t.contact.form.email);
+  expect(emailInput).toHaveAttribute('name', 'email');
+  expect(emailInput).toHaveAttribute('type', 'email');
+  expect(emailInput).toHaveAttribute('required');
+  expect(emailInput).toHaveAttribute('placeholder', t.contact.form.emailPlaceholder);
+  expect(emailInput).toHaveAttribute('autocomplete', 'email');
+
+  const messageInput = within(formEl).getByLabelText(t.contact.form.message);
+  expect(messageInput.tagName).toBe('TEXTAREA');
+  expect(messageInput).toHaveAttribute('name', 'message');
+  expect(messageInput).toHaveAttribute('required');
+  expect(messageInput).toHaveAttribute('placeholder', t.contact.form.messagePlaceholder);
+
+  const submit = within(formEl).getByRole('button', { name: t.contact.form.submit });
+  expect(submit).toHaveAttribute('type', 'submit');
+
+  const socialsNav = within(section).getByRole('navigation', { name: t.contact.socialsLabel });
+  const socialLinks: Array<[string, string]> = [
+    ['GitHub', socials.github],
+    ['LinkedIn', socials.linkedin],
+  ];
+  for (const [name, href] of socialLinks) {
+    const link = within(socialsNav).getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener');
+  }
+
+  const status = within(section).getByRole('status');
+  expect(status).toHaveAttribute('role', 'status');
+  expect(status).toHaveAttribute('aria-live', 'polite');
+
+  expect(screen.queryByRole('region', { name: other.contact.title })).not.toBeInTheDocument();
+  expect(within(section).queryByText(other.contact.title)).not.toBeInTheDocument();
+  expect(within(section).queryByText(other.contact.label)).not.toBeInTheDocument();
+  expect(within(section).queryByText(other.contact.note)).not.toBeInTheDocument();
+  expect(
+    within(formEl).queryByRole('button', { name: other.contact.form.submit }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(section).queryByRole('navigation', { name: other.contact.socialsLabel }),
+  ).not.toBeInTheDocument();
+}
+
+test('Contact English renders form fields, social links and status region', async () => {
+  await renderStory(English);
+  assertContact('en', 'pt');
+});
+
+test('Contact Portuguese renders localized form fields, social links and status region', async () => {
+  await renderStory(Portuguese);
+  assertContact('pt', 'en');
+});
