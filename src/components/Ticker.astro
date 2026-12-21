@@ -1,0 +1,21 @@
+---
+import { content, type Lang } from '../content/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const items = content[lang].ticker;
+---
+
+<div class="ticker">
+  <div class="ticker-track">
+    <ul class="ticker-list">
+      {items.map((item) => <li>{item}</li>)}
+    </ul>
+    <ul class="ticker-list" aria-hidden="true">
+      {items.map((item) => <li>{item}</li>)}
+    </ul>
+  </div>
+</div>

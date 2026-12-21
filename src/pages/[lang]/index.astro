@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Hero from '../../components/Hero.astro';
+import Ticker from '../../components/Ticker.astro';
 import { content, langs, type Lang } from '../../content/site';
 
 export function getStaticPaths() {
@@ -16,5 +18,7 @@ const t = content[lang];
 ---
 
 <BaseLayout lang={lang} title={t.meta.title} description={t.meta.description}>
+  <Hero lang={lang} />
+  <Ticker lang={lang} />
   <div class="home-sections"></div>
 </BaseLayout>

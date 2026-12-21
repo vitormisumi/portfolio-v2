@@ -1,0 +1,25 @@
+---
+import { content, type Lang } from '../content/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = content[lang].terminal;
+---
+
+<aside class="terminal-card" aria-label="Terminal">
+  <div class="terminal-head">
+    <span class="terminal-dots" aria-hidden="true">● ● ●</span>
+    <span class="terminal-path">{t.path}</span>
+  </div>
+  <div class="terminal-body">
+    <p class="terminal-line"><span class="terminal-prompt" aria-hidden="true">$</span> {t.whoami}</p>
+    <p class="terminal-output">{t.whoamiOut}</p>
+    <p class="terminal-line"><span class="terminal-prompt" aria-hidden="true">$</span> {t.catCmd}</p>
+    <p class="terminal-output">{t.servicesJson}</p>
+    <p class="terminal-line"><span class="terminal-prompt" aria-hidden="true">$</span> {t.statusCmd}</p>
+    <p class="terminal-output terminal-status"><span class="terminal-ok" aria-hidden="true">●</span> {t.statusOut}</p>
+  </div>
+</aside>
