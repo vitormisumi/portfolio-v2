@@ -43,11 +43,91 @@ const t = content[lang];
     </script>
   </head>
   <body id="top">
+    <div class="grid-glow" aria-hidden="true"></div>
     <a class="skip-link" href="#main">{t.nav.skip}</a>
     <Header lang={lang} />
     <main id="main">
       <slot />
     </main>
     <Footer lang={lang} />
+    <script>
+      const root = document.documentElement;
+      const fine = matchMedia('(hover: hover) and (pointer: fine)');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+      let rafId = 0;
+      let active = false;
+      let tx = innerWidth / 2;
+      let ty = innerHeight / 2;
+      let cx = tx;
+      let cy = ty;
+
+      function apply() {
+        root.style.setProperty('--grid-x', `${cx.toFixed(1)}px`);
+        root.style.setProperty('--grid-y', `${cy.toFixed(1)}px`);
+      }
+
+      function tick() {
+        rafId = 0;
+        const dx = tx - cx;
+        const dy = ty - cy;
+        cx += dx * 0.12;
+        cy += dy * 0.12;
+        if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) {
+          cx = tx;
+          cy = ty;
+          apply();
+          return;
+        }
+        apply();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function onMove(e: PointerEvent) {
+        tx = e.clientX;
+        ty = e.clientY;
+        if (!active) {
+          active = true;
+          cx = tx;
+          cy = ty;
+          apply();
+          root.style.setProperty('--grid-opacity', '1');
+        }
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      }
+
+      function onLeave() {
+        active = false;
+        root.style.setProperty('--grid-opacity', '0');
+      }
+
+      function enable() {
+        if (!fine.matches || reduced.matches) {
+          disable();
+          return;
+        }
+        addEventListener('pointermove', onMove, { passive: true });
+        root.addEventListener('pointerleave', onLeave);
+        addEventListener('blur', onLeave);
+      }
+
+      function disable() {
+        removeEventListener('pointermove', onMove);
+        root.removeEventListener('pointerleave', onLeave);
+        removeEventListener('blur', onLeave);
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        active = false;
+        root.style.setProperty('--grid-opacity', '0');
+      }
+
+      fine.addEventListener('change', enable);
+      reduced.addEventListener('change', enable);
+
+      apply();
+      enable();
+    </script>
   </body>
 </html>
