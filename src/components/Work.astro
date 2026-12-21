@@ -17,7 +17,9 @@ const projects = content[lang].projects;
         <p class="section-label">{t.label}</p>
         <span class="section-range">{t.range}</span>
       </div>
-      <h2 class="section-title" id="work-title">{t.title}</h2>
+      <h2 class="section-title" id="work-title">
+        {t.title}
+      </h2>
       <p class="section-intro">{t.intro}</p>
     </header>
 
@@ -27,14 +29,18 @@ const projects = content[lang].projects;
         const className = `work-row ${project.link ? 'work-row--link' : 'work-row--static'}${i === 0 ? ' featured' : ''}`;
         const rowContent = (
           <>
-            <span class="work-index" aria-hidden="true">{index}</span>
+            <span class="work-index" aria-hidden="true">
+              {index}
+            </span>
             <span class="work-main">
               <span class="work-title">{project.title}</span>
               <span class="work-desc">{project.description}</span>
             </span>
             <span class="work-category">{project.category}</span>
             <span class="work-year">{project.year}</span>
-            <span class="work-arrow" aria-hidden="true">↗</span>
+            <span class="work-arrow" aria-hidden="true">
+              ↗
+            </span>
           </>
         );
 

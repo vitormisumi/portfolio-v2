@@ -16,7 +16,9 @@ const copies = [0, 1, 2, 3];
   <div class="ticker-track">
     {copies.map((copy) => (
       <ul class="ticker-list" aria-hidden={copy === 0 ? undefined : 'true'}>
-        {items.map((item) => <li>{item}</li>)}
+        {items.map((item) => (
+          <li>{item}</li>
+        ))}
       </ul>
     ))}
   </div>
