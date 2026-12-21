@@ -284,19 +284,38 @@ button {
   white-space: nowrap;
 }
 
-.site-nav a::before {
-  content: '';
-  color: var(--accent);
-}
-
 .site-nav a:hover,
 .site-nav a:focus-visible {
   color: var(--text);
 }
 
-.site-nav a:hover::before,
-.site-nav a:focus-visible::before {
-  content: '▸ ';
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .site-nav a:hover,
+  .site-nav a:focus-visible {
+    color: transparent;
+    background-image: linear-gradient(
+      90deg,
+      var(--text) 0%,
+      var(--text) 35%,
+      var(--accent) 50%,
+      var(--text) 65%,
+      var(--text) 100%
+    );
+    background-size: 200% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: nav-shimmer 1.2s linear infinite;
+  }
+}
+
+@keyframes nav-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .site-tools {
@@ -1106,5 +1125,23 @@ textarea.form-input {
   .brand-cursor,
   .ticker-track {
     animation: none;
+  }
+
+  .site-nav a:hover,
+  .site-nav a:focus-visible {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--text);
+  }
+}
+
+@media (forced-colors: active) {
+  .site-nav a:hover,
+  .site-nav a:focus-visible {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+    color: CanvasText;
   }
 }
