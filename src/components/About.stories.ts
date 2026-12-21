@@ -64,9 +64,10 @@ function expectStackedAbout(viewport: 'mobile' | 'tablet') {
   expect(factsRect.top, `${viewport} about facts stack below the copy`).toBeGreaterThanOrEqual(
     copyRect.bottom - 1,
   );
-  expect(Math.abs(factsRect.left - copyRect.left), 'about column shares the left edge').toBeLessThanOrEqual(
-    1,
-  );
+  expect(
+    Math.abs(factsRect.left - copyRect.left),
+    'about column shares the left edge',
+  ).toBeLessThanOrEqual(1);
 
   expectNoHorizontalOverflow();
 }
@@ -86,9 +87,10 @@ function expectDesktopAbout() {
   expect(factsRect.left, 'about facts sit beside the copy').toBeGreaterThanOrEqual(
     copyRect.right - 1,
   );
-  expect(Math.abs(factsRect.top - copyRect.top), 'about columns align at the top').toBeLessThanOrEqual(
-    2,
-  );
+  expect(
+    Math.abs(factsRect.top - copyRect.top),
+    'about columns align at the top',
+  ).toBeLessThanOrEqual(2);
 
   expectNoHorizontalOverflow();
   return { facts };

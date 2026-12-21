@@ -1,10 +1,7 @@
 {
   "name": "dangerous-dwarf",
-  "type": "module",
   "version": "0.0.1",
-  "engines": {
-    "node": ">=22.23.4"
-  },
+  "type": "module",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -17,7 +14,9 @@
     "test:portable": "vitest run",
     "test:storybook": "vitest run --config vitest.storybook.config.ts",
     "test:watch": "vitest",
-    "test:storybook:watch": "vitest --config vitest.storybook.config.ts"
+    "test:storybook:watch": "vitest --config vitest.storybook.config.ts",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
   },
   "dependencies": {
     "astro": "^7.5.2"
@@ -34,9 +33,13 @@
     "@vitest/browser": "^4.1.12",
     "@vitest/browser-playwright": "^4.1.12",
     "happy-dom": "^21.0.4",
+    "oxfmt": "^0.84.0",
     "playwright": "^1.66.1",
     "storybook": "^11.0.7",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }

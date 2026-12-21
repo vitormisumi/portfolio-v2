@@ -35,26 +35,27 @@ Layout structure comes from the Direction B mockup (`02-b-variations.html` in th
 
 **Colors — CSS custom properties on `:root` (light, default) and `:root[data-theme='dark']`:**
 
-| Token | Light (B4 Bone & Forest) | Dark (B2 Graphite & Sage) | Use |
-| --- | --- | --- | --- |
-| `--bg` | `#f3f1e8` | `#171b1c` | page background |
-| `--panel` | `#fbfaf5` | `#1c2223` | cards, form fields, terminal |
-| `--line` | `#d9d5c7` | `rgba(255,255,255,.11)` | borders, dividers, terminal header |
-| `--grid` | `rgba(24,32,27,.045)` | `rgba(255,255,255,.028)` | background grid lines |
-| `--text` | `#18201b` | `#e6ebe8` | primary text |
-| `--muted` | `#5c6a5e` | `#93a09b` | secondary text, terminal output, ticker |
-| `--accent` | `#1f4436` | `#8fc0a9` | labels, prompt, highlights, solid buttons, featured row |
-| `--accent-ink` | `#f7f5ee` | `#12201b` | text on accent |
-| `--term-bg` | `#fbfaf5` | `#121617` | terminal card background |
-| `--term-border` | `rgba(31,68,54,.32)` | `rgba(143,192,169,.3)` | terminal card border |
-| `--term-glow` | `rgba(31,68,54,.03)` | `rgba(143,192,169,.04)` | terminal outer ring |
-| `--panel-shadow` | `0 0.5rem 1.75rem rgba(24,32,27,.06)` | `none` | terminal/panel shadow |
-| `--status-ok` | `--accent` | `--accent` | availability dot |
-| `--error` | `#b3402f` | `#e08a72` | form error status text |
+| Token            | Light (B4 Bone & Forest)              | Dark (B2 Graphite & Sage) | Use                                                     |
+| ---------------- | ------------------------------------- | ------------------------- | ------------------------------------------------------- |
+| `--bg`           | `#f3f1e8`                             | `#171b1c`                 | page background                                         |
+| `--panel`        | `#fbfaf5`                             | `#1c2223`                 | cards, form fields, terminal                            |
+| `--line`         | `#d9d5c7`                             | `rgba(255,255,255,.11)`   | borders, dividers, terminal header                      |
+| `--grid`         | `rgba(24,32,27,.045)`                 | `rgba(255,255,255,.028)`  | background grid lines                                   |
+| `--text`         | `#18201b`                             | `#e6ebe8`                 | primary text                                            |
+| `--muted`        | `#5c6a5e`                             | `#93a09b`                 | secondary text, terminal output, ticker                 |
+| `--accent`       | `#1f4436`                             | `#8fc0a9`                 | labels, prompt, highlights, solid buttons, featured row |
+| `--accent-ink`   | `#f7f5ee`                             | `#12201b`                 | text on accent                                          |
+| `--term-bg`      | `#fbfaf5`                             | `#121617`                 | terminal card background                                |
+| `--term-border`  | `rgba(31,68,54,.32)`                  | `rgba(143,192,169,.3)`    | terminal card border                                    |
+| `--term-glow`    | `rgba(31,68,54,.03)`                  | `rgba(143,192,169,.04)`   | terminal outer ring                                     |
+| `--panel-shadow` | `0 0.5rem 1.75rem rgba(24,32,27,.06)` | `none`                    | terminal/panel shadow                                   |
+| `--status-ok`    | `--accent`                            | `--accent`                | availability dot                                        |
+| `--error`        | `#b3402f`                             | `#e08a72`                 | form error status text                                  |
 
 Also set `color-scheme: light` on `:root` and `color-scheme: dark` on `:root[data-theme='dark']`. Body background: `var(--bg)` plus `linear-gradient(var(--grid) 1px, transparent 1px)` and the same at 90deg, `background-size: 56px 56px`, color `var(--text)`, font Inter.
 
 **Scale and layout values:**
+
 - Page container: `max-width: 1240px`, horizontal padding `clamp(1.25rem, 4vw, 3.5rem)`, centered.
 - Section vertical rhythm: `padding-block: clamp(3.5rem, 7vw, 6rem)` with top border `1px solid var(--line)` between sections.
 - Top bar: sticky-free, full-width within container, `display:flex; align-items:center; justify-content:space-between; gap:1.5rem; padding-block:1.25rem; border-bottom:1px solid var(--line)`. On `<760px` it wraps: brand + tools on row 1, nav on row 2 full width with `overflow-x:auto`.
@@ -84,7 +85,14 @@ Also set `color-scheme: light` on `:root` and `color-scheme: dark` on `:root[dat
 - `src/pages/404.astro`: minimal styled page using BaseLayout-like head? Simpler standalone HTML with same fonts/tokens link to `/en/` and message "Page not found" / link home. Keep unstyled-ish but with CSS import and a centered block.
 - **Theme script (inline `is:inline` in `<head>`, before stylesheet link is fine):**
   ```js
-  try { var t = localStorage.getItem('vm-theme'); if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'light'; }
+  try {
+    var t = localStorage.getItem('vm-theme');
+    if (t !== 'light' && t !== 'dark')
+      t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  } catch (e) {
+    document.documentElement.dataset.theme = 'light';
+  }
   ```
   Toggle button script (bundled `<script>` in Header/BaseLayout): on click read current `dataset.theme`, flip to other, write `localStorage.setItem('vm-theme', next)`, update `aria-label`/`aria-pressed` and button `title`. Button has both SVGs; CSS shows moon when `:root:not([data-theme='dark'])` and sun when dark (`[data-theme='dark'] .icon-moon { display:none }` etc.). Accessible labels localized via `data-label-to-light` / `data-label-to-dark` attributes on the button.
 - **Contact form script (bundled `<script>` in Contact component):** intercept `submit`, prevent default, set status to sending text, `fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })`. On `result.success` show success status and `form.reset()`; on failure or network error show error status. Disable submit button while sending and re-enable in `finally`. Hidden fields: `access_key` = `7636656c-4f9f-44f5-b099-851cd26215b4`, `subject` = `New project inquiry — vitormisumi.com`, honeypot checkbox `botcheck` hidden with inline `style="display:none"` (`.hidden` class) and `tabindex="-1"` `autocomplete="off"`.
@@ -109,6 +117,7 @@ export const langs: Lang[] = ['en', 'pt'];
 Exact per-language values:
 
 **EN**
+
 - meta.title: `Vitor Misumi — Web design & development for small businesses`; meta.description: `Freelance web developer building fast, reliable websites and web apps for small businesses. Based in Brazil, working in English and Portuguese.`
 - nav: work `01_work`, services `02_services`, about `03_about`, contact `04_contact`, skip `Skip to content`, langLabel `Language`, navLabel `Main navigation`.
 - theme: toLight `Switch to light mode`, toDark `Switch to dark mode`.
@@ -122,11 +131,12 @@ Exact per-language values:
 - about: label `03_about`; title `Modern stack, direct communication.`; paragraphs:
   1. `I'm Vitor Misumi, a freelance web developer based in Brazil. My path into tech is not the most common: after almost 15 years working in sports — including five and a half years as a performance analyst at Corinthians — I moved into programming at the end of 2022.`
   2. `What drew me in was the process of building something from scratch. Today I use that same care and discipline to build websites, web apps and internal systems for small businesses. I work in English and Portuguese, communicate directly, and keep every project practical and easy to maintain.`
-  facts: `Role` / `Freelance web developer`; `Location` / `Brazil — working remotely`; `Languages` / `English, Portuguese`; `Stack` / `Astro, Svelte, TypeScript, Directus`.
+     facts: `Role` / `Freelance web developer`; `Location` / `Brazil — working remotely`; `Languages` / `English, Portuguese`; `Stack` / `Astro, Svelte, TypeScript, Directus`.
 - contact: label `04_contact`; title `Let's build something.`; intro `Tell me a little about your business and what you have in mind.`; note `Prefer a direct message? Reach out on GitHub or LinkedIn.`; form: name `Name`, email `Email`, message `Message`, namePlaceholder `Your name`, emailPlaceholder `you@email.com`, messagePlaceholder `What are you looking to build?`, submit `Send message`, sending `Sending…`, success `Message sent! I'll get back to you soon.`, error `Something went wrong. Please try again or reach out on LinkedIn.`; socialsLabel `Social profiles`.
 - footer: rights `© 2026 Vitor Misumi` (year rendered dynamically as current build year), backToTop `Back to top ↑`.
 
 **PT**
+
 - meta.title: `Vitor Misumi — Design e desenvolvimento web para pequenos negócios`; meta.description: `Desenvolvedor web freelancer criando websites e aplicativos web rápidos e confiáveis para pequenos negócios. Base no Brasil, atendimento em inglês e português.`
 - nav: work `01_trabalhos`, services `02_servicos`, about `03_sobre`, contact `04_contato`, skip `Pular para o conteúdo`, langLabel `Idioma`, navLabel `Navegação principal`.
 - theme: toLight `Mudar para o modo claro`, toDark `Mudar para o modo escuro`.
@@ -140,21 +150,21 @@ Exact per-language values:
 - about: label `03_sobre`; title `Tecnologia moderna, comunicação direta.`; paragraphs:
   1. `Sou Vitor Misumi, desenvolvedor web freelancer no Brasil. Meu caminho até a tecnologia não é dos mais comuns: depois de quase 15 anos trabalhando no esporte — incluindo cinco anos e meio como analista de desempenho no Corinthians — passei a me dedicar à programação no final de 2022.`
   2. `O que me atraiu foi o processo de construir algo do zero. Hoje uso esse mesmo cuidado e disciplina para desenvolver websites, aplicativos web e sistemas internos para pequenos negócios. Trabalho em inglês e português, com comunicação direta e projetos práticos e fáceis de manter.`
-  facts: `Atuação` / `Desenvolvedor web freelancer`; `Localização` / `Brasil — trabalho remoto`; `Idiomas` / `Inglês, português`; `Stack` / `Astro, Svelte, TypeScript, Directus`.
+     facts: `Atuação` / `Desenvolvedor web freelancer`; `Localização` / `Brasil — trabalho remoto`; `Idiomas` / `Inglês, português`; `Stack` / `Astro, Svelte, TypeScript, Directus`.
 - contact: label `04_contato`; title `Vamos construir algo?`; intro `Conte um pouco sobre o seu negócio e o que você tem em mente.`; note `Prefere uma mensagem direta? Fale comigo pelo GitHub ou LinkedIn.`; form: name `Nome`, email `Email`, message `Mensagem`, namePlaceholder `Seu nome`, emailPlaceholder `voce@email.com`, messagePlaceholder `O que você quer construir?`, submit `Enviar mensagem`, sending `Enviando…`, success `Mensagem enviada! Respondo em breve.`, error `Algo deu errado. Tente novamente ou fale comigo pelo LinkedIn.`; socialsLabel `Redes profissionais`.
 - footer: rights `© 2026 Vitor Misumi` (dynamic year), backToTop `Voltar ao topo ↑`.
 
 **Projects (same data both languages, localized titles/descriptions/categories/periods; order newest first):**
 
-| id | EN title / description / category / period | PT title / description / category / period | link |
-| --- | --- | --- | --- |
-| 9 | ERP Climatizar · `Management system for the engineering company Climatizar Engenharia Térmica e Automação.` · `Web app · ERP` · `Feb — Jul 2026` | ERP Climatizar · `Sistema de gestão para a empresa de engenharia Climatizar Engenharia Térmica e Automação.` · `Aplicativo web · ERP` · `Fev — Jul 2026` | none |
-| 8 | Planenrac ERP · `Internal management system covering projects, proposals, contacts and finances.` · `Web app · ERP` · `Nov 2024 — Aug 2025` | ERP Planenrac · `Sistema de gestão interna com controle de projetos, propostas, contatos e financeiro.` · `Aplicativo web · ERP` · `Nov 2024 — Ago 2025` | none |
-| 7 | E-Commerce Maria Bonita · `Online jewelry and semi-jewelry store aimed at the Italian public.` · `E-commerce` · `Oct 2024 — Apr 2025` | E-Commerce Maria Bonita · `Loja de joias e semijoias online voltada para o público italiano.` · `E-commerce` · `Out 2024 — Abr 2025` | `https://maria-bonita.it/` |
-| 3 | Alexandre Martins · `App for the Alexandre Martins studio to register training sessions, health forms and physical tests of athletes.` · `Mobile app` · `Mar — Jul 2024` | Alexandre Martins · `Aplicativo do estúdio Alexandre Martins para cadastro de treinos, formulários de saúde e testes físicos dos atletas.` · `Aplicativo mobile` · `Mar — Jul 2024` | none |
-| 5 | FlowClock · `Time management app using the Flowtime technique.` · `Web app` · `Jul 2023 — Feb 2024` | FlowClock · `Aplicativo para gestão de tempo utilizando a técnica Flowtime.` · `Aplicativo web` · `Jul 2023 — Fev 2024` | none |
-| 4 | Planenrac Website · `Website for Planenrac Engenharia Térmica.` · `Website` · `May — Jul 2023` | Website Planenrac · `Website da Planenrac Engenharia Térmica.` · `Website` · `Mai — Jul 2023` | `https://www.planenrac.com.br` |
-| 6 | Dashboard · `Dashboard for the online course The Final Third in Football.` · `Data dashboard` · `Jul — Aug 2022` | Dashboard · `Dashboard do curso O Terço Final no Futebol.` · `Dashboard de dados` · `Jul — Ago 2022` | `https://tercofinal.streamlit.app/` |
+| id  | EN title / description / category / period                                                                                                                               | PT title / description / category / period                                                                                                                                          | link                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| 9   | ERP Climatizar · `Management system for the engineering company Climatizar Engenharia Térmica e Automação.` · `Web app · ERP` · `Feb — Jul 2026`                         | ERP Climatizar · `Sistema de gestão para a empresa de engenharia Climatizar Engenharia Térmica e Automação.` · `Aplicativo web · ERP` · `Fev — Jul 2026`                            | none                                |
+| 8   | Planenrac ERP · `Internal management system covering projects, proposals, contacts and finances.` · `Web app · ERP` · `Nov 2024 — Aug 2025`                              | ERP Planenrac · `Sistema de gestão interna com controle de projetos, propostas, contatos e financeiro.` · `Aplicativo web · ERP` · `Nov 2024 — Ago 2025`                            | none                                |
+| 7   | E-Commerce Maria Bonita · `Online jewelry and semi-jewelry store aimed at the Italian public.` · `E-commerce` · `Oct 2024 — Apr 2025`                                    | E-Commerce Maria Bonita · `Loja de joias e semijoias online voltada para o público italiano.` · `E-commerce` · `Out 2024 — Abr 2025`                                                | `https://maria-bonita.it/`          |
+| 3   | Alexandre Martins · `App for the Alexandre Martins studio to register training sessions, health forms and physical tests of athletes.` · `Mobile app` · `Mar — Jul 2024` | Alexandre Martins · `Aplicativo do estúdio Alexandre Martins para cadastro de treinos, formulários de saúde e testes físicos dos atletas.` · `Aplicativo mobile` · `Mar — Jul 2024` | none                                |
+| 5   | FlowClock · `Time management app using the Flowtime technique.` · `Web app` · `Jul 2023 — Feb 2024`                                                                      | FlowClock · `Aplicativo para gestão de tempo utilizando a técnica Flowtime.` · `Aplicativo web` · `Jul 2023 — Fev 2024`                                                             | none                                |
+| 4   | Planenrac Website · `Website for Planenrac Engenharia Térmica.` · `Website` · `May — Jul 2023`                                                                           | Website Planenrac · `Website da Planenrac Engenharia Térmica.` · `Website` · `Mai — Jul 2023`                                                                                       | `https://www.planenrac.com.br`      |
+| 6   | Dashboard · `Dashboard for the online course The Final Third in Football.` · `Data dashboard` · `Jul — Aug 2022`                                                         | Dashboard · `Dashboard do curso O Terço Final no Futebol.` · `Dashboard de dados` · `Jul — Ago 2022`                                                                                | `https://tercofinal.streamlit.app/` |
 
 Year column derived from `period` end year or explicit `year` field: 2026, 2025, 2025, 2024, 2024, 2023, 2022. Projects are sourced from the public Directus API (`https://directus.vitormisumi.com/items/projects`) and hard-coded here.
 
@@ -162,17 +172,17 @@ Year column derived from `period` end year or explicit `year` field: 2026, 2025,
 
 ## Behavior inventory (replacing the current starter and the old portfolio)
 
-| Old behavior (Svelte portfolio / starter) | New behavior |
-| --- | --- |
-| `/` shows starter heading | `/` redirects to `/en/` |
-| `/pt`, `/en` routes with layout data from Directus at runtime | Static `/pt/` and `/en/` pages built from local `site.ts`; no Directus calls at runtime |
-| Home hero with profile image + project carousel, 1.5–4s intro animation | Static two-column hero + terminal card, no entrance animation |
-| Separate `/about`, `/projects`, `/contact` pages | Single-page anchored sections `#work`, `#services`, `#about`, `#contact` |
-| Dark/light toggle via mode-watcher | Theme toggle via `data-theme` + `localStorage('vm-theme')` + system default; no FOUC |
-| PT/EN toggle | EN/PT links in top bar |
-| Infinite tech icon marquee in footer | Text stack ticker below hero, CSS marquee, reduced-motion aware |
-| Contact form via Web3Forms redirect/status | Same Web3Forms endpoint and access key, AJAX submit with inline status and form reset |
-| ─ (no 404 custom) | Styled `404.astro` |
+| Old behavior (Svelte portfolio / starter)                               | New behavior                                                                            |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `/` shows starter heading                                               | `/` redirects to `/en/`                                                                 |
+| `/pt`, `/en` routes with layout data from Directus at runtime           | Static `/pt/` and `/en/` pages built from local `site.ts`; no Directus calls at runtime |
+| Home hero with profile image + project carousel, 1.5–4s intro animation | Static two-column hero + terminal card, no entrance animation                           |
+| Separate `/about`, `/projects`, `/contact` pages                        | Single-page anchored sections `#work`, `#services`, `#about`, `#contact`                |
+| Dark/light toggle via mode-watcher                                      | Theme toggle via `data-theme` + `localStorage('vm-theme')` + system default; no FOUC    |
+| PT/EN toggle                                                            | EN/PT links in top bar                                                                  |
+| Infinite tech icon marquee in footer                                    | Text stack ticker below hero, CSS marquee, reduced-motion aware                         |
+| Contact form via Web3Forms redirect/status                              | Same Web3Forms endpoint and access key, AJAX submit with inline status and form reset   |
+| ─ (no 404 custom)                                                       | Styled `404.astro`                                                                      |
 
 ## File changes
 

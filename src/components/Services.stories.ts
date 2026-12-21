@@ -63,9 +63,10 @@ function expectStackedServices(viewport: 'mobile' | 'tablet') {
   cards.forEach((card, i) => {
     const rect = card.getBoundingClientRect();
     expectVisibleInViewport(card);
-    expect(Math.abs(rect.left - firstLeft), `${viewport} card ${i + 1} shares the column`).toBeLessThanOrEqual(
-      1,
-    );
+    expect(
+      Math.abs(rect.left - firstLeft),
+      `${viewport} card ${i + 1} shares the column`,
+    ).toBeLessThanOrEqual(1);
     if (i > 0) {
       expect(
         rect.top,
@@ -89,7 +90,10 @@ function expectDesktopServices() {
   cards.forEach((card, i) => {
     const rect = card.getBoundingClientRect();
     expectVisibleInViewport(card);
-    expect(Math.abs(rect.top - firstTop), `desktop card ${i + 1} shares the row`).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(rect.top - firstTop),
+      `desktop card ${i + 1} shares the row`,
+    ).toBeLessThanOrEqual(1);
     if (i > 0) {
       expect(
         rect.left,

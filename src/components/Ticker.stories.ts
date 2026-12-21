@@ -70,9 +70,10 @@ function expectTickerLayout() {
   expect(accessibleList, 'first ticker copy is the accessible list').toBe(allLists[0]);
   expectVisible(accessibleList);
   const items = within(accessibleList).getAllByRole('listitem');
-  expect(items.map((item) => item.textContent), 'accessible ticker items are intact').toEqual(
-    t.ticker,
-  );
+  expect(
+    items.map((item) => item.textContent),
+    'accessible ticker items are intact',
+  ).toEqual(t.ticker);
   for (const item of items) {
     expectVisible(item);
   }
@@ -113,9 +114,8 @@ export const Dark = {
     if (!firstItem) {
       throw new Error('Accessible ticker list has no items');
     }
-    expect(
-      getComputedStyle(firstItem).color,
-      'ticker items use the dark accent token',
-    ).toBe('rgb(143, 192, 169)');
+    expect(getComputedStyle(firstItem).color, 'ticker items use the dark accent token').toBe(
+      'rgb(143, 192, 169)',
+    );
   },
 };

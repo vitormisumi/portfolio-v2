@@ -19,26 +19,27 @@ const navItems = [
 <header class="site-header">
   <div class="container site-header-inner">
     <a class="brand" href={`/${lang}/#top`} aria-label="Vitor Misumi">
-      vitor<span class="brand-dot">.</span>misumi<span class="brand-cursor" aria-hidden="true">_</span>
+      vitor<span class="brand-dot">.</span>misumi
+      <span class="brand-cursor" aria-hidden="true">
+        _
+      </span>
     </a>
     <nav class="site-nav" aria-label={t.nav.navLabel}>
-      {navItems.map((item) => <a href={item.href}>{item.label}</a>)}
+      {navItems.map((item) => (
+        <a href={item.href}>{item.label}</a>
+      ))}
     </nav>
     <div class="site-tools">
       <div class="lang-switch" role="group" aria-label={t.nav.langLabel}>
-        <a
-          href="/en/"
-          hreflang="en"
-          lang="en"
-          aria-current={lang === 'en' ? 'page' : undefined}>EN</a
-        >
-        <span class="lang-sep" aria-hidden="true">/</span>
-        <a
-          href="/pt/"
-          hreflang="pt"
-          lang="pt"
-          aria-current={lang === 'pt' ? 'page' : undefined}>PT</a
-        >
+        <a href="/en/" hreflang="en" lang="en" aria-current={lang === 'en' ? 'page' : undefined}>
+          EN
+        </a>
+        <span class="lang-sep" aria-hidden="true">
+          /
+        </span>
+        <a href="/pt/" hreflang="pt" lang="pt" aria-current={lang === 'pt' ? 'page' : undefined}>
+          PT
+        </a>
       </div>
       <button
         class="theme-toggle"
@@ -78,9 +79,7 @@ const navItems = [
           focusable="false"
         >
           <circle cx="12" cy="12" r="4"></circle>
-          <path
-            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-          ></path>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
         </svg>
       </button>
     </div>
@@ -98,9 +97,7 @@ const navItems = [
   function syncThemeButtons(theme: 'light' | 'dark') {
     const isDark = theme === 'dark';
     buttons.forEach((button) => {
-      const label = isDark
-        ? button.dataset.labelToLight
-        : button.dataset.labelToDark;
+      const label = isDark ? button.dataset.labelToLight : button.dataset.labelToDark;
       button.setAttribute('aria-pressed', String(isDark));
       if (label) {
         button.setAttribute('aria-label', label);

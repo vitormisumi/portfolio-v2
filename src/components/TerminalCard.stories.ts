@@ -55,10 +55,9 @@ function expectTerminalLinesContained(terminal: Element, lines: HTMLElement[]) {
     expectVisible(line);
     expectHorizontallyInViewport(line);
     expectWithinHorizontally(line, terminal);
-    expect(
-      line.scrollWidth,
-      'terminal line content stays within its box',
-    ).toBeLessThanOrEqual(line.clientWidth + 1);
+    expect(line.scrollWidth, 'terminal line content stays within its box').toBeLessThanOrEqual(
+      line.clientWidth + 1,
+    );
   }
 }
 
@@ -125,14 +124,12 @@ export const Dark = {
     const { terminal, lines } = terminalParts();
     expectVisibleInViewport(terminal);
     expectTerminalLinesContained(terminal, lines);
-    expect(
-      getComputedStyle(terminal).backgroundColor,
-      'terminal uses the dark surface token',
-    ).toBe('rgb(18, 22, 23)');
-    expect(
-      getComputedStyle(terminal).color,
-      'terminal uses the dark text token',
-    ).toBe('rgb(230, 235, 232)');
+    expect(getComputedStyle(terminal).backgroundColor, 'terminal uses the dark surface token').toBe(
+      'rgb(18, 22, 23)',
+    );
+    expect(getComputedStyle(terminal).color, 'terminal uses the dark text token').toBe(
+      'rgb(230, 235, 232)',
+    );
 
     expectNoHorizontalOverflow();
   },

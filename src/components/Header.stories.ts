@@ -50,9 +50,7 @@ function observeComponentScripts(): void {
             node instanceof HTMLScriptElement
               ? [node]
               : node instanceof Element
-                ? Array.from(
-                    node.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
-                  )
+                ? Array.from(node.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'))
                 : [];
           for (const script of scripts) {
             if (matchesComponentScript(script)) {
@@ -183,10 +181,9 @@ export const Mobile = {
       Math.abs(brandCenter - toolsCenter),
       'brand and tools share the top row',
     ).toBeLessThanOrEqual(2);
-    expect(
-      navRect.top,
-      'nav wraps below brand and tools',
-    ).toBeGreaterThanOrEqual(Math.max(brandRect.bottom, toolsRect.bottom) - 1);
+    expect(navRect.top, 'nav wraps below brand and tools').toBeGreaterThanOrEqual(
+      Math.max(brandRect.bottom, toolsRect.bottom) - 1,
+    );
 
     const innerRect = inner.getBoundingClientRect();
     expect(navRect.left, 'nav stays inside header content').toBeGreaterThanOrEqual(

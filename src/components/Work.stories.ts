@@ -168,13 +168,13 @@ export const Dark = {
       getComputedStyle(featured).backgroundColor,
       'featured work row uses the dark accent token',
     ).toBe('rgb(143, 192, 169)');
-    expect(getComputedStyle(featured).color, 'featured work row uses the dark accent ink token').toBe(
-      'rgb(18, 32, 27)',
-    );
     expect(
-      getComputedStyle(categories[1]!).color,
-      'work categories use the dark muted token',
-    ).toBe('rgb(147, 160, 155)');
+      getComputedStyle(featured).color,
+      'featured work row uses the dark accent ink token',
+    ).toBe('rgb(18, 32, 27)');
+    expect(getComputedStyle(categories[1]!).color, 'work categories use the dark muted token').toBe(
+      'rgb(147, 160, 155)',
+    );
 
     expectNoHorizontalOverflow();
   },

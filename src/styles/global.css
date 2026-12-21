@@ -60,7 +60,14 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
   -webkit-text-size-adjust: 100%;
+}
+
+@media (max-width: 759.98px) {
+  html {
+    scroll-padding-top: 8.5rem;
+  }
 }
 
 html,
@@ -253,6 +260,13 @@ button {
 }
 
 /* Header ----------------------------------------------------------------- */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--bg);
+}
 
 .site-header-inner {
   display: flex;
@@ -557,7 +571,9 @@ button {
 }
 
 :root:not([data-theme='dark']) .terminal-card {
-  box-shadow: 0 0 0 4px var(--term-glow), var(--panel-shadow);
+  box-shadow:
+    0 0 0 4px var(--term-glow),
+    var(--panel-shadow);
 }
 
 .terminal-head {

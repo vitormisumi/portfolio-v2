@@ -63,10 +63,9 @@ function expectStackedHero() {
 
   const copyRect = copy.getBoundingClientRect();
   const terminalRect = terminal.getBoundingClientRect();
-  expect(
-    terminalRect.top,
-    'terminal stacks below hero copy',
-  ).toBeGreaterThanOrEqual(copyRect.bottom - 1);
+  expect(terminalRect.top, 'terminal stacks below hero copy').toBeGreaterThanOrEqual(
+    copyRect.bottom - 1,
+  );
   expect(terminalRect.left, 'terminal shares the hero column').toBeGreaterThanOrEqual(
     copyRect.left - 1,
   );
@@ -127,10 +126,9 @@ export const Dark = {
       Math.abs(copyCenter - terminalCenter),
       'copy and terminal align in the two-column row',
     ).toBeLessThanOrEqual(2);
-    expect(
-      getComputedStyle(terminal).backgroundColor,
-      'terminal uses the dark surface token',
-    ).toBe('rgb(18, 22, 23)');
+    expect(getComputedStyle(terminal).backgroundColor, 'terminal uses the dark surface token').toBe(
+      'rgb(18, 22, 23)',
+    );
 
     expectNoHorizontalOverflow();
   },

@@ -50,9 +50,7 @@ function observeComponentScripts(): void {
             node instanceof HTMLScriptElement
               ? [node]
               : node instanceof Element
-                ? Array.from(
-                    node.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
-                  )
+                ? Array.from(node.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'))
                 : [];
           for (const script of scripts) {
             if (matchesComponentScript(script)) {
@@ -149,9 +147,10 @@ function expectStackedContact(viewport: 'mobile' | 'tablet') {
   expect(asideRect.top, `${viewport} contact aside stacks below the form`).toBeGreaterThanOrEqual(
     formRect.bottom - 1,
   );
-  expect(Math.abs(asideRect.left - formRect.left), 'contact column shares the left edge').toBeLessThanOrEqual(
-    1,
-  );
+  expect(
+    Math.abs(asideRect.left - formRect.left),
+    'contact column shares the left edge',
+  ).toBeLessThanOrEqual(1);
 
   expectNoHorizontalOverflow();
   return { form, submit };
@@ -166,9 +165,10 @@ function expectSideBySideContact() {
   expect(asideRect.left, 'contact aside sits beside the form').toBeGreaterThanOrEqual(
     formRect.right - 1,
   );
-  expect(Math.abs(asideRect.top - formRect.top), 'contact columns align at the top').toBeLessThanOrEqual(
-    2,
-  );
+  expect(
+    Math.abs(asideRect.top - formRect.top),
+    'contact columns align at the top',
+  ).toBeLessThanOrEqual(2);
 
   expect(
     ['flex-start', 'flow-start', 'start'],
