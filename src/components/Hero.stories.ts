@@ -1,5 +1,18 @@
 import type { Lang } from '../content/site';
+import { content } from '../content/site';
+import { expect, screen, within } from 'storybook/test';
 import Hero from './Hero.astro';
+import {
+  darkGlobals,
+  expectDarkTheme,
+  expectGridColumns,
+  expectNoHorizontalOverflow,
+  expectViewport,
+  expectVisibleInViewport,
+  mobileGlobals,
+  settleLayout,
+  tabletGlobals,
+} from './story-helpers';
 
 const meta = {
   title: 'Components/Hero',
@@ -21,4 +34,104 @@ export const English = {
 
 export const Portuguese = {
   args: { lang: 'pt' as Lang },
+};
+
+function heroParts() {
+  const t = content.en;
+  const hero = screen.getByRole('region', { name: t.hero.name });
+  const copy = hero.querySelector<HTMLElement>('.hero-copy');
+  if (!copy) {
+    throw new Error('Hero is missing its copy column');
+  }
+  const heading = within(hero).getByRole('heading', { level: 1 });
+  const terminal = within(hero).getByRole('complementary', { name: 'Terminal' });
+  const ctaPrimary = within(hero).getByRole('link', { name: t.hero.ctaPrimary });
+  const ctaSecondary = within(hero).getByRole('link', { name: t.hero.ctaSecondary });
+  return { t, hero, copy, heading, terminal, ctaPrimary, ctaSecondary };
+}
+
+function expectStackedHero() {
+  const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts();
+
+  expectGridColumns(hero, 1);
+  expectVisibleInViewport(hero);
+  expectVisibleInViewport(copy);
+  expectVisibleInViewport(heading);
+  expectVisibleInViewport(terminal);
+  expectVisibleInViewport(ctaPrimary);
+  expectVisibleInViewport(ctaSecondary);
+
+  const copyRect = copy.getBoundingClientRect();
+  const terminalRect = terminal.getBoundingClientRect();
+  expect(
+    terminalRect.top,
+    'terminal stacks below hero copy',
+  ).toBeGreaterThanOrEqual(copyRect.bottom - 1);
+  expect(terminalRect.left, 'terminal shares the hero column').toBeGreaterThanOrEqual(
+    copyRect.left - 1,
+  );
+  expect(terminalRect.right, 'terminal shares the hero column').toBeLessThanOrEqual(
+    copyRect.right + 1,
+  );
+
+  expectNoHorizontalOverflow();
+}
+
+export const Mobile = {
+  args: { lang: 'en' as Lang },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    expectStackedHero();
+  },
+};
+
+export const Tablet = {
+  args: { lang: 'en' as Lang },
+  globals: tabletGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('tablet');
+    expectStackedHero();
+  },
+};
+
+export const Dark = {
+  args: { lang: 'en' as Lang },
+  globals: darkGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectDarkTheme();
+    expectNoHorizontalOverflow();
+
+    const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts();
+
+    expectGridColumns(hero, 2);
+    expectVisibleInViewport(hero);
+    expectVisibleInViewport(copy);
+    expectVisibleInViewport(heading);
+    expectVisibleInViewport(terminal);
+    expectVisibleInViewport(ctaPrimary);
+    expectVisibleInViewport(ctaSecondary);
+
+    const copyRect = copy.getBoundingClientRect();
+    const terminalRect = terminal.getBoundingClientRect();
+    expect(terminalRect.left, 'terminal sits beside hero copy').toBeGreaterThanOrEqual(
+      copyRect.right - 1,
+    );
+    const copyCenter = copyRect.top + copyRect.height / 2;
+    const terminalCenter = terminalRect.top + terminalRect.height / 2;
+    expect(
+      Math.abs(copyCenter - terminalCenter),
+      'copy and terminal align in the two-column row',
+    ).toBeLessThanOrEqual(2);
+    expect(
+      getComputedStyle(terminal).backgroundColor,
+      'terminal uses the dark surface token',
+    ).toBe('rgb(18, 22, 23)');
+
+    expectNoHorizontalOverflow();
+  },
 };
