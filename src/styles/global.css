@@ -495,10 +495,16 @@ button {
   min-width: 0;
   background: var(--term-bg);
   border: 1px solid var(--term-border);
-  box-shadow: 0 0 0 4px var(--term-glow), var(--panel-shadow);
+  /* Ring only; the light-only drop shadow is layered in below so the dark
+     `--panel-shadow: none` token can never invalidate the ring. */
+  box-shadow: 0 0 0 4px var(--term-glow);
   font-family: var(--font-mono);
   font-size: clamp(0.72rem, 1.05vw, 0.85rem);
   overflow-wrap: anywhere;
+}
+
+:root:not([data-theme='dark']) .terminal-card {
+  box-shadow: 0 0 0 4px var(--term-glow), var(--panel-shadow);
 }
 
 .terminal-head {

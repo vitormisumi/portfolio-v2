@@ -7,15 +7,17 @@ interface Props {
 
 const { lang } = Astro.props;
 const items = content[lang].ticker;
+// Four copies keep the track at least twice the width of two copies, so the
+// translateX(-50%) loop stays seamless on wide viewports (up to ~2300px).
+const copies = [0, 1, 2, 3];
 ---
 
 <div class="ticker">
   <div class="ticker-track">
-    <ul class="ticker-list">
-      {items.map((item) => <li>{item}</li>)}
-    </ul>
-    <ul class="ticker-list" aria-hidden="true">
-      {items.map((item) => <li>{item}</li>)}
-    </ul>
+    {copies.map((copy) => (
+      <ul class="ticker-list" aria-hidden={copy === 0 ? undefined : 'true'}>
+        {items.map((item) => <li>{item}</li>)}
+      </ul>
+    ))}
   </div>
 </div>
