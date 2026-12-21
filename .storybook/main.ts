@@ -1,12 +1,13 @@
-import type { StorybookConfig } from '@storybook-astro/framework';
+import { defineMain } from '@storybook-astro/framework/node';
 
-const config: StorybookConfig = {
-  stories: ['../src/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
-  addons: ['@storybook/addon-docs', '@storybook/addon-a11y'],
-  framework: {
-    name: '@storybook-astro/framework',
-    options: {},
-  },
-};
-
-export default config;
+export default defineMain({
+  "stories": [
+    "../src/**/*.mdx",
+    "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"
+  ],
+  "addons": [
+    "@storybook/addon-a11y",
+    "@storybook/addon-docs"
+  ],
+  "framework": "@storybook-astro/framework"
+});
