@@ -1,0 +1,69 @@
+import { screen, within } from '@testing-library/dom';
+import { expect, test } from 'vitest';
+import { composeStories, renderStory } from '@storybook-astro/framework/testing';
+import { content } from '../content/site';
+import * as stories from './Hero.stories';
+
+const { English, Portuguese } = composeStories(stories);
+
+test('Hero English renders heading, copy, CTAs and terminal card', async () => {
+  await renderStory(English);
+  const t = content.en;
+
+  const heading = screen.getByRole('heading', { level: 1 });
+  expect(heading).toHaveAccessibleName(t.hero.name);
+  expect(heading).toHaveTextContent(t.hero.name);
+
+  const hero = screen.getByRole('region', { name: t.hero.name });
+  expect(hero).toBeInTheDocument();
+  expect(within(hero).getByText(t.hero.tag)).toBeInTheDocument();
+  expect(within(hero).getByText(t.hero.lead)).toBeInTheDocument();
+
+  expect(within(hero).getByRole('link', { name: t.hero.ctaPrimary })).toHaveAttribute(
+    'href',
+    '#contact',
+  );
+  expect(within(hero).getByRole('link', { name: t.hero.ctaSecondary })).toHaveAttribute(
+    'href',
+    '#work',
+  );
+
+  const terminal = within(hero).getByRole('complementary', { name: 'Terminal' });
+  expect(terminal).toHaveTextContent(t.terminal.path);
+  expect(terminal).toHaveTextContent(t.terminal.whoami);
+  expect(terminal).toHaveTextContent(t.terminal.whoamiOut);
+  expect(terminal).toHaveTextContent(t.terminal.statusOut);
+  expect(terminal).not.toHaveTextContent(content.pt.terminal.whoamiOut);
+  expect(terminal).not.toHaveTextContent(content.pt.terminal.statusOut);
+});
+
+test('Hero Portuguese renders translated heading, copy, CTAs and terminal card', async () => {
+  await renderStory(Portuguese);
+  const t = content.pt;
+
+  const heading = screen.getByRole('heading', { level: 1 });
+  expect(heading).toHaveAccessibleName(t.hero.name);
+  expect(heading).toHaveTextContent(t.hero.name);
+
+  const hero = screen.getByRole('region', { name: t.hero.name });
+  expect(hero).toBeInTheDocument();
+  expect(within(hero).getByText(t.hero.tag)).toBeInTheDocument();
+  expect(within(hero).getByText(t.hero.lead)).toBeInTheDocument();
+
+  expect(within(hero).getByRole('link', { name: t.hero.ctaPrimary })).toHaveAttribute(
+    'href',
+    '#contact',
+  );
+  expect(within(hero).getByRole('link', { name: t.hero.ctaSecondary })).toHaveAttribute(
+    'href',
+    '#work',
+  );
+
+  const terminal = within(hero).getByRole('complementary', { name: 'Terminal' });
+  expect(terminal).toHaveTextContent(t.terminal.path);
+  expect(terminal).toHaveTextContent(t.terminal.whoami);
+  expect(terminal).toHaveTextContent(t.terminal.whoamiOut);
+  expect(terminal).toHaveTextContent(t.terminal.statusOut);
+  expect(terminal).not.toHaveTextContent(content.en.terminal.whoamiOut);
+  expect(terminal).not.toHaveTextContent(content.en.terminal.statusOut);
+});
