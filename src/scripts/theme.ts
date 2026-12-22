@@ -1,5 +1,6 @@
 export const THEME_STORAGE_KEY = 'vm-theme';
 export const PALETTE_STORAGE_KEY = 'vm-palette';
+export const THEME_CHANGE_EVENT = 'vm:theme-change';
 export const DEFAULT_MODE = 'system';
 export const DEFAULT_PALETTE = 'bone';
 export const MODES = ['light', 'dark', 'system'] as const;

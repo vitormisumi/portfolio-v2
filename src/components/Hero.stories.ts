@@ -2,11 +2,13 @@ import type { Lang } from '../content/site';
 import { content } from '../content/site';
 import { expect, screen, within } from 'storybook/test';
 import Hero from './Hero.astro';
+import { terminalStoryProjects } from './terminal-fixtures';
 import {
   darkGlobals,
   expectDarkTheme,
   expectGridColumns,
   expectNoHorizontalOverflow,
+  expectNoOverlaps,
   expectViewport,
   expectVisibleInViewport,
   mobileGlobals,
@@ -14,10 +16,20 @@ import {
   tabletGlobals,
 } from './story-helpers';
 
+const edgeDesktopViewport = {
+  name: 'Desktop edge (960px)',
+  styles: { width: '960px', height: '1024px' },
+  type: 'desktop',
+};
+
+const edgeDesktopGlobals = {
+  viewport: { value: 'edgeDesktop', isRotated: false },
+};
+
 const meta = {
   title: 'Components/Hero',
   component: Hero,
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: terminalStoryProjects },
   argTypes: {
     lang: {
       control: 'inline-radio' as const,
@@ -33,6 +45,7 @@ export const English = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    expectTerminalWiderThanCopy('en');
     expectEqualCtaWidths('en');
     expectNoHorizontalOverflow();
   },
@@ -43,7 +56,34 @@ export const Portuguese = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    expectTerminalWiderThanCopy('pt');
     expectEqualCtaWidths('pt');
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const EdgeDesktop = {
+  args: { lang: 'en' as Lang },
+  globals: edgeDesktopGlobals,
+  parameters: {
+    viewport: {
+      options: { edgeDesktop: edgeDesktopViewport },
+    },
+  },
+  play: async () => {
+    await settleLayout();
+    expect(window.innerWidth, 'edge desktop viewport width').toBe(960);
+
+    const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts('en');
+    expectGridColumns(hero, 2);
+    expectTerminalWiderThanCopy('en');
+    expectVisibleInViewport(hero);
+    expectVisibleInViewport(copy);
+    expectVisibleInViewport(heading);
+    expectVisibleInViewport(terminal);
+    expectVisibleInViewport(ctaPrimary);
+    expectVisibleInViewport(ctaSecondary);
+    expectNoOverlaps([copy, terminal], 'hero copy and terminal');
     expectNoHorizontalOverflow();
   },
 };
@@ -77,6 +117,18 @@ function expectEqualCtaWidths(lang: Lang = 'en') {
     Math.abs(primaryWidth - secondaryWidth),
     'hero CTA buttons have equal rendered width',
   ).toBeLessThanOrEqual(1);
+}
+
+function expectTerminalWiderThanCopy(lang: Lang = 'en') {
+  const { hero, copy, terminal } = heroParts(lang);
+  expectGridColumns(hero, 2);
+  const copyWidth = copy.getBoundingClientRect().width;
+  const terminalWidth = terminal.getBoundingClientRect().width;
+  expect(copyWidth, 'hero copy column has a rendered width').toBeGreaterThan(0);
+  expect(
+    terminalWidth,
+    'desktop terminal column is wider than the hero copy column',
+  ).toBeGreaterThan(copyWidth);
 }
 
 function expectStackedHero(lang: Lang = 'en') {
@@ -161,6 +213,7 @@ export const Dark = {
     const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts('en');
 
     expectGridColumns(hero, 2);
+    expectTerminalWiderThanCopy('en');
     expectVisibleInViewport(hero);
     expectVisibleInViewport(copy);
     expectVisibleInViewport(heading);

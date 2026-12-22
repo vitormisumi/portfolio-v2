@@ -1,15 +1,20 @@
 ---
+import type { WorkProject } from '../content/directus';
 import { content, type Lang } from '../content/site';
+import { serializeTerminalData, toTerminalProjects } from '../scripts/terminal';
 
 interface Props {
   lang: Lang;
+  projects: WorkProject[];
 }
 
-const { lang } = Astro.props;
+const { lang, projects } = Astro.props;
 const t = content[lang].terminal;
+const terminalProjects = toTerminalProjects(projects);
+const inputId = `terminal-input-${lang}-${Math.random().toString(36).slice(2, 8)}`;
 ---
 
-<aside class="terminal-card" aria-label="Terminal">
+<aside class="terminal-card" aria-label="Terminal" data-terminal data-lang={lang}>
   <div class="terminal-head">
     <span class="terminal-dots" aria-hidden="true">
       <span class="terminal-dot terminal-dot--red"></span>
@@ -19,31 +24,417 @@ const t = content[lang].terminal;
     <span class="terminal-path">{t.path}</span>
   </div>
   <div class="terminal-body">
-    <p class="terminal-line">
+    <div
+      class="terminal-history"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+      aria-label={t.outputLabel}
+      tabindex="0"
+      data-terminal-history
+    >
+      <p class="terminal-line">
+        <span class="terminal-prompt" aria-hidden="true">
+          $
+        </span>{' '}
+        {t.whoami}
+      </p>
+      <p class="terminal-output">{t.whoamiOut}</p>
+      <p class="terminal-line">
+        <span class="terminal-prompt" aria-hidden="true">
+          $
+        </span>{' '}
+        {t.catCmd}
+      </p>
+      <p class="terminal-output">{t.servicesJson}</p>
+      <p class="terminal-line">
+        <span class="terminal-prompt" aria-hidden="true">
+          $
+        </span>{' '}
+        {t.statusCmd}
+      </p>
+      <p class="terminal-output terminal-status">
+        <span class="terminal-ok" aria-hidden="true">
+          ●
+        </span>{' '}
+        {t.statusOut}
+      </p>
+    </div>
+    <form class="terminal-form" data-terminal-form hidden>
+      <label class="visually-hidden" for={inputId}>
+        {t.inputLabel}
+      </label>
       <span class="terminal-prompt" aria-hidden="true">
         $
-      </span>{' '}
-      {t.whoami}
-    </p>
-    <p class="terminal-output">{t.whoamiOut}</p>
-    <p class="terminal-line">
-      <span class="terminal-prompt" aria-hidden="true">
-        $
-      </span>{' '}
-      {t.catCmd}
-    </p>
-    <p class="terminal-output">{t.servicesJson}</p>
-    <p class="terminal-line">
-      <span class="terminal-prompt" aria-hidden="true">
-        $
-      </span>{' '}
-      {t.statusCmd}
-    </p>
-    <p class="terminal-output terminal-status">
-      <span class="terminal-ok" aria-hidden="true">
-        ●
-      </span>{' '}
-      {t.statusOut}
-    </p>
+      </span>
+      <input
+        id={inputId}
+        class="terminal-input"
+        data-terminal-input
+        type="text"
+        name="command"
+        placeholder={t.placeholder}
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="send"
+        autofocus
+      />
+    </form>
   </div>
+  <script
+    type="application/json"
+    data-terminal-data
+    is:inline
+    set:html={serializeTerminalData({ lang, projects: terminalProjects })}
+  ></script>
 </aside>
+
+<script>
+  import type { Lang } from '../content/site';
+  import { content } from '../content/site';
+  import {
+    PALETTE_STORAGE_KEY,
+    THEME_CHANGE_EVENT,
+    THEME_STORAGE_KEY,
+    normalizeMode,
+    normalizePalette,
+    resolveTheme,
+    type ThemeMode,
+    type ThemePalette,
+  } from '../scripts/theme';
+  import {
+    completeTerminalCommand,
+    executeTerminalCommand,
+    type TerminalEffect,
+    type TerminalLine,
+    type TerminalProject,
+    type TerminalState,
+  } from '../scripts/terminal';
+
+  const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+  const DARK_MODE_QUERY = '(prefers-color-scheme: dark)';
+
+  interface TerminalData {
+    lang: Lang;
+    projects: TerminalProject[];
+  }
+
+  function normalizeLang(value: unknown, fallback: Lang): Lang {
+    return value === 'en' || value === 'pt' ? value : fallback;
+  }
+
+  function isTerminalProject(value: unknown): value is TerminalProject {
+    if (!value || typeof value !== 'object') return false;
+    const project = value as Record<string, unknown>;
+    return (
+      typeof project.id === 'number' &&
+      typeof project.title === 'string' &&
+      typeof project.description === 'string' &&
+      typeof project.category === 'string' &&
+      typeof project.period === 'string' &&
+      typeof project.year === 'string' &&
+      (project.link === undefined || typeof project.link === 'string') &&
+      typeof project.hasGallery === 'boolean'
+    );
+  }
+
+  function readTerminalData(card: HTMLElement): TerminalData {
+    const fallbackLang: Lang = card.dataset.lang === 'pt' ? 'pt' : 'en';
+    const script = card.querySelector<HTMLScriptElement>('script[data-terminal-data]');
+    if (!script) return { lang: fallbackLang, projects: [] };
+    try {
+      const parsed: unknown = JSON.parse(script.textContent ?? '');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { lang: fallbackLang, projects: [] };
+      }
+      const record = parsed as Record<string, unknown>;
+      const lang = normalizeLang(record.lang, fallbackLang);
+      const projects = Array.isArray(record.projects)
+        ? record.projects.filter(isTerminalProject)
+        : [];
+      return { lang, projects };
+    } catch {
+      return { lang: fallbackLang, projects: [] };
+    }
+  }
+
+  function prefersReducedMotion(): boolean {
+    return (
+      typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches
+    );
+  }
+
+  function prefersDark(): boolean {
+    return typeof window.matchMedia === 'function' && window.matchMedia(DARK_MODE_QUERY).matches;
+  }
+
+  function openExternal(url: string): void {
+    if (typeof window.open === 'function') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  function setupTerminal(card: HTMLElement): void {
+    if (card.dataset.terminalReady === 'true') return;
+    const form = card.querySelector<HTMLFormElement>('[data-terminal-form]');
+    const input = card.querySelector<HTMLInputElement>('[data-terminal-input]');
+    const historyEl = card.querySelector<HTMLElement>('[data-terminal-history]');
+    if (!form || !input || !historyEl) return;
+
+    card.dataset.terminalReady = 'true';
+    const data = readTerminalData(card);
+    const docRoot = document.documentElement;
+    const commandHistory: string[] = [];
+    let historyCursor = 0;
+
+    const currentState = (): TerminalState => ({
+      lang: data.lang,
+      mode: normalizeMode(docRoot.dataset.mode),
+      palette: normalizePalette(docRoot.dataset.palette),
+      projects: data.projects,
+    });
+
+    const scrollHistoryToBottom = () => {
+      historyEl.scrollTop = historyEl.scrollHeight;
+    };
+
+    const appendLine = (line: TerminalLine) => {
+      const element = document.createElement('p');
+      if (line.kind === 'input') {
+        element.className = 'terminal-line';
+        const prompt = document.createElement('span');
+        prompt.className = 'terminal-prompt';
+        prompt.setAttribute('aria-hidden', 'true');
+        prompt.textContent = '$';
+        element.append(prompt, document.createTextNode(` ${line.text}`));
+      } else if (line.kind === 'help') {
+        element.className = 'terminal-output terminal-help';
+        const command = document.createElement('span');
+        command.className = 'terminal-help-command';
+        command.textContent = line.text;
+        const description = document.createElement('span');
+        description.className = 'terminal-help-description';
+        description.textContent = line.detail ?? '';
+        element.append(command, document.createTextNode(' — '), description);
+      } else if (line.kind === 'ok') {
+        element.className = 'terminal-output terminal-status';
+        const ok = document.createElement('span');
+        ok.className = 'terminal-ok';
+        ok.setAttribute('aria-hidden', 'true');
+        ok.textContent = '●';
+        element.append(ok, document.createTextNode(` ${line.text}`));
+      } else if (line.kind === 'error') {
+        element.className = 'terminal-output terminal-error';
+        element.textContent = line.text;
+      } else if (line.kind === 'hint') {
+        element.className = 'terminal-output terminal-hint';
+        element.textContent = line.text;
+      } else {
+        element.className = 'terminal-output';
+        element.textContent = line.text;
+      }
+      historyEl.append(element);
+    };
+
+    const scrollRowIntoView = (row: Element | null) => {
+      if (row && typeof row.scrollIntoView === 'function') {
+        row.scrollIntoView({ block: 'center' });
+      }
+    };
+
+    const setThemeMode = (mode: ThemeMode) => {
+      docRoot.dataset.mode = mode;
+      docRoot.dataset.theme = resolveTheme(mode, prefersDark());
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, mode);
+      } catch {
+        // Storage may be unavailable (private mode); the theme still applies.
+      }
+      document.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+    };
+
+    const setThemePalette = (palette: ThemePalette) => {
+      docRoot.dataset.palette = palette;
+      try {
+        localStorage.setItem(PALETTE_STORAGE_KEY, palette);
+      } catch {
+        // Storage may be unavailable (private mode); the palette still applies.
+      }
+      document.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+    };
+
+    const applyEffect = (effect: TerminalEffect) => {
+      switch (effect.type) {
+        case 'scroll-section': {
+          const section = document.getElementById(effect.section);
+          if (section && typeof section.scrollIntoView === 'function') {
+            section.scrollIntoView({
+              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+              block: 'start',
+            });
+          }
+          break;
+        }
+        case 'open-project': {
+          const project = data.projects.find((entry) => entry.id === effect.id);
+          if (!project) break;
+          const row = document.querySelector(`[data-project-id="${effect.id}"]`);
+          if (project.hasGallery) {
+            if (
+              row instanceof HTMLButtonElement &&
+              row.hasAttribute('data-project-select') &&
+              row.getAttribute('aria-expanded') !== 'true'
+            ) {
+              row.click();
+            }
+            scrollRowIntoView(row);
+          } else if (project.link) {
+            openExternal(project.link);
+            scrollRowIntoView(row);
+          } else {
+            scrollRowIntoView(row);
+          }
+          break;
+        }
+        case 'open-url':
+          openExternal(effect.url);
+          break;
+        case 'set-theme-mode':
+          setThemeMode(effect.mode);
+          break;
+        case 'set-palette':
+          setThemePalette(effect.palette);
+          break;
+        case 'switch-language': {
+          const link = document.querySelector<HTMLAnchorElement>(
+            `.lang-switch a[hreflang="${effect.lang}"]`,
+          );
+          if (link) {
+            link.click();
+          } else {
+            window.location.assign(`/${effect.lang}/`);
+          }
+          break;
+        }
+        case 'clear':
+          break;
+      }
+    };
+
+    const setCaretToEnd = () => {
+      const end = input.value.length;
+      try {
+        input.setSelectionRange(end, end);
+      } catch {
+        // Some input types do not support selection ranges.
+      }
+    };
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const raw = input.value;
+      if (raw.trim() === '') {
+        input.value = '';
+        return;
+      }
+      commandHistory.push(raw);
+      historyCursor = commandHistory.length;
+      const result = executeTerminalCommand(raw, currentState());
+      if (result.effect?.type === 'clear') {
+        historyEl.replaceChildren();
+      } else {
+        appendLine({ kind: 'input', text: raw });
+      }
+      for (const line of result.lines) {
+        appendLine(line);
+      }
+      if (result.effect) {
+        applyEffect(result.effect);
+      }
+      input.value = '';
+      scrollHistoryToBottom();
+    });
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowUp') {
+        if (commandHistory.length === 0) return;
+        event.preventDefault();
+        historyCursor = Math.max(0, Math.min(historyCursor, commandHistory.length) - 1);
+        input.value = commandHistory[historyCursor] ?? '';
+        setCaretToEnd();
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        if (commandHistory.length === 0) return;
+        event.preventDefault();
+        if (historyCursor < commandHistory.length - 1) {
+          historyCursor += 1;
+          input.value = commandHistory[historyCursor] ?? '';
+        } else {
+          historyCursor = commandHistory.length;
+          input.value = '';
+        }
+        setCaretToEnd();
+        return;
+      }
+      if (
+        event.key === 'Tab' &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.metaKey
+      ) {
+        const state = currentState();
+        const completion = completeTerminalCommand(input.value, state);
+        if (completion.value === null && completion.matches.length <= 1) {
+          return;
+        }
+        event.preventDefault();
+        if (completion.value !== null) {
+          input.value = completion.value;
+          setCaretToEnd();
+          return;
+        }
+        if (completion.matches.length > 1) {
+          const terminalCopy = content[state.lang].terminal;
+          appendLine({
+            kind: 'hint',
+            text: terminalCopy.messages.completions.replace(
+              '{matches}',
+              completion.matches.join('  '),
+            ),
+          });
+          scrollHistoryToBottom();
+        }
+      }
+    });
+
+    card.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('input, button, a, label')) return;
+      if (typeof window.getSelection === 'function') {
+        const selection = window.getSelection();
+        if (selection && selection.toString().length > 0) return;
+      }
+      input.focus();
+    });
+
+    form.hidden = false;
+    if (document.activeElement === document.body || document.activeElement === null) {
+      input.focus({ preventScroll: true });
+    }
+  }
+
+  const initTerminals = () => {
+    document.querySelectorAll<HTMLElement>('[data-terminal]').forEach(setupTerminal);
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTerminals, { once: true });
+  } else {
+    initTerminals();
+  }
+</script>

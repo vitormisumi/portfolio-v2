@@ -2,6 +2,21 @@ import type { ThemePalette } from '../scripts/theme';
 
 export type Lang = 'en' | 'pt';
 
+export type TerminalCommand =
+  | 'help'
+  | 'ls'
+  | 'open'
+  | 'work'
+  | 'services'
+  | 'about'
+  | 'contact'
+  | 'theme'
+  | 'lang'
+  | 'clear'
+  | 'whoami'
+  | 'cat'
+  | 'status';
+
 export interface Service {
   id: string;
   title: string;
@@ -51,6 +66,41 @@ export interface SiteContent {
     servicesJson: string;
     statusCmd: string;
     statusOut: string;
+    inputLabel: string;
+    placeholder: string;
+    outputLabel: string;
+    helpHint: string;
+    commands: Record<TerminalCommand, { usage: string; description: string }>;
+    messages: {
+      completions: string;
+      unknownCommand: string;
+      catMissing: string;
+      catUnknown: string;
+      helpUnknown: string;
+      sectionsLabel: string;
+      projectsLabel: string;
+      noProjects: string;
+      openMissing: string;
+      openUnknown: string;
+      openAmbiguous: string;
+      openHint: string;
+      openingSection: string;
+      openingSocial: string;
+      openingProject: string;
+      serviceUnknown: string;
+      serviceAmbiguous: string;
+      themeCurrent: string;
+      themeModeSet: string;
+      themePaletteSet: string;
+      themeInvalid: string;
+      langCurrent: string;
+      langSame: string;
+      langSwitching: string;
+      langInvalid: string;
+      statusLine: string;
+      usageLine: string;
+      langNames: Record<Lang, string>;
+    };
   };
   ticker: string[];
   work: {
@@ -170,6 +220,95 @@ export const content: Record<Lang, SiteContent> = {
         '{ "websites": "fast & easy to update", "web_apps": "built around your workflow", "cms": "Directus" }',
       statusCmd: 'status',
       statusOut: 'available for new projects',
+      inputLabel: 'Command',
+      placeholder: 'Type a command (help)',
+      outputLabel: 'Terminal output',
+      helpHint: "type 'help' to see available commands",
+      commands: {
+        help: {
+          usage: 'help [command]',
+          description: 'list commands or show details for one',
+        },
+        ls: {
+          usage: 'ls',
+          description: 'list sections and projects',
+        },
+        open: {
+          usage: 'open <section|social|project>',
+          description: 'open a section, social profile, or project',
+        },
+        work: {
+          usage: 'work',
+          description: 'list selected work with category and year',
+        },
+        services: {
+          usage: 'services [id]',
+          description: 'list services or show details for one',
+        },
+        about: {
+          usage: 'about',
+          description: 'show a short bio and facts',
+        },
+        contact: {
+          usage: 'contact',
+          description: 'show the contact note and social links',
+        },
+        theme: {
+          usage: 'theme [mode|palette]',
+          description: 'show or change the theme mode and color scheme',
+        },
+        lang: {
+          usage: 'lang [en|pt]',
+          description: 'show or switch language',
+        },
+        clear: {
+          usage: 'clear',
+          description: 'clear the terminal',
+        },
+        whoami: {
+          usage: 'whoami',
+          description: 'print who I am',
+        },
+        cat: {
+          usage: 'cat services.json',
+          description: 'print the services summary as JSON',
+        },
+        status: {
+          usage: 'status',
+          description: 'show availability, theme, and language',
+        },
+      },
+      messages: {
+        completions: 'completions: {matches}',
+        unknownCommand: 'unknown command: {command}',
+        catMissing: 'usage: cat services.json',
+        catUnknown: 'cat: file not found: {target}',
+        helpUnknown: 'help: unknown command: {target}',
+        sectionsLabel: 'sections',
+        projectsLabel: 'projects',
+        noProjects: 'no projects yet',
+        openMissing: 'usage: open <section|social|project>',
+        openUnknown: 'open: unknown target: {target}',
+        openAmbiguous: 'open: ambiguous project: {target} ({matches})',
+        openHint: 'try: open work, open github, or open <project>',
+        openingSection: 'opening {target}…',
+        openingSocial: 'opening {name}…',
+        openingProject: 'opening project: {title}',
+        serviceUnknown: 'service not found: {target}',
+        serviceAmbiguous: 'ambiguous service: {target} ({matches})',
+        themeCurrent: 'mode: {mode} · palette: {palette}',
+        themeModeSet: 'theme mode set to {mode}',
+        themePaletteSet: 'color scheme set to {palette}',
+        themeInvalid: 'unknown theme value: {target}. valid: {values}',
+        langCurrent: 'language: {lang}',
+        langSame: 'already using {lang}',
+        langSwitching: 'switching language to {lang}',
+        langInvalid: 'unknown language: {target}. valid: {values}',
+        statusLine:
+          '{status} · {modeLabel}: {mode} · {paletteLabel}: {palette} · {langLabel}: {lang}',
+        usageLine: 'usage: {usage}',
+        langNames: { en: 'English', pt: 'Portuguese' },
+      },
     },
     ticker,
     work: {
@@ -309,6 +448,95 @@ export const content: Record<Lang, SiteContent> = {
         '{ "websites": "rápidos e fáceis de atualizar", "web_apps": "feitos para o seu fluxo de trabalho", "cms": "Directus" }',
       statusCmd: 'status',
       statusOut: 'disponível para novos projetos',
+      inputLabel: 'Comando',
+      placeholder: 'Digite um comando (help)',
+      outputLabel: 'Saída do terminal',
+      helpHint: "digite 'help' para ver os comandos disponíveis",
+      commands: {
+        help: {
+          usage: 'help [comando]',
+          description: 'lista os comandos ou mostra detalhes de um',
+        },
+        ls: {
+          usage: 'ls',
+          description: 'lista seções e projetos',
+        },
+        open: {
+          usage: 'open <seção|rede|projeto>',
+          description: 'abre uma seção, rede social ou projeto',
+        },
+        work: {
+          usage: 'work',
+          description: 'lista trabalhos selecionados com categoria e ano',
+        },
+        services: {
+          usage: 'services [id]',
+          description: 'lista serviços ou mostra detalhes de um',
+        },
+        about: {
+          usage: 'about',
+          description: 'mostra uma breve biografia e fatos',
+        },
+        contact: {
+          usage: 'contact',
+          description: 'mostra a nota de contato e os links sociais',
+        },
+        theme: {
+          usage: 'theme [modo|paleta]',
+          description: 'mostra ou altera o modo do tema e o esquema de cores',
+        },
+        lang: {
+          usage: 'lang [en|pt]',
+          description: 'mostra ou troca o idioma',
+        },
+        clear: {
+          usage: 'clear',
+          description: 'limpa o terminal',
+        },
+        whoami: {
+          usage: 'whoami',
+          description: 'mostra quem eu sou',
+        },
+        cat: {
+          usage: 'cat services.json',
+          description: 'mostra o resumo dos serviços em JSON',
+        },
+        status: {
+          usage: 'status',
+          description: 'mostra disponibilidade, tema e idioma',
+        },
+      },
+      messages: {
+        completions: 'completções: {matches}',
+        unknownCommand: 'comando desconhecido: {command}',
+        catMissing: 'uso: cat services.json',
+        catUnknown: 'cat: arquivo não encontrado: {target}',
+        helpUnknown: 'help: comando desconhecido: {target}',
+        sectionsLabel: 'seções',
+        projectsLabel: 'projetos',
+        noProjects: 'nenhum projeto ainda',
+        openMissing: 'uso: open <seção|rede|projeto>',
+        openUnknown: 'open: destino desconhecido: {target}',
+        openAmbiguous: 'open: projeto ambíguo: {target} ({matches})',
+        openHint: 'tente: open work, open github ou open <projeto>',
+        openingSection: 'abrindo {target}…',
+        openingSocial: 'abrindo {name}…',
+        openingProject: 'abrindo projeto: {title}',
+        serviceUnknown: 'serviço não encontrado: {target}',
+        serviceAmbiguous: 'serviço ambíguo: {target} ({matches})',
+        themeCurrent: 'modo: {mode} · paleta: {palette}',
+        themeModeSet: 'modo do tema definido como {mode}',
+        themePaletteSet: 'esquema de cores definido como {palette}',
+        themeInvalid: 'valor de tema desconhecido: {target}. válidos: {values}',
+        langCurrent: 'idioma: {lang}',
+        langSame: 'já está usando {lang}',
+        langSwitching: 'trocando idioma para {lang}',
+        langInvalid: 'idioma desconhecido: {target}. válidos: {values}',
+        statusLine:
+          '{status} · {modeLabel}: {mode} · {paletteLabel}: {palette} · {langLabel}: {lang}',
+        usageLine: 'uso: {usage}',
+        langNames: { en: 'Inglês', pt: 'Português' },
+      },
     },
     ticker,
     work: {

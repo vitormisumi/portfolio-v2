@@ -1,6 +1,6 @@
 import type { Lang, SiteContent } from '../content/site';
 import { content } from '../content/site';
-import { MODES, PALETTES, type ThemePalette } from '../scripts/theme';
+import { MODES, PALETTES, THEME_CHANGE_EVENT, type ThemePalette } from '../scripts/theme';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import Header from './Header.astro';
 import {
@@ -1044,6 +1044,45 @@ export const PaletteToolbar = {
     expectPanelWithinViewport(panel);
     expectAllVisibleSwatches('dark', panel);
     expectNoHorizontalOverflow();
+  },
+};
+
+export const ExternalThemeSync = {
+  args: { lang: 'en' as Lang },
+  beforeEach: () => {
+    const root = document.documentElement;
+    root.dataset.mode = 'light';
+    root.dataset.theme = 'light';
+    root.dataset.palette = 'bone';
+    try {
+      localStorage.removeItem('vm-theme');
+      localStorage.removeItem('vm-palette');
+    } catch {
+      // Storage may be unavailable; the story still applies the theme.
+    }
+  },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    await waitForComponentScripts();
+
+    const { panel } = headerParts();
+    const root = document.documentElement;
+
+    expect(radio(panel, 'theme-mode', 'light').checked, 'light radio starts checked').toBe(true);
+    expect(radio(panel, 'theme-palette', 'bone').checked, 'bone radio starts checked').toBe(true);
+
+    root.dataset.mode = 'dark';
+    root.dataset.theme = 'dark';
+    root.dataset.palette = 'grey';
+    document.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+
+    expect(radio(panel, 'theme-mode', 'dark').checked, 'dark radio synced from event').toBe(true);
+    expect(radio(panel, 'theme-palette', 'grey').checked, 'grey radio synced from event').toBe(
+      true,
+    );
+    expect(localStorage.getItem('vm-theme'), 'event does not write theme storage').toBeNull();
+    expect(localStorage.getItem('vm-palette'), 'event does not write palette storage').toBeNull();
   },
 };
 

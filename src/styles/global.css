@@ -939,7 +939,7 @@ button {
 
 .hero {
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
   gap: clamp(2rem, 5vw, 4.5rem);
   align-items: center;
   min-height: 85vh;
@@ -1069,6 +1069,13 @@ button {
   line-height: 1.65;
 }
 
+.terminal-history {
+  max-height: 17rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
 .terminal-line {
   overflow-wrap: anywhere;
 }
@@ -1085,10 +1092,77 @@ button {
   padding-left: 1.5rem;
   color: var(--muted);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.terminal-help-command {
+  color: var(--accent);
+}
+
+.terminal-help-description {
+  color: var(--muted);
 }
 
 .terminal-ok {
   color: var(--accent);
+}
+
+.terminal-error {
+  color: var(--error);
+}
+
+.terminal-hint {
+  color: var(--muted);
+}
+
+.terminal-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.terminal-form[hidden] {
+  display: none;
+}
+
+.terminal-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: inherit;
+  caret-color: var(--accent);
+}
+
+.terminal-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.terminal-input:focus,
+.terminal-input:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 959.98px), (pointer: coarse) {
+  .terminal-form {
+    min-height: 2.75rem;
+  }
+
+  .terminal-input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .terminal-history {
+    max-height: 16rem;
+  }
 }
 
 /* Ticker ----------------------------------------------------------------- */

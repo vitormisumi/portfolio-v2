@@ -118,6 +118,7 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
     const active = hasImages && project.id === activeProject?.id;
     const featured = hasImages ? active : i === 0;
 
+    expect(row).toHaveAttribute('data-project-id', String(project.id));
     expect(row).toHaveTextContent(index);
     expect(row).toHaveTextContent(project.title);
     expect(row).toHaveTextContent(project.description);
@@ -407,6 +408,7 @@ test('Work Fallback keeps link and static row markup without galleries or lightb
 
   fallbackProjects.forEach((project, i) => {
     const row = rows[i]!;
+    expect(row).toHaveAttribute('data-project-id', String(project.id));
     expect(row).toHaveTextContent(project.title);
     expect(row).not.toHaveAttribute('aria-expanded');
     expect(row).not.toHaveAttribute('aria-controls');

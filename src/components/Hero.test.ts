@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { composeStories, renderStory } from '@storybook-astro/framework/testing';
 import { content } from '../content/site';
 import * as stories from './Hero.stories';
+import { terminalStoryProjects } from './terminal-fixtures';
 
 const { English, Portuguese } = composeStories(stories);
 
@@ -66,4 +67,24 @@ test('Hero Portuguese renders translated heading, copy, CTAs and terminal card',
   expect(terminal).toHaveTextContent(t.terminal.statusOut);
   expect(terminal).not.toHaveTextContent(content.en.terminal.whoamiOut);
   expect(terminal).not.toHaveTextContent(content.en.terminal.statusOut);
+});
+
+test('Hero passes the project list to the terminal card data script', async () => {
+  await renderStory(English);
+  const terminal = screen.getByRole('complementary', { name: 'Terminal' });
+
+  expect(terminal).toHaveAttribute('data-terminal');
+  expect(terminal).toHaveAttribute('data-lang', 'en');
+  const dataScript = terminal.querySelector<HTMLScriptElement>('script[data-terminal-data]');
+  expect(dataScript).not.toBeNull();
+  const data = JSON.parse(dataScript?.textContent ?? '');
+  expect(data.lang).toBe('en');
+  expect(data.projects.map((project: { id: number }) => project.id)).toEqual(
+    terminalStoryProjects.map((project) => project.id),
+  );
+  expect(data.projects.map((project: { hasGallery: boolean }) => project.hasGallery)).toEqual([
+    false,
+    true,
+    false,
+  ]);
 });
