@@ -1,6 +1,6 @@
 # Vitor Misumi — Portfolio
 
-Portfolio website for Vitor Misumi, a freelance web developer building fast, reliable websites and web apps for small businesses. Built with Astro as a fully static site, bilingual in English and Portuguese, with a light theme (B4 · Bone & Forest) and dark theme (B2 · Graphite & Sage).
+Portfolio website for Vitor Misumi, a freelance web developer building fast, reliable websites and web apps for small businesses. Built with Astro as a fully static site, bilingual in English and Portuguese, with four color schemes — Bone & Forest (default), Graphite & Silver (monochrome grey, replacing the earlier green scheme), Blueprint, and Ink & Copper — selected through a header theme chooser that offers Light, Dark, or System mode.
 
 ## Commands
 
@@ -27,7 +27,7 @@ All commands are run from the project root:
 
 Stories and portable tests live beside each component under `src/components/` (`*.stories.ts` and `*.test.ts`). `npm run storybook` opens the interactive Storybook with the Docs, Accessibility, and Vitest addons, and `npm run build-storybook` generates the static build in `./storybook-static/` (ignored by git).
 
-Stories cover locale (English and Portuguese), responsive viewports (mobile 320px, tablet 834px, desktop 1280px via Storybook viewport globals), light and dark themes via the Storybook toolbar and globals, and interactive states: the Header theme toggle, Contact form validation, sending, success, and error, and keyboard focus on Contact and Work.
+Stories cover locale (English and Portuguese), responsive viewports (mobile 320px, tablet 834px, desktop 1280px via Storybook viewport globals), light and dark themes and all four color schemes (Bone & Forest default, Graphite & Silver, Blueprint, and Ink & Copper) via the Storybook toolbars and globals, and interactive states: the Header theme chooser, Contact form validation, sending, success, and error, and keyboard focus on Contact and Work.
 
 `npm test` runs both test suites. `npm run test:portable` runs the portable-story Vitest tests in `happy-dom`, which remain fast content, markup, and localization checks; they do not execute Astro `<script>` blocks. `npm run test:storybook` runs the Storybook Vitest browser tests in headless Chromium, exercising play-function assertions, layout and theme checks, and Storybook accessibility checks (WCAG A/AA, `a11y.test = 'error'`). `npm run test:watch` and `npm run test:storybook:watch` run the respective suites in watch mode.
 
