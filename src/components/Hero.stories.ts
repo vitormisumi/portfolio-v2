@@ -30,14 +30,26 @@ export default meta;
 
 export const English = {
   args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectEqualCtaWidths('en');
+    expectNoHorizontalOverflow();
+  },
 };
 
 export const Portuguese = {
   args: { lang: 'pt' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectEqualCtaWidths('pt');
+    expectNoHorizontalOverflow();
+  },
 };
 
-function heroParts() {
-  const t = content.en;
+function heroParts(lang: Lang = 'en') {
+  const t = content[lang];
   const hero = screen.getByRole('region', { name: t.hero.name });
   const copy = hero.querySelector<HTMLElement>('.hero-copy');
   if (!copy) {
@@ -50,8 +62,25 @@ function heroParts() {
   return { t, hero, copy, heading, terminal, ctaPrimary, ctaSecondary };
 }
 
-function expectStackedHero() {
-  const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts();
+function expectEqualCtaWidths(lang: Lang = 'en') {
+  const { hero, ctaPrimary, ctaSecondary } = heroParts(lang);
+  const actions = Array.from(hero.querySelectorAll<HTMLElement>('.hero-actions .btn'));
+  expect(actions, 'hero actions contain both CTA buttons').toHaveLength(2);
+  expect(actions[0], 'primary CTA is a hero action button').toBe(ctaPrimary);
+  expect(actions[1], 'secondary CTA is a hero action button').toBe(ctaSecondary);
+
+  const primaryWidth = ctaPrimary.getBoundingClientRect().width;
+  const secondaryWidth = ctaSecondary.getBoundingClientRect().width;
+  expect(primaryWidth, 'primary CTA has a rendered width').toBeGreaterThan(0);
+  expect(secondaryWidth, 'secondary CTA has a rendered width').toBeGreaterThan(0);
+  expect(
+    Math.abs(primaryWidth - secondaryWidth),
+    'hero CTA buttons have equal rendered width',
+  ).toBeLessThanOrEqual(1);
+}
+
+function expectStackedHero(lang: Lang = 'en') {
+  const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts(lang);
 
   expectGridColumns(hero, 1);
   expectVisibleInViewport(hero);
@@ -82,7 +111,8 @@ export const Mobile = {
   play: async () => {
     await settleLayout();
     expectViewport('mobile');
-    expectStackedHero();
+    expectStackedHero('en');
+    expectEqualCtaWidths('en');
   },
 };
 
@@ -92,7 +122,30 @@ export const Tablet = {
   play: async () => {
     await settleLayout();
     expectViewport('tablet');
-    expectStackedHero();
+    expectStackedHero('en');
+    expectEqualCtaWidths('en');
+  },
+};
+
+export const PortugueseMobile = {
+  args: { lang: 'pt' as Lang },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    expectStackedHero('pt');
+    expectEqualCtaWidths('pt');
+  },
+};
+
+export const PortugueseTablet = {
+  args: { lang: 'pt' as Lang },
+  globals: tabletGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('tablet');
+    expectStackedHero('pt');
+    expectEqualCtaWidths('pt');
   },
 };
 
@@ -105,7 +158,7 @@ export const Dark = {
     expectDarkTheme();
     expectNoHorizontalOverflow();
 
-    const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts();
+    const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts('en');
 
     expectGridColumns(hero, 2);
     expectVisibleInViewport(hero);
@@ -130,6 +183,7 @@ export const Dark = {
       'rgb(18, 22, 23)',
     );
 
+    expectEqualCtaWidths('en');
     expectNoHorizontalOverflow();
   },
 };
