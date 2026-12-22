@@ -103,3 +103,15 @@ describe('font mockup typography tokens', () => {
     expect(scopedIndex).toBeGreaterThan(rootIndex);
   });
 });
+
+describe('font mockup chooser page fonts', () => {
+  const source = readFileSync('src/pages/fonts/index.astro', 'utf8');
+  const siteFontsHref =
+    'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap';
+
+  test('loads the production site fonts alongside the candidate families', () => {
+    expect(source).toContain(siteFontsHref);
+    expect(source).toMatch(/<link[^>]*href=\{siteFontsHref\}[^>]*rel="stylesheet"/);
+    expect(source).toMatch(/<link[^>]*href=\{allFontMockupsHref\}[^>]*rel="stylesheet"/);
+  });
+});
