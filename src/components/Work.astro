@@ -75,6 +75,7 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
                 class={`work-row work-row--button${featured}`}
                 aria-expanded={active ? 'true' : 'false'}
                 aria-controls={panelId}
+                data-project-id={project.id}
                 data-project-select={project.id}
               >
                 {rowContent}
@@ -206,14 +207,20 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
         const className = `work-row ${project.link ? 'work-row--link' : 'work-row--static'}${featured}`;
 
         return project.link ? (
-          <a class={className} href={project.link} target="_blank" rel="noopener">
+          <a
+            class={className}
+            href={project.link}
+            target="_blank"
+            rel="noopener"
+            data-project-id={project.id}
+          >
             {rowContent}
             <span class="work-arrow" aria-hidden="true">
               ↗
             </span>
           </a>
         ) : (
-          <article class={className}>
+          <article class={className} data-project-id={project.id}>
             {rowContent}
             <span class="work-arrow" aria-hidden="true">
               ↗
