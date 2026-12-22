@@ -182,7 +182,7 @@ Year column derived from `period` end year or explicit `year` field: 2026, 2025,
 | Dark/light toggle via mode-watcher                                      | Theme toggle via `data-theme` + `localStorage('vm-theme')` + system default; no FOUC    |
 | PT/EN toggle                                                            | EN/PT links in top bar                                                                  |
 | Infinite tech icon marquee in footer                                    | Text stack ticker below hero, CSS marquee, reduced-motion aware                         |
-| Contact form via third-party API redirect/status                        | Netlify Forms (`data-netlify="true"`) AJAX submit with inline status and form reset    |
+| Contact form via third-party API redirect/status                        | Netlify Forms (`data-netlify="true"`) AJAX submit with inline status and form reset     |
 | ─ (no 404 custom)                                                       | Styled `404.astro`                                                                      |
 
 ## File changes
