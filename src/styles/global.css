@@ -785,6 +785,10 @@ button {
     box-shadow: var(--panel-shadow);
   }
 
+  .site-header.is-menu-open .site-menu {
+    display: block;
+  }
+
   .site-nav {
     order: 3;
     flex-direction: column;
@@ -840,8 +844,27 @@ button {
     border-color: var(--accent);
   }
 
+  .menu-toggle[aria-expanded='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
   .menu-toggle svg {
     display: block;
+  }
+
+  .menu-toggle svg path {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.2s ease;
+  }
+
+  .menu-toggle[aria-expanded='true'] .menu-bar-top {
+    transform: translateY(4px) rotate(45deg);
+  }
+
+  .menu-toggle[aria-expanded='true'] .menu-bar-bottom {
+    transform: translateY(-4px) rotate(-45deg);
   }
 
   .theme-trigger {
@@ -855,6 +878,8 @@ button {
   }
 
   .theme-panel {
+    /* Clear the menu toggle to the right of the trigger. */
+    right: calc(-2.75rem - 0.5rem);
     max-height: calc(100dvh - 4.5rem);
   }
 

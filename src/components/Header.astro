@@ -125,7 +125,8 @@ const menuId = `site-menu-${lang}-${Math.random().toString(36).slice(2, 8)}`;
           aria-hidden="true"
           focusable="false"
         >
-          <path d="M4 8h16M4 16h16"></path>
+          <path class="menu-bar-top" d="M4 8h16"></path>
+          <path class="menu-bar-bottom" d="M4 16h16"></path>
         </svg>
       </button>
     </div>
@@ -144,7 +145,17 @@ const menuId = `site-menu-${lang}-${Math.random().toString(36).slice(2, 8)}`;
   const root = document.documentElement;
   const pickers = Array.from(document.querySelectorAll<HTMLElement>('.theme-picker'));
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const desktopQuery = window.matchMedia('(min-width: 760px)');
   let openPicker: HTMLElement | null = null;
+
+  const siteHeader = document.querySelector<HTMLElement>('.site-header');
+  const menuToggle = siteHeader?.querySelector<HTMLButtonElement>('.menu-toggle') ?? null;
+  const controlledMenuId = menuToggle?.getAttribute('aria-controls');
+  const siteMenu =
+    (controlledMenuId ? document.getElementById(controlledMenuId) : null) ??
+    siteHeader?.querySelector<HTMLElement>('.site-menu') ??
+    null;
+  let menuOpen = false;
 
   function parts(picker: HTMLElement) {
     return {
@@ -170,6 +181,19 @@ const menuId = `site-menu-${lang}-${Math.random().toString(36).slice(2, 8)}`;
     syncOpenState();
   }
 
+  function syncMenuState() {
+    if (!siteHeader || !menuToggle) {
+      return;
+    }
+    siteHeader.classList.toggle('is-menu-open', menuOpen);
+    menuToggle.setAttribute('aria-expanded', String(menuOpen));
+  }
+
+  function setMenuOpen(open: boolean) {
+    menuOpen = open;
+    syncMenuState();
+  }
+
   function syncControls() {
     const mode = normalizeMode(root.dataset.mode);
     const palette = normalizePalette(root.dataset.palette);
@@ -190,7 +214,11 @@ const menuId = `site-menu-${lang}-${Math.random().toString(36).slice(2, 8)}`;
       continue;
     }
     trigger.addEventListener('click', () => {
-      setOpen(openPicker === picker ? null : picker);
+      const next = openPicker === picker ? null : picker;
+      if (next) {
+        setMenuOpen(false);
+      }
+      setOpen(next);
     });
     picker.addEventListener('change', (event) => {
       const input = event.target;
@@ -220,24 +248,58 @@ const menuId = `site-menu-${lang}-${Math.random().toString(36).slice(2, 8)}`;
     });
   }
 
+  if (menuToggle && siteMenu) {
+    menuToggle.addEventListener('click', () => {
+      const next = !menuOpen;
+      if (next) {
+        setOpen(null);
+      }
+      setMenuOpen(next);
+    });
+
+    siteMenu.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('a')) {
+        setMenuOpen(false);
+      }
+    });
+  }
+
   document.addEventListener('pointerdown', (event) => {
-    if (!openPicker) {
-      return;
-    }
     const target = event.target;
-    if (target instanceof Node && openPicker.contains(target)) {
-      return;
+    if (openPicker && (!(target instanceof Node) || !openPicker.contains(target))) {
+      setOpen(null);
     }
-    setOpen(null);
+    if (
+      menuOpen &&
+      menuToggle &&
+      siteMenu &&
+      (!(target instanceof Node) || (!siteMenu.contains(target) && !menuToggle.contains(target)))
+    ) {
+      setMenuOpen(false);
+    }
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !openPicker) {
+    if (event.key !== 'Escape') {
       return;
     }
-    const { trigger } = parts(openPicker);
-    setOpen(null);
-    trigger?.focus();
+    if (openPicker) {
+      const { trigger } = parts(openPicker);
+      setOpen(null);
+      trigger?.focus();
+      return;
+    }
+    if (menuOpen) {
+      setMenuOpen(false);
+      menuToggle?.focus();
+    }
+  });
+
+  desktopQuery.addEventListener('change', (event) => {
+    if (event.matches) {
+      setMenuOpen(false);
+    }
   });
 
   darkQuery.addEventListener('change', (event) => {
@@ -246,5 +308,6 @@ const menuId = `site-menu-${lang}-${Math.random().toString(36).slice(2, 8)}`;
     }
   });
 
+  syncMenuState();
   syncControls();
 </script>
