@@ -7,6 +7,7 @@ import Services from '../../components/Services.astro';
 import About from '../../components/About.astro';
 import Contact from '../../components/Contact.astro';
 import { content, langs, type Lang } from '../../content/site';
+import { fetchProjectImages, withProjectImages } from '../../content/directus';
 
 export function getStaticPaths() {
   return langs.map((lang) => ({ params: { lang } }));
@@ -19,12 +20,13 @@ if (!rawLang || !langs.includes(rawLang as Lang)) {
 
 const lang = rawLang as Lang;
 const t = content[lang];
+const projects = withProjectImages(t.projects, await fetchProjectImages());
 ---
 
 <BaseLayout lang={lang} title={t.meta.title} description={t.meta.description}>
   <Hero lang={lang} />
   <Ticker lang={lang} />
-  <Work lang={lang} />
+  <Work lang={lang} projects={projects} />
   <Services lang={lang} />
   <About lang={lang} />
   <Contact lang={lang} />
