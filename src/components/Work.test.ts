@@ -19,6 +19,16 @@ function expectAssetSrc(src: string, fileId: string, width: number) {
   expect(url.searchParams.get('format')).toBe('auto');
 }
 
+const THUMB_WIDTH = 240;
+
+function frameWidthFor(project: WorkProject): number {
+  return project.imagesFrame === 'mobile' ? 720 : 1600;
+}
+
+function scaledHeight(image: { width: number; height: number }, width: number): number {
+  return Math.round((width * image.height) / image.width);
+}
+
 function expectedRange(projects: WorkProject[]): string | null {
   const years = projects
     .map((project) => project.year.trim())
@@ -80,7 +90,24 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
     expect(lightboxThumbs).toHaveAttribute('role', 'group');
     expect(lightboxThumbs).toHaveAttribute('aria-label', g.imagesLabel);
     expect(lightboxThumbs).toHaveAttribute('hidden');
-    expect(lightbox!.querySelector('[data-lightbox-image]')).not.toBeNull();
+    const lightboxImage = lightbox!.querySelector<HTMLImageElement>('[data-lightbox-image]');
+    expect(lightboxImage).not.toBeNull();
+    expect(lightboxImage).toHaveAttribute('alt', '');
+    if (activeProject) {
+      const activeFrameWidth = frameWidthFor(activeProject);
+      const activeFirstImage = activeProject.images[0]!;
+      expect(lightboxImage).toHaveAttribute(
+        'src',
+        directusAssetUrl(activeFirstImage.id, { width: activeFrameWidth }),
+      );
+      expect(lightboxImage).toHaveAttribute('width', String(activeFrameWidth));
+      expect(lightboxImage).toHaveAttribute(
+        'height',
+        String(scaledHeight(activeFirstImage, activeFrameWidth)),
+      );
+      expect(lightboxImage).toHaveAttribute('loading', 'lazy');
+      expect(lightboxImage).toHaveAttribute('decoding', 'async');
+    }
     expect(lightbox!.querySelector('[data-lightbox-counter]')).toHaveTextContent('1 / 1');
   }
 
@@ -192,15 +219,18 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
       expect(hint).toHaveAttribute('aria-hidden', 'true');
       expect(hint).toHaveTextContent(`${g.enlarge} ⤢`);
 
-      const frameWidth = project.imagesFrame === 'mobile' ? 720 : 1600;
+      const frameWidth = frameWidthFor(project);
       const first = project.images[0]!;
       const image = panel!.querySelector<HTMLImageElement>('img.gallery-image');
       expect(image).not.toBeNull();
       expect(image).toHaveAttribute('src', directusAssetUrl(first.id, { width: frameWidth }));
       expectAssetSrc(image!.getAttribute('src') ?? '', first.id, frameWidth);
       expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
-      expect(image).toHaveAttribute('width', String(first.width));
-      expect(image).toHaveAttribute('height', String(first.height));
+      expect(image).toHaveAttribute('width', String(frameWidth));
+      expect(image).toHaveAttribute('height', String(scaledHeight(first, frameWidth)));
+      expect(image!.style.getPropertyValue('--gallery-ratio')).toBe(
+        String(frameWidth / scaledHeight(first, frameWidth)),
+      );
       expect(image).toHaveAttribute('loading', 'lazy');
       expect(image).toHaveAttribute('decoding', 'async');
       expect(image!.classList.contains('gallery-image--mobile')).toBe(
@@ -238,12 +268,20 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
             directusAssetUrl(projectImage.id, { width: frameWidth }),
           );
           expectAssetSrc(thumb.getAttribute('data-full-src') ?? '', projectImage.id, frameWidth);
-          expect(thumb).toHaveAttribute('data-width', String(projectImage.width));
-          expect(thumb).toHaveAttribute('data-height', String(projectImage.height));
+          expect(thumb).toHaveAttribute('data-width', String(frameWidth));
+          expect(thumb).toHaveAttribute(
+            'data-height',
+            String(scaledHeight(projectImage, frameWidth)),
+          );
 
           const thumbImage = thumb.querySelector('img');
           expect(thumbImage).not.toBeNull();
-          expectAssetSrc(thumbImage!.getAttribute('src') ?? '', projectImage.id, 240);
+          expectAssetSrc(thumbImage!.getAttribute('src') ?? '', projectImage.id, THUMB_WIDTH);
+          expect(thumbImage).toHaveAttribute('width', String(THUMB_WIDTH));
+          expect(thumbImage).toHaveAttribute(
+            'height',
+            String(scaledHeight(projectImage, THUMB_WIDTH)),
+          );
           expect(thumbImage).toHaveAttribute('alt', '');
           expect(thumbImage).toHaveAttribute('loading', 'lazy');
           expect(thumbImage).toHaveAttribute('decoding', 'async');

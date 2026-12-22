@@ -1,6 +1,12 @@
 ---
+import { Image, getImage } from 'astro:assets';
 import { content, type Lang } from '../content/site';
-import { directusAssetUrl, type WorkProject } from '../content/directus';
+import {
+  directusAssetUrl,
+  type ImagesFrame,
+  type ProjectImage,
+  type WorkProject,
+} from '../content/directus';
 
 interface Props {
   lang: Lang;
@@ -27,6 +33,105 @@ const firstGalleryIndex = projects.findIndex((project) => project.images.length 
 const activeProjectId = firstGalleryIndex >= 0 ? projects[firstGalleryIndex]!.id : undefined;
 const hasGalleries = activeProjectId !== undefined;
 const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
+
+const THUMB_WIDTH = 240;
+const GALLERY_LAYOUTS: Record<ImagesFrame, { width: number; widths: number[]; sizes: string }> = {
+  desktop: {
+    width: 1600,
+    widths: [640, 960, 1280, 1600],
+    sizes: '(min-width: 1240px) 1128px, 100vw',
+  },
+  mobile: {
+    width: 720,
+    widths: [360, 540, 720],
+    sizes: '(min-width: 400px) 352px, 100vw',
+  },
+};
+
+interface ImageVariant {
+  src: string;
+  srcset: string;
+  sizes: string;
+  width: number;
+  height: number;
+}
+
+interface GalleryImageVariants {
+  main: ImageVariant;
+  thumb: ImageVariant;
+}
+
+interface GalleryVariants {
+  layout: { width: number; widths: number[]; sizes: string };
+  images: GalleryImageVariants[];
+}
+
+interface WorkItem {
+  project: WorkProject;
+  gallery: GalleryVariants | null;
+}
+
+function scaledHeight(image: ProjectImage, width: number): number {
+  return Math.round((width * image.height) / image.width);
+}
+
+async function createImageVariant(
+  src: string,
+  width: number,
+  height: number,
+  responsive?: { widths: number[]; sizes: string },
+): Promise<ImageVariant> {
+  const result = await getImage({
+    src,
+    width,
+    height,
+    ...(responsive ? { widths: responsive.widths, sizes: responsive.sizes } : {}),
+  });
+  const hasSrcset = result.srcSet.values.length > 0;
+  return {
+    src: result.src,
+    srcset: hasSrcset ? result.srcSet.attribute : '',
+    sizes: hasSrcset && responsive ? responsive.sizes : '',
+    width,
+    height,
+  };
+}
+
+const workItems: WorkItem[] = await Promise.all(
+  projects.map(async (project): Promise<WorkItem> => {
+    if (project.images.length === 0) {
+      return { project, gallery: null };
+    }
+    const layout = GALLERY_LAYOUTS[project.imagesFrame];
+    const images = await Promise.all(
+      project.images.map(async (image) => {
+        const mainHeight = scaledHeight(image, layout.width);
+        const thumbHeight = scaledHeight(image, THUMB_WIDTH);
+        const [main, thumb] = await Promise.all([
+          createImageVariant(
+            directusAssetUrl(image.id, { width: layout.width }),
+            layout.width,
+            mainHeight,
+            { widths: layout.widths, sizes: layout.sizes },
+          ),
+          createImageVariant(
+            directusAssetUrl(image.id, { width: THUMB_WIDTH }),
+            THUMB_WIDTH,
+            thumbHeight,
+          ),
+        ]);
+        return { main, thumb };
+      }),
+    );
+    return { project, gallery: { layout, images } };
+  }),
+);
+
+const activeGalleryItem = hasGalleries ? workItems[firstGalleryIndex] : undefined;
+const activeGalleryProject = activeGalleryItem?.project ?? null;
+const activeGallery = activeGalleryItem?.gallery ?? null;
+const lightboxInitialSource = activeGalleryProject?.images[0] ?? null;
+const lightboxInitialImage = activeGallery?.images[0] ?? null;
 ---
 
 <section class="section work-section" id="work" aria-labelledby="work-title" data-work>
@@ -43,9 +148,9 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
     </header>
 
     <div class="work-list" style="overflow-anchor: none">
-      {projects.map((project, i) => {
+      {workItems.map(({ project, gallery }, i) => {
         const index = String(i + 1).padStart(2, '0');
-        const hasImages = project.images.length > 0;
+        const hasImages = gallery !== null;
         const active = hasImages && project.id === activeProjectId;
         const featured = i === featuredIndex ? ' featured' : '';
         const panelId = `project-gallery-${project.id}`;
@@ -63,11 +168,14 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
           </>
         );
 
-        if (hasImages) {
+        if (gallery) {
           const frame = project.imagesFrame;
-          const frameWidth = frame === 'mobile' ? 720 : 1600;
           const first = project.images[0]!;
-          const ratio = first.width > 0 && first.height > 0 ? first.width / first.height : 16 / 9;
+          const firstVariants = gallery.images[0]!;
+          const ratio =
+            firstVariants.main.width > 0 && firstVariants.main.height > 0
+              ? firstVariants.main.width / firstVariants.main.height
+              : 16 / 9;
 
           return (
             <>
@@ -139,12 +247,14 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
                             type="button"
                             aria-label={`${t.gallery.enlargeLabel} ${project.title}`}
                           >
-                            <img
+                            <Image
                               class={`gallery-image${frame === 'mobile' ? ' gallery-image--mobile' : ''}`}
-                              src={directusAssetUrl(first.id, { width: frameWidth })}
+                              src={directusAssetUrl(first.id, { width: gallery.layout.width })}
                               alt={`${t.gallery.screenshotAlt} ${project.title}`}
-                              width={first.width}
-                              height={first.height}
+                              width={firstVariants.main.width}
+                              height={firstVariants.main.height}
+                              widths={gallery.layout.widths}
+                              sizes={firstVariants.main.srcset ? gallery.layout.sizes : undefined}
                               style={`--gallery-ratio: ${ratio}`}
                               loading="lazy"
                               decoding="async"
@@ -175,25 +285,32 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
                             role="group"
                             aria-label={t.gallery.imagesLabel}
                           >
-                            {project.images.map((image, imageIndex) => (
-                              <button
-                                class="gallery-thumb"
-                                type="button"
-                                aria-label={`${t.gallery.imageLabel} ${imageIndex + 1}`}
-                                aria-current={imageIndex === 0 ? 'true' : undefined}
-                                data-gallery-thumb={imageIndex}
-                                data-full-src={directusAssetUrl(image.id, { width: frameWidth })}
-                                data-width={image.width}
-                                data-height={image.height}
-                              >
-                                <img
-                                  src={directusAssetUrl(image.id, { width: 240 })}
-                                  alt=""
-                                  loading="lazy"
-                                  decoding="async"
-                                />
-                              </button>
-                            ))}
+                            {project.images.map((image, imageIndex) => {
+                              const variants = gallery.images[imageIndex]!;
+                              return (
+                                <button
+                                  class="gallery-thumb"
+                                  type="button"
+                                  aria-label={`${t.gallery.imageLabel} ${imageIndex + 1}`}
+                                  aria-current={imageIndex === 0 ? 'true' : undefined}
+                                  data-gallery-thumb={imageIndex}
+                                  data-full-src={variants.main.src}
+                                  data-full-srcset={variants.main.srcset || undefined}
+                                  data-full-sizes={variants.main.sizes || undefined}
+                                  data-width={variants.main.width}
+                                  data-height={variants.main.height}
+                                >
+                                  <Image
+                                    src={directusAssetUrl(image.id, { width: THUMB_WIDTH })}
+                                    alt=""
+                                    width={variants.thumb.width}
+                                    height={variants.thumb.height}
+                                    loading="lazy"
+                                    decoding="async"
+                                  />
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -276,7 +393,22 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
             ←
           </button>
           <div class="gallery-frame lightbox-frame">
-            <img class="gallery-image lightbox-image" alt="" decoding="async" data-lightbox-image />
+            {activeGallery && lightboxInitialSource && lightboxInitialImage && (
+              <Image
+                class="gallery-image lightbox-image"
+                src={directusAssetUrl(lightboxInitialSource.id, {
+                  width: activeGallery.layout.width,
+                })}
+                alt=""
+                width={lightboxInitialImage.main.width}
+                height={lightboxInitialImage.main.height}
+                widths={activeGallery.layout.widths}
+                sizes={lightboxInitialImage.main.srcset ? activeGallery.layout.sizes : undefined}
+                loading="lazy"
+                decoding="async"
+                data-lightbox-image
+              />
+            )}
           </div>
           <button
             class="gallery-nav gallery-next lightbox-next"
@@ -309,6 +441,8 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
 <script>
   type GalleryImage = {
     src: string;
+    srcset: string;
+    sizes: string;
     width: number;
     height: number;
   };
@@ -376,12 +510,16 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
         thumbs.length > 0
           ? thumbs.map((thumb) => ({
               src: thumb.dataset.fullSrc ?? '',
+              srcset: thumb.dataset.fullSrcset ?? '',
+              sizes: thumb.dataset.fullSizes ?? '',
               width: Number(thumb.dataset.width) || 0,
               height: Number(thumb.dataset.height) || 0,
             }))
           : [
               {
                 src: image.getAttribute('src') ?? '',
+                srcset: image.getAttribute('srcset') ?? '',
+                sizes: image.getAttribute('sizes') ?? '',
                 width: Number(image.getAttribute('width')) || 0,
                 height: Number(image.getAttribute('height')) || 0,
               },
@@ -471,20 +609,34 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
       transitionEndHandler = null;
     };
 
+    const applyImageVariant = (element: HTMLImageElement, item: GalleryImage) => {
+      element.setAttribute('src', item.src);
+      if (item.srcset) {
+        element.setAttribute('srcset', item.srcset);
+      } else {
+        element.removeAttribute('srcset');
+      }
+      if (item.srcset && item.sizes) {
+        element.setAttribute('sizes', item.sizes);
+      } else {
+        element.removeAttribute('sizes');
+      }
+      if (item.width > 0) {
+        element.setAttribute('width', String(item.width));
+      }
+      if (item.height > 0) {
+        element.setAttribute('height', String(item.height));
+      }
+      const ratio = item.width > 0 && item.height > 0 ? item.width / item.height : 16 / 9;
+      element.style.setProperty('--gallery-ratio', String(ratio));
+    };
+
     const renderPanel = (gallery: Gallery, index: number) => {
       const count = gallery.images.length;
       if (count === 0) return;
       const current = ((index % count) + count) % count;
       const item = gallery.images[current]!;
-      gallery.image.setAttribute('src', item.src);
-      if (item.width > 0) {
-        gallery.image.setAttribute('width', String(item.width));
-      }
-      if (item.height > 0) {
-        gallery.image.setAttribute('height', String(item.height));
-      }
-      const ratio = item.width > 0 && item.height > 0 ? item.width / item.height : 16 / 9;
-      gallery.image.style.setProperty('--gallery-ratio', String(ratio));
+      applyImageVariant(gallery.image, item);
       const alt = `${gallery.altPrefix} ${gallery.title}`.trim();
       if (alt) {
         gallery.image.setAttribute('alt', alt);
@@ -509,20 +661,15 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
         return;
       }
       lightbox.thumbs.hidden = false;
-      gallery.images.forEach((item, index) => {
+      gallery.thumbs.forEach((panelThumb, index) => {
+        const panelThumbImage = panelThumb.querySelector('img');
+        if (!panelThumbImage) return;
         const thumb = document.createElement('button');
         thumb.type = 'button';
         thumb.className = 'gallery-thumb';
         thumb.dataset.lightboxThumb = String(index);
         thumb.setAttribute('aria-label', `${lightbox!.imageLabel} ${index + 1}`);
-        const thumbImage = document.createElement('img');
-        const panelThumbImage = gallery.thumbs[index]?.querySelector('img');
-        const thumbSrc = panelThumbImage?.getAttribute('src') || item.src;
-        thumbImage.setAttribute('src', thumbSrc);
-        thumbImage.alt = '';
-        thumbImage.loading = 'lazy';
-        thumbImage.decoding = 'async';
-        thumb.append(thumbImage);
+        thumb.append(panelThumbImage.cloneNode(true));
         lightbox!.thumbs.append(thumb);
         lightboxThumbs.push(thumb);
       });
@@ -544,13 +691,7 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
         lightbox.visit.hidden = true;
       }
       const alt = `${gallery.altPrefix} ${gallery.title}`.trim();
-      lightbox.image.setAttribute('src', item.src);
-      if (item.width > 0) {
-        lightbox.image.setAttribute('width', String(item.width));
-      }
-      if (item.height > 0) {
-        lightbox.image.setAttribute('height', String(item.height));
-      }
+      applyImageVariant(lightbox.image, item);
       lightbox.image.setAttribute('alt', alt);
       lightbox.image.classList.toggle('lightbox-image--mobile', gallery.frame === 'mobile');
       lightbox.counter.textContent = `${current + 1} / ${count}`;
