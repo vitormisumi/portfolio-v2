@@ -1,7 +1,7 @@
 /* ==========================================================================
    Portfolio — global tokens, reset, shell (header/footer) and base utilities
-   One shared token set across four schemes — Sage & Graphite (default),
-   Bone & Forest, Blueprint, Ink & Copper — each with light and dark values.
+   One shared token set across four schemes — Bone & Forest (default),
+   Graphite & Silver, Blueprint, Ink & Copper — each with light and dark values.
    ========================================================================== */
 
 :root {
@@ -11,52 +11,9 @@
 }
 
 :root,
-:root[data-palette='sage'] {
+:root[data-palette='bone'] {
   color-scheme: light;
 
-  --bg: #eff3f1;
-  --panel: #f8faf9;
-  --line: #d3dbd7;
-  --grid: rgba(23, 33, 29, 0.045);
-  --grid-glow-rgb: 31 81 63;
-  --grid-lit-alpha: 0.27;
-  --text: #17211d;
-  --muted: #55655d;
-  --accent: #1f513f;
-  --accent-ink: #f7faf8;
-  --term-bg: #f8faf9;
-  --term-border: rgba(31, 81, 63, 0.32);
-  --term-glow: rgba(31, 81, 63, 0.04);
-  --panel-shadow: 0 0.5rem 1.75rem rgba(21, 26, 24, 0.07);
-  --status-ok: var(--accent);
-  --error: #b3402f;
-  --backdrop: rgba(8, 12, 11, 0.78);
-}
-
-:root[data-theme='dark'],
-:root[data-palette='sage'][data-theme='dark'] {
-  color-scheme: dark;
-
-  --bg: #151a18;
-  --panel: #1a211e;
-  --line: #2f3834;
-  --grid: rgba(229, 236, 232, 0.03);
-  --grid-glow-rgb: 142 199 174;
-  --grid-lit-alpha: 0.27;
-  --text: #e5ece8;
-  --muted: #95a69d;
-  --accent: #8ec7ae;
-  --accent-ink: #0f1f18;
-  --term-bg: #101513;
-  --term-border: rgba(142, 199, 174, 0.3);
-  --term-glow: rgba(142, 199, 174, 0.045);
-  --panel-shadow: none;
-  --status-ok: var(--accent);
-  --error: #e08a72;
-  --backdrop: rgba(8, 12, 11, 0.78);
-}
-
-:root[data-palette='bone'] {
   --bg: #f3f1e8;
   --panel: #fbfaf5;
   --line: #d9d5c7;
@@ -76,6 +33,7 @@
   --backdrop: rgba(20, 16, 11, 0.78);
 }
 
+:root[data-theme='dark'],
 :root[data-palette='bone'][data-theme='dark'] {
   color-scheme: dark;
 
@@ -96,6 +54,48 @@
   --status-ok: var(--accent);
   --error: #e08a72;
   --backdrop: rgba(20, 16, 11, 0.78);
+}
+
+:root[data-palette='grey'] {
+  --bg: #f0f1f2;
+  --panel: #f9fafb;
+  --line: #d5d8db;
+  --grid: rgba(28, 32, 35, 0.045);
+  --grid-glow-rgb: 54 59 63;
+  --grid-lit-alpha: 0.27;
+  --text: #1b1e20;
+  --muted: #5a6166;
+  --accent: #363b3f;
+  --accent-ink: #f7f8f9;
+  --term-bg: #f9fafb;
+  --term-border: rgba(54, 59, 63, 0.32);
+  --term-glow: rgba(54, 59, 63, 0.04);
+  --panel-shadow: 0 0.5rem 1.75rem rgba(20, 23, 25, 0.07);
+  --status-ok: var(--accent);
+  --error: #b3402f;
+  --backdrop: rgba(10, 12, 13, 0.78);
+}
+
+:root[data-palette='grey'][data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #141618;
+  --panel: #1b1e21;
+  --line: #31353a;
+  --grid: rgba(235, 238, 240, 0.03);
+  --grid-glow-rgb: 192 199 204;
+  --grid-lit-alpha: 0.27;
+  --text: #e6e9eb;
+  --muted: #9aa2a8;
+  --accent: #c0c7cc;
+  --accent-ink: #15181a;
+  --term-bg: #101214;
+  --term-border: rgba(192, 199, 204, 0.3);
+  --term-glow: rgba(192, 199, 204, 0.045);
+  --panel-shadow: none;
+  --status-ok: var(--accent);
+  --error: #e08a72;
+  --backdrop: rgba(10, 12, 13, 0.78);
 }
 
 :root[data-palette='blueprint'] {
@@ -655,18 +655,18 @@ button {
   accent-color: var(--accent);
 }
 
-.theme-scheme-option[data-palette='sage'] {
-  --swatch-light-bg: #eff3f1;
-  --swatch-light-accent: #1f513f;
-  --swatch-dark-bg: #151a18;
-  --swatch-dark-accent: #8ec7ae;
-}
-
 .theme-scheme-option[data-palette='bone'] {
   --swatch-light-bg: #f3f1e8;
   --swatch-light-accent: #1f4a3a;
   --swatch-dark-bg: #1b1916;
   --swatch-dark-accent: #8fc0a9;
+}
+
+.theme-scheme-option[data-palette='grey'] {
+  --swatch-light-bg: #f0f1f2;
+  --swatch-light-accent: #363b3f;
+  --swatch-dark-bg: #141618;
+  --swatch-dark-accent: #c0c7cc;
 }
 
 .theme-scheme-option[data-palette='blueprint'] {

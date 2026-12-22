@@ -1,10 +1,10 @@
 export const THEME_STORAGE_KEY = 'vm-theme';
 export const PALETTE_STORAGE_KEY = 'vm-palette';
 export const DEFAULT_MODE = 'system';
-export const DEFAULT_PALETTE = 'sage';
+export const DEFAULT_PALETTE = 'bone';
 export const MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof MODES)[number];
-export const PALETTES = ['sage', 'bone', 'blueprint', 'copper'] as const;
+export const PALETTES = ['bone', 'grey', 'blueprint', 'copper'] as const;
 export type ThemePalette = (typeof PALETTES)[number];
 
 export function normalizeMode(value: unknown): ThemeMode {
@@ -47,6 +47,6 @@ export const themeInitScript = `(function () {
   } catch (e) {
     root.dataset.mode = 'light';
     root.dataset.theme = 'light';
-    root.dataset.palette = 'sage';
+    root.dataset.palette = 'bone';
   }
 })();`;

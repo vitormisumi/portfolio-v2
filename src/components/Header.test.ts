@@ -7,7 +7,9 @@ import * as stories from './Header.stories';
 
 const { English, Portuguese } = composeStories(stories);
 
-function expectThemePicker(header: HTMLElement, t: SiteContent) {
+const schemeOrder = ['bone', 'grey', 'blueprint', 'copper'] as const;
+
+function expectThemePicker(header: HTMLElement, t: SiteContent, schemeNames: readonly string[]) {
   const trigger = within(header).getByRole('button', { name: t.theme.label });
   expect(trigger).toHaveAttribute('type', 'button');
   expect(trigger).toHaveAttribute('aria-label', t.theme.label);
@@ -53,22 +55,27 @@ function expectThemePicker(header: HTMLElement, t: SiteContent) {
   const schemeGroup = groups[1];
   const schemeOptions = schemeGroup.querySelector('.theme-scheme-options');
   expect(schemeOptions).not.toBeNull();
+  expect([...PALETTES]).toEqual([...schemeOrder]);
+  expect(Object.keys(t.theme.schemes)).toEqual([...schemeOrder]);
   const schemeRadios = Array.from(
     schemeOptions!.querySelectorAll<HTMLInputElement>('input[type="radio"][name="theme-palette"]'),
   );
-  expect(schemeRadios.map((input) => input.value)).toEqual([...PALETTES]);
-  for (const palette of PALETTES) {
+  expect(schemeRadios.map((input) => input.value)).toEqual([...schemeOrder]);
+  for (const palette of schemeOrder) {
+    const index = schemeOrder.indexOf(palette);
+    const expectedName = schemeNames[index]!;
     const input = schemeOptions!.querySelector<HTMLInputElement>(
       `input[type="radio"][name="theme-palette"][value="${palette}"]`,
     );
     expect(input).not.toBeNull();
     expect(input).toHaveAttribute('value', palette);
-    expect(input!.checked, `${palette} radio checked`).toBe(palette === 'sage');
-    expect(input!.labels?.[0]?.textContent?.trim()).toBe(t.theme.schemes[palette]);
+    expect(input!.checked, `${palette} radio checked`).toBe(palette === 'bone');
+    expect(input!.labels?.[0]?.textContent?.trim()).toBe(expectedName);
+    expect(t.theme.schemes[palette]).toBe(expectedName);
     const label = input!.closest('label');
     expect(label).toHaveClass('theme-scheme-option');
     expect(label).toHaveAttribute('data-palette', palette);
-    expect(label?.textContent?.trim()).toBe(t.theme.schemes[palette]);
+    expect(label?.textContent?.trim()).toBe(expectedName);
     expect(label?.querySelector('.theme-swatch')).not.toBeNull();
     expect(label?.querySelectorAll('.theme-swatch-half')).toHaveLength(2);
   }
@@ -111,7 +118,7 @@ test('Header English renders navigation, language switch and theme picker', asyn
   expect(ptLink).toHaveAttribute('hreflang', 'pt');
   expect(ptLink).not.toHaveAttribute('aria-current');
 
-  expectThemePicker(header, t);
+  expectThemePicker(header, t, ['Bone & Forest', 'Graphite & Silver', 'Blueprint', 'Ink & Copper']);
 });
 
 test('Header Portuguese renders translated navigation, language switch and theme picker', async () => {
@@ -149,5 +156,10 @@ test('Header Portuguese renders translated navigation, language switch and theme
   expect(ptLink).toHaveAttribute('hreflang', 'pt');
   expect(ptLink).toHaveAttribute('aria-current', 'page');
 
-  expectThemePicker(header, t);
+  expectThemePicker(header, t, [
+    'Marfim e Floresta',
+    'Grafite e Prata',
+    'Blueprint',
+    'Tinta e Cobre',
+  ]);
 });

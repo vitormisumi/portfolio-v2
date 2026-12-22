@@ -39,8 +39,8 @@ const preview: Preview = {
         title: 'Palette',
         icon: 'paintbrush',
         items: [
-          { value: 'sage', title: 'Sage & Graphite' },
           { value: 'bone', title: 'Bone & Forest' },
+          { value: 'grey', title: 'Graphite & Silver' },
           { value: 'blueprint', title: 'Blueprint' },
           { value: 'copper', title: 'Ink & Copper' },
         ],
@@ -50,7 +50,7 @@ const preview: Preview = {
   },
   initialGlobals: {
     theme: 'light',
-    palette: 'sage',
+    palette: 'bone',
     viewport: { value: 'desktop', isRotated: false },
   },
   beforeEach({ globals }) {

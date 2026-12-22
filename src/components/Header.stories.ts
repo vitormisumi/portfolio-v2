@@ -173,10 +173,25 @@ function radio(panel: HTMLElement, name: string, value: string): HTMLInputElemen
 }
 
 const paletteAccents: Record<ThemePalette, { light: string; dark: string }> = {
-  sage: { light: '#1f513f', dark: '#8ec7ae' },
   bone: { light: '#1f4a3a', dark: '#8fc0a9' },
+  grey: { light: '#363b3f', dark: '#c0c7cc' },
   blueprint: { light: '#1f4f80', dark: '#8cb8e0' },
   copper: { light: '#91431e', dark: '#e0a273' },
+};
+
+const paletteSwatches: Record<
+  ThemePalette,
+  { lightBg: string; lightAccent: string; darkBg: string; darkAccent: string }
+> = {
+  bone: { lightBg: '#f3f1e8', lightAccent: '#1f4a3a', darkBg: '#1b1916', darkAccent: '#8fc0a9' },
+  grey: { lightBg: '#f0f1f2', lightAccent: '#363b3f', darkBg: '#141618', darkAccent: '#c0c7cc' },
+  blueprint: {
+    lightBg: '#eef1f4',
+    lightAccent: '#1f4f80',
+    darkBg: '#12171d',
+    darkAccent: '#8cb8e0',
+  },
+  copper: { lightBg: '#f3f0ea', lightAccent: '#91431e', darkBg: '#171513', darkAccent: '#e0a273' },
 };
 
 function expectAccent(palette: ThemePalette, mode: 'light' | 'dark'): void {
@@ -185,6 +200,29 @@ function expectAccent(palette: ThemePalette, mode: 'light' | 'dark'): void {
     getComputedStyle(root).getPropertyValue('--accent').trim(),
     `${palette} ${mode} --accent token`,
   ).toBe(paletteAccents[palette][mode]);
+}
+
+function expectSwatch(palette: ThemePalette, panel: HTMLElement): void {
+  const label = radio(panel, 'theme-palette', palette).closest<HTMLElement>('label');
+  if (!label) {
+    throw new Error(`Missing palette option label for ${palette}`);
+  }
+  const swatch = paletteSwatches[palette];
+  const style = getComputedStyle(label);
+  expect(style.getPropertyValue('--swatch-light-bg').trim(), `${palette} light swatch bg`).toBe(
+    swatch.lightBg,
+  );
+  expect(
+    style.getPropertyValue('--swatch-light-accent').trim(),
+    `${palette} light swatch accent`,
+  ).toBe(swatch.lightAccent);
+  expect(style.getPropertyValue('--swatch-dark-bg').trim(), `${palette} dark swatch bg`).toBe(
+    swatch.darkBg,
+  );
+  expect(
+    style.getPropertyValue('--swatch-dark-accent').trim(),
+    `${palette} dark swatch accent`,
+  ).toBe(swatch.darkAccent);
 }
 
 function expectTriggerGeometry(trigger: HTMLElement): DOMRect {
@@ -327,7 +365,7 @@ export const DefaultOpen = {
     const root = document.documentElement;
     root.dataset.mode = 'system';
     root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    root.dataset.palette = 'sage';
+    root.dataset.palette = 'bone';
   },
   play: async () => {
     await settleLayout();
@@ -339,7 +377,7 @@ export const DefaultOpen = {
     const root = document.documentElement;
 
     expect(root.dataset.mode, 'default mode is system').toBe('system');
-    expect(root.dataset.palette, 'default palette is sage').toBe('sage');
+    expect(root.dataset.palette, 'default palette is bone').toBe('bone');
     expect(
       localStorage.getItem('vm-theme'),
       'initial sync does not write theme storage',
@@ -403,12 +441,13 @@ export const DefaultOpen = {
     for (const palette of PALETTES) {
       const input = radio(panel, 'theme-palette', palette);
       const label = input.closest<HTMLElement>('label');
-      expect(input.checked, `${palette} palette radio state`).toBe(palette === 'sage');
+      expect(input.checked, `${palette} palette radio state`).toBe(palette === 'bone');
       expect(label).toHaveClass('theme-scheme-option');
       expect(label).toHaveAttribute('data-palette', palette);
       expect(label?.textContent?.trim()).toBe(t.theme.schemes[palette]);
       expect(label?.querySelector('.theme-swatch')).not.toBeNull();
       expect(label?.querySelectorAll('.theme-swatch-half')).toHaveLength(2);
+      expectSwatch(palette, panel);
       expect(
         within(panel).getByRole('radio', { name: t.theme.schemes[palette], hidden: true }),
       ).toBe(input);
@@ -463,7 +502,7 @@ export const KeyboardAndOutside = {
     );
 
     const checkedMode = radio(panel, 'theme-mode', 'light');
-    const checkedScheme = radio(panel, 'theme-palette', 'sage');
+    const checkedScheme = radio(panel, 'theme-palette', 'bone');
     trigger.focus();
     await userEvent.tab();
     expect(document.activeElement, 'tab reaches the checked mode radio').toBe(checkedMode);
@@ -480,10 +519,10 @@ export const KeyboardAndOutside = {
     await userEvent.tab();
     expect(document.activeElement, 'tab reaches the checked palette radio').toBe(checkedScheme);
     await userEvent.keyboard('{ArrowRight}');
-    expect(root.dataset.palette, 'arrow key selects the next palette').toBe('bone');
-    expect(radio(panel, 'theme-palette', 'bone').checked).toBe(true);
-    expect(localStorage.getItem('vm-palette')).toBe('bone');
-    expectPalette('bone', 'light');
+    expect(root.dataset.palette, 'arrow key selects the next palette').toBe('grey');
+    expect(radio(panel, 'theme-palette', 'grey').checked).toBe(true);
+    expect(localStorage.getItem('vm-palette')).toBe('grey');
+    expectPalette('grey', 'light');
     expect(panel).not.toHaveAttribute('hidden');
 
     await userEvent.keyboard('{Escape}');
@@ -527,7 +566,7 @@ export const ModePersistenceAndSystem = {
 
     expect(root.dataset.mode, 'story starts in light mode').toBe('light');
     expect(root.dataset.theme, 'story starts in light theme').toBe('light');
-    expect(root.dataset.palette).toBe('sage');
+    expect(root.dataset.palette).toBe('bone');
 
     await userEvent.click(trigger);
     expect(panel).not.toHaveAttribute('hidden');
@@ -536,7 +575,7 @@ export const ModePersistenceAndSystem = {
     expect(root.dataset.mode).toBe('dark');
     expect(root.dataset.theme).toBe('dark');
     expect(localStorage.getItem('vm-theme')).toBe('dark');
-    expectPalette('sage', 'dark');
+    expectPalette('bone', 'dark');
     expect(panel, 'panel stays open while selecting a mode').not.toHaveAttribute('hidden');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -544,25 +583,25 @@ export const ModePersistenceAndSystem = {
     expect(root.dataset.mode).toBe('light');
     expect(root.dataset.theme).toBe('light');
     expect(localStorage.getItem('vm-theme')).toBe('light');
-    expectPalette('sage', 'light');
+    expectPalette('bone', 'light');
 
     setPrefersDark(true);
     expect(root.dataset.theme, 'explicit light mode ignores OS changes').toBe('light');
-    expectPalette('sage', 'light');
+    expectPalette('bone', 'light');
 
     await userEvent.click(radio(panel, 'theme-mode', 'system'));
     expect(root.dataset.mode).toBe('system');
     expect(localStorage.getItem('vm-theme')).toBe('system');
     expect(root.dataset.theme, 'system mode uses current OS preference').toBe('dark');
-    expectPalette('sage', 'dark');
+    expectPalette('bone', 'dark');
 
     setPrefersDark(false);
     expect(root.dataset.theme, 'system mode follows live OS light change').toBe('light');
-    expectPalette('sage', 'light');
+    expectPalette('bone', 'light');
 
     setPrefersDark(true);
     expect(root.dataset.theme, 'system mode follows live OS dark change').toBe('dark');
-    expectPalette('sage', 'dark');
+    expectPalette('bone', 'dark');
     expect(panel).not.toHaveAttribute('hidden');
   },
 };
@@ -577,10 +616,10 @@ export const SchemePersistence = {
     const root = document.documentElement;
 
     expect(root.dataset.mode).toBe('light');
-    expect(root.dataset.palette).toBe('sage');
+    expect(root.dataset.palette).toBe('bone');
     await userEvent.click(trigger);
 
-    const order: ThemePalette[] = ['bone', 'blueprint', 'copper', 'sage'];
+    const order: ThemePalette[] = ['grey', 'blueprint', 'copper', 'bone'];
     for (const palette of order) {
       await userEvent.click(radio(panel, 'theme-palette', palette));
       expect(root.dataset.palette).toBe(palette);
@@ -588,6 +627,7 @@ export const SchemePersistence = {
       expect(root.dataset.theme, 'palette change keeps current mode').toBe('light');
       expectPalette(palette, 'light');
       expectAccent(palette, 'light');
+      expectSwatch(palette, panel);
       expect(radio(panel, 'theme-palette', palette).checked).toBe(true);
       expect(panel, 'panel stays open while selecting a scheme').not.toHaveAttribute('hidden');
     }
@@ -608,10 +648,14 @@ export const AllSchemes = {
     const root = document.documentElement;
     await userEvent.click(trigger);
 
-    const palettes: ThemePalette[] = ['bone', 'blueprint', 'copper', 'sage'];
+    // Move off the default palette so selecting bone fires a change event.
+    await userEvent.click(radio(panel, 'theme-palette', 'copper'));
+
+    const palettes: ThemePalette[] = ['bone', 'grey', 'blueprint', 'copper'];
     for (const palette of palettes) {
       await userEvent.click(radio(panel, 'theme-palette', palette));
       expect(root.dataset.palette).toBe(palette);
+      expectSwatch(palette, panel);
       for (const mode of ['dark', 'light'] as const) {
         await userEvent.click(radio(panel, 'theme-mode', mode));
         expect(root.dataset.mode, `${palette} ${mode} data-mode`).toBe(mode);
@@ -727,7 +771,7 @@ export const Dark = {
     expect(panel).toHaveAttribute('hidden');
     expect(within(header).getByRole('button', { name: t.theme.label })).toBe(trigger);
     expect(radio(panel, 'theme-mode', 'dark').checked, 'dark radio synced').toBe(true);
-    expect(radio(panel, 'theme-palette', 'sage').checked, 'sage radio synced').toBe(true);
+    expect(radio(panel, 'theme-palette', 'bone').checked, 'bone radio synced').toBe(true);
     expectTriggerGeometry(trigger);
 
     expectNoHorizontalOverflow();

@@ -75,9 +75,9 @@ describe('theme constants', () => {
     expect(THEME_STORAGE_KEY).toBe('vm-theme');
     expect(PALETTE_STORAGE_KEY).toBe('vm-palette');
     expect(DEFAULT_MODE).toBe('system');
-    expect(DEFAULT_PALETTE).toBe('sage');
+    expect(DEFAULT_PALETTE).toBe('bone');
     expect(MODES).toEqual(['light', 'dark', 'system']);
-    expect(PALETTES).toEqual(['sage', 'bone', 'blueprint', 'copper']);
+    expect(PALETTES).toEqual(['bone', 'grey', 'blueprint', 'copper']);
   });
 });
 
@@ -90,7 +90,7 @@ describe('normalizeMode', () => {
     ['unknown', 'auto'],
     ['empty', ''],
     ['wrong case', 'DARK'],
-    ['palette value', 'sage'],
+    ['palette value', 'grey'],
     ['null', null],
     ['undefined', undefined],
     ['number', 1],
@@ -108,14 +108,15 @@ describe('normalizePalette', () => {
   test.each([
     ['unknown', 'rainbow'],
     ['empty', ''],
-    ['wrong case', 'Sage'],
+    ['wrong case', 'Grey'],
+    ['removed sage palette', 'sage'],
     ['mode value', 'dark'],
     ['null', null],
     ['undefined', undefined],
     ['number', 2],
     ['object', { palette: 'bone' }],
-  ])('falls back to sage for %s', (_label, value) => {
-    expect(normalizePalette(value)).toBe('sage');
+  ])('falls back to bone for %s', (_label, value) => {
+    expect(normalizePalette(value)).toBe('bone');
   });
 });
 
@@ -134,7 +135,7 @@ describe('resolveTheme', () => {
 });
 
 describe('themeInitScript', () => {
-  test('defaults to system mode, OS theme, and sage palette when storage is empty', () => {
+  test('defaults to system mode, OS theme, and bone palette when storage is empty', () => {
     const matchMedia = seed({ prefersDark: true });
 
     window.eval(themeInitScript);
@@ -142,7 +143,7 @@ describe('themeInitScript', () => {
     const dataset = document.documentElement.dataset;
     expect(dataset.mode).toBe('system');
     expect(dataset.theme).toBe('dark');
-    expect(dataset.palette).toBe('sage');
+    expect(dataset.palette).toBe('bone');
     expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
   });
 
@@ -154,7 +155,7 @@ describe('themeInitScript', () => {
     const dataset = document.documentElement.dataset;
     expect(dataset.mode).toBe('system');
     expect(dataset.theme).toBe('light');
-    expect(dataset.palette).toBe('sage');
+    expect(dataset.palette).toBe('bone');
   });
 
   test('applies valid stored mode and palette without consulting the OS for explicit modes', () => {
@@ -167,6 +168,18 @@ describe('themeInitScript', () => {
     expect(dataset.theme).toBe('dark');
     expect(dataset.palette).toBe('copper');
     expect(matchMedia).not.toHaveBeenCalled();
+  });
+
+  test('applies a stored grey palette in system mode', () => {
+    const matchMedia = seed({ theme: 'system', palette: 'grey', prefersDark: false });
+
+    window.eval(themeInitScript);
+
+    const dataset = document.documentElement.dataset;
+    expect(dataset.mode).toBe('system');
+    expect(dataset.theme).toBe('light');
+    expect(dataset.palette).toBe('grey');
+    expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
   });
 
   test('keeps light mode when stored and the OS prefers dark', () => {
@@ -192,7 +205,7 @@ describe('themeInitScript', () => {
     expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
   });
 
-  test('normalizes invalid stored values to system, OS theme, and sage', () => {
+  test('normalizes invalid stored values to system, OS theme, and bone', () => {
     seed({ theme: 'neon', palette: 'rainbow', prefersDark: true });
 
     window.eval(themeInitScript);
@@ -200,10 +213,21 @@ describe('themeInitScript', () => {
     const dataset = document.documentElement.dataset;
     expect(dataset.mode).toBe('system');
     expect(dataset.theme).toBe('dark');
-    expect(dataset.palette).toBe('sage');
+    expect(dataset.palette).toBe('bone');
   });
 
-  test('falls back to light mode, light theme, and sage when localStorage throws', () => {
+  test('normalizes a removed sage palette value to the bone default', () => {
+    seed({ theme: 'light', palette: 'sage', prefersDark: false });
+
+    window.eval(themeInitScript);
+
+    const dataset = document.documentElement.dataset;
+    expect(dataset.mode).toBe('light');
+    expect(dataset.theme).toBe('light');
+    expect(dataset.palette).toBe('bone');
+  });
+
+  test('falls back to light mode, light theme, and bone when localStorage throws', () => {
     stubMatchMedia(true);
     storage.getItem.mockImplementation(() => {
       throw new Error('storage blocked');
@@ -214,10 +238,10 @@ describe('themeInitScript', () => {
     const dataset = document.documentElement.dataset;
     expect(dataset.mode).toBe('light');
     expect(dataset.theme).toBe('light');
-    expect(dataset.palette).toBe('sage');
+    expect(dataset.palette).toBe('bone');
   });
 
-  test('falls back to light mode, light theme, and sage when matchMedia throws', () => {
+  test('falls back to light mode, light theme, and bone when matchMedia throws', () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(() => {
       throw new Error('matchMedia blocked');
     });
@@ -227,7 +251,7 @@ describe('themeInitScript', () => {
     const dataset = document.documentElement.dataset;
     expect(dataset.mode).toBe('light');
     expect(dataset.theme).toBe('light');
-    expect(dataset.palette).toBe('sage');
+    expect(dataset.palette).toBe('bone');
   });
 
   test('never writes to localStorage', () => {

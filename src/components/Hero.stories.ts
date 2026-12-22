@@ -180,7 +180,7 @@ export const Dark = {
       'copy and terminal align in the two-column row',
     ).toBeLessThanOrEqual(2);
     expect(getComputedStyle(terminal).backgroundColor, 'terminal uses the dark surface token').toBe(
-      'rgb(16, 21, 19)',
+      'rgb(20, 18, 15)',
     );
 
     expectEqualCtaWidths('en');

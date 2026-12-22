@@ -142,8 +142,8 @@ export function expectNoOverlaps(elements: Element[], label = 'elements'): void 
 
 /** Base surface token for every scheme and appearance mode. */
 export const paletteBg: Record<ThemePalette, { light: string; dark: string }> = {
-  sage: { light: '#eff3f1', dark: '#151a18' },
   bone: { light: '#f3f1e8', dark: '#1b1916' },
+  grey: { light: '#f0f1f2', dark: '#141618' },
   blueprint: { light: '#eef1f4', dark: '#12171d' },
   copper: { light: '#f3f0ea', dark: '#171513' },
 };
@@ -173,9 +173,9 @@ export function expectDarkTheme(): void {
   const root = document.documentElement;
   expect(root.dataset.mode, 'root data-mode').toBe('dark');
   expect(root.dataset.theme, 'root data-theme').toBe('dark');
-  expect(root.dataset.palette, 'root data-palette').toBe('sage');
-  expect(getComputedStyle(root).getPropertyValue('--bg').trim(), 'dark --bg token').toBe('#151a18');
+  expect(root.dataset.palette, 'root data-palette').toBe('bone');
+  expect(getComputedStyle(root).getPropertyValue('--bg').trim(), 'dark --bg token').toBe('#1b1916');
   expect(getComputedStyle(document.body).backgroundColor, 'dark body background').toBe(
-    'rgb(21, 26, 24)',
+    'rgb(27, 25, 22)',
   );
 }

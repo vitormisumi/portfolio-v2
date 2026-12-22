@@ -284,8 +284,8 @@ export const content: Record<Lang, SiteContent> = {
       },
       schemeLabel: 'Color scheme',
       schemes: {
-        sage: 'Sage & Graphite',
         bone: 'Bone & Forest',
+        grey: 'Graphite & Silver',
         blueprint: 'Blueprint',
         copper: 'Ink & Copper',
       },
@@ -421,8 +421,8 @@ export const content: Record<Lang, SiteContent> = {
       },
       schemeLabel: 'Esquema de cores',
       schemes: {
-        sage: 'Sálvia e Grafite',
         bone: 'Marfim e Floresta',
+        grey: 'Grafite e Prata',
         blueprint: 'Blueprint',
         copper: 'Tinta e Cobre',
       },
