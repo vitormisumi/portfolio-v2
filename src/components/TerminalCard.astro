@@ -376,9 +376,12 @@ const inputId = `terminal-input-${lang}-${Math.random().toString(36).slice(2, 8)
         !event.altKey &&
         !event.metaKey
       ) {
-        event.preventDefault();
         const state = currentState();
         const completion = completeTerminalCommand(input.value, state);
+        if (completion.value === null && completion.matches.length <= 1) {
+          return;
+        }
+        event.preventDefault();
         if (completion.value !== null) {
           input.value = completion.value;
           setCaretToEnd();

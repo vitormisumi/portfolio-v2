@@ -990,17 +990,19 @@ button {
   opacity: 1;
 }
 
-@media (max-width: 599.98px) {
-  .terminal-history {
-    max-height: 16rem;
-  }
-
+@media (max-width: 959.98px), (pointer: coarse) {
   .terminal-form {
     min-height: 2.75rem;
   }
 
   .terminal-input {
     font-size: 16px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .terminal-history {
+    max-height: 16rem;
   }
 }
 

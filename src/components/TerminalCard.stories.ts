@@ -174,6 +174,20 @@ export const Tablet = {
     expectVisibleInViewport(terminal);
     expectTerminalLinesContained(terminal, lines);
 
+    const input = terminalInput(terminal);
+    const form = terminal.querySelector<HTMLFormElement>('[data-terminal-form]');
+    if (!form) {
+      throw new Error('Terminal is missing its form');
+    }
+    expect(
+      getComputedStyle(input).fontSize,
+      'tablet terminal input is 16px to prevent touch focus zoom',
+    ).toBe('16px');
+    expect(
+      form.getBoundingClientRect().height,
+      'tablet terminal form keeps a 44px touch target',
+    ).toBeGreaterThanOrEqual(44);
+
     expectNoHorizontalOverflow();
   },
 };
@@ -745,13 +759,30 @@ export const HistoryAndCompletion = {
     expect(hintText).toContain('open github');
     expect(hintText).toContain('open 01  open 02');
 
-    await userEvent.clear(input);
-    await userEvent.type(input, 'zzz');
-    const hintsBeforeNoMatch = history.querySelectorAll('.terminal-hint').length;
-    await userEvent.keyboard('{Tab}');
-    expect(input.value, 'Tab with no matches is a no-op').toBe('zzz');
-    expect(history.querySelectorAll('.terminal-hint')).toHaveLength(hintsBeforeNoMatch);
-    expect(document.activeElement).toBe(input);
+    const afterTerminal = document.createElement('button');
+    afterTerminal.type = 'button';
+    afterTerminal.textContent = 'After terminal';
+    terminal.insertAdjacentElement('afterend', afterTerminal);
+    try {
+      await userEvent.click(input);
+      await userEvent.clear(input);
+      await userEvent.keyboard('{Tab}');
+      expect(input.value, 'Tab on empty input leaves the input untouched').toBe('');
+      expect(document.activeElement, 'Tab on empty input moves focus normally').toBe(afterTerminal);
+
+      await userEvent.click(input);
+      await userEvent.clear(input);
+      await userEvent.type(input, 'zzz');
+      const hintsBeforeNoMatch = history.querySelectorAll('.terminal-hint').length;
+      await userEvent.keyboard('{Tab}');
+      expect(input.value, 'Tab with no matches leaves the input untouched').toBe('zzz');
+      expect(history.querySelectorAll('.terminal-hint')).toHaveLength(hintsBeforeNoMatch);
+      expect(document.activeElement, 'Tab with no matches moves focus normally').toBe(
+        afterTerminal,
+      );
+    } finally {
+      afterTerminal.remove();
+    }
   },
 };
 
