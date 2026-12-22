@@ -465,6 +465,114 @@ function lightboxParts(lang: Lang = 'en') {
   return { section, dialog, kicker, title, visit, close, prev, next, image, counter, thumbs };
 }
 
+function expectLightboxImageFillsStage(
+  lb: ReturnType<typeof lightboxParts>,
+  source: ProjectImage,
+  label: string,
+): void {
+  const stage = lb.dialog.querySelector<HTMLElement>('.lightbox-stage');
+  const frame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+  expect(stage, `${label} has a stage`).not.toBeNull();
+  expect(frame, `${label} has a frame`).not.toBeNull();
+
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  const stageRect = stage!.getBoundingClientRect();
+  const frameRect = frame!.getBoundingClientRect();
+  const imageRect = lb.image.getBoundingClientRect();
+  const dialogRect = lb.dialog.getBoundingClientRect();
+  const stageStyle = getComputedStyle(stage!);
+  const contentLeft = stageRect.left + px(stageStyle.borderLeftWidth) + px(stageStyle.paddingLeft);
+  const contentRight =
+    stageRect.right - px(stageStyle.borderRightWidth) - px(stageStyle.paddingRight);
+  const contentTop = stageRect.top + px(stageStyle.borderTopWidth) + px(stageStyle.paddingTop);
+  const contentBottom =
+    stageRect.bottom - px(stageStyle.borderBottomWidth) - px(stageStyle.paddingBottom);
+  const contentWidth = contentRight - contentLeft;
+  const contentHeight = contentBottom - contentTop;
+
+  const visibleNavs = [lb.prev, lb.next].filter(
+    (nav) => !nav.hidden && getComputedStyle(nav).display !== 'none',
+  );
+  const gap = px(stageStyle.columnGap);
+  const navSpace = visibleNavs.reduce((total, nav) => {
+    const navStyle = getComputedStyle(nav);
+    return (
+      total + nav.getBoundingClientRect().width + px(navStyle.marginLeft) + px(navStyle.marginRight)
+    );
+  }, 0);
+  const availableWidth = contentWidth - navSpace - gap * visibleNavs.length;
+
+  expect(frameRect.width, `${label} frame has width`).toBeGreaterThan(0);
+  expect(frameRect.height, `${label} frame has height`).toBeGreaterThan(0);
+  expect(frameRect.top, `${label} frame top fits the stage content box`).toBeGreaterThanOrEqual(
+    contentTop - 1,
+  );
+  expect(frameRect.bottom, `${label} frame bottom fits the stage content box`).toBeLessThanOrEqual(
+    contentBottom + 1,
+  );
+  expect(frameRect.left, `${label} frame left fits the stage content box`).toBeGreaterThanOrEqual(
+    contentLeft - 1,
+  );
+  expect(frameRect.right, `${label} frame right fits the stage content box`).toBeLessThanOrEqual(
+    contentRight + 1,
+  );
+  expect(
+    Math.abs(frameRect.height - contentHeight),
+    `${label} frame fills the stage content height`,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(frameRect.width - availableWidth),
+    `${label} frame fills the stage width after nav buttons and gaps`,
+  ).toBeLessThanOrEqual(1);
+
+  expect(imageRect.width, `${label} image has width`).toBeGreaterThan(0);
+  expect(imageRect.height, `${label} image has height`).toBeGreaterThan(0);
+  expect(imageRect.top, `${label} image top fits its frame`).toBeGreaterThanOrEqual(
+    frameRect.top - 1,
+  );
+  expect(imageRect.bottom, `${label} image bottom fits its frame`).toBeLessThanOrEqual(
+    frameRect.bottom + 1,
+  );
+  expect(imageRect.left, `${label} image left fits its frame`).toBeGreaterThanOrEqual(
+    frameRect.left - 1,
+  );
+  expect(imageRect.right, `${label} image right fits its frame`).toBeLessThanOrEqual(
+    frameRect.right + 1,
+  );
+  expect(
+    Math.max(imageRect.width / frameRect.width, imageRect.height / frameRect.height),
+    `${label} image fills the limiting dimension of its frame`,
+  ).toBeGreaterThanOrEqual(0.99);
+  expect(
+    Math.abs(imageRect.width / imageRect.height - source.width / source.height),
+    `${label} image preserves the source aspect ratio`,
+  ).toBeLessThan(0.02);
+  expect(imageRect.top, `${label} image top fits the stage content box`).toBeGreaterThanOrEqual(
+    contentTop - 1,
+  );
+  expect(imageRect.bottom, `${label} image bottom fits the stage content box`).toBeLessThanOrEqual(
+    contentBottom + 1,
+  );
+  expect(imageRect.left, `${label} image left fits the stage content box`).toBeGreaterThanOrEqual(
+    contentLeft - 1,
+  );
+  expect(imageRect.right, `${label} image right fits the stage content box`).toBeLessThanOrEqual(
+    contentRight + 1,
+  );
+  expect(imageRect.top, `${label} image top fits the dialog`).toBeGreaterThanOrEqual(
+    dialogRect.top - 1,
+  );
+  expect(imageRect.bottom, `${label} image bottom fits the dialog`).toBeLessThanOrEqual(
+    dialogRect.bottom + 1,
+  );
+  expect(imageRect.left, `${label} image left fits the dialog`).toBeGreaterThanOrEqual(
+    dialogRect.left - 1,
+  );
+  expect(imageRect.right, `${label} image right fits the dialog`).toBeLessThanOrEqual(
+    dialogRect.right + 1,
+  );
+}
+
 async function switchProject(project: WorkProject, lang: Lang = 'en') {
   const parts = inlineGallery(project, lang);
   parts.row.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -1229,23 +1337,7 @@ export const Lightbox = {
     expect(imageRect.bottom).toBeLessThanOrEqual(stageRect.bottom + 1);
     expect(imageRect.left).toBeGreaterThanOrEqual(stageRect.left - 1);
     expect(imageRect.right).toBeLessThanOrEqual(stageRect.right + 1);
-    const frame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
-    expect(frame, 'lightbox has a frame').not.toBeNull();
-    const frameRect = frame!.getBoundingClientRect();
-    expect(frameRect.width).toBeGreaterThan(0);
-    expect(frameRect.height).toBeGreaterThan(0);
-    expect(imageRect.top).toBeGreaterThanOrEqual(frameRect.top - 1);
-    expect(imageRect.bottom).toBeLessThanOrEqual(frameRect.bottom + 1);
-    expect(imageRect.left).toBeGreaterThanOrEqual(frameRect.left - 1);
-    expect(imageRect.right).toBeLessThanOrEqual(frameRect.right + 1);
-    expect(
-      Math.max(imageRect.width / frameRect.width, imageRect.height / frameRect.height),
-      'lightbox image fills the limiting dimension of its frame',
-    ).toBeGreaterThanOrEqual(0.99);
-    expect(
-      Math.abs(imageRect.width / imageRect.height - firstImage!.width / firstImage!.height),
-      'lightbox image preserves the source aspect ratio',
-    ).toBeLessThan(0.02);
+    expectLightboxImageFillsStage(lb, firstImage!, 'lightbox');
 
     expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
     expect(lb.thumbs).toHaveAttribute('role', 'group');
@@ -1478,29 +1570,7 @@ export const GalleryMobile = {
     expect(mobileImageRect.bottom).toBeLessThanOrEqual(mobileStageRect.bottom + 1);
     expect(mobileImageRect.left).toBeGreaterThanOrEqual(mobileStageRect.left - 1);
     expect(mobileImageRect.right).toBeLessThanOrEqual(mobileStageRect.right + 1);
-    const mobileFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
-    expect(mobileFrame, 'mobile lightbox has a frame').not.toBeNull();
-    const mobileFrameRect = mobileFrame!.getBoundingClientRect();
-    expect(mobileFrameRect.width).toBeGreaterThan(0);
-    expect(mobileFrameRect.height).toBeGreaterThan(0);
-    expect(mobileImageRect.top).toBeGreaterThanOrEqual(mobileFrameRect.top - 1);
-    expect(mobileImageRect.bottom).toBeLessThanOrEqual(mobileFrameRect.bottom + 1);
-    expect(mobileImageRect.left).toBeGreaterThanOrEqual(mobileFrameRect.left - 1);
-    expect(mobileImageRect.right).toBeLessThanOrEqual(mobileFrameRect.right + 1);
-    expect(
-      Math.max(
-        mobileImageRect.width / mobileFrameRect.width,
-        mobileImageRect.height / mobileFrameRect.height,
-      ),
-      'mobile lightbox image fills the limiting dimension of its frame',
-    ).toBeGreaterThanOrEqual(0.99);
-    const mobileSource = project.images[0]!;
-    expect(
-      Math.abs(
-        mobileImageRect.width / mobileImageRect.height - mobileSource.width / mobileSource.height,
-      ),
-      'mobile lightbox image preserves the source aspect ratio',
-    ).toBeLessThan(0.02);
+    expectLightboxImageFillsStage(lb, project.images[0]!, 'mobile lightbox');
     for (const control of [lb.close, lb.prev, lb.next, lb.image, lb.counter, lb.thumbs]) {
       expectVisibleInViewport(control);
     }
@@ -1839,26 +1909,7 @@ export const GalleryMobileFrame = {
     expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
     const lightboxRect = lb.image.getBoundingClientRect();
     expect(lightboxRect.height).toBeGreaterThan(lightboxRect.width);
-    const lightboxFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
-    expect(lightboxFrame, 'mobile-frame lightbox has a frame').not.toBeNull();
-    const lightboxFrameRect = lightboxFrame!.getBoundingClientRect();
-    expect(lightboxFrameRect.width).toBeGreaterThan(0);
-    expect(lightboxFrameRect.height).toBeGreaterThan(0);
-    expect(lightboxRect.top).toBeGreaterThanOrEqual(lightboxFrameRect.top - 1);
-    expect(lightboxRect.bottom).toBeLessThanOrEqual(lightboxFrameRect.bottom + 1);
-    expect(lightboxRect.left).toBeGreaterThanOrEqual(lightboxFrameRect.left - 1);
-    expect(lightboxRect.right).toBeLessThanOrEqual(lightboxFrameRect.right + 1);
-    expect(
-      Math.max(
-        lightboxRect.width / lightboxFrameRect.width,
-        lightboxRect.height / lightboxFrameRect.height,
-      ),
-      'mobile-frame lightbox image fills the limiting dimension of its frame',
-    ).toBeGreaterThanOrEqual(0.99);
-    expect(
-      Math.abs(lightboxRect.height / lightboxRect.width - first.height / first.width),
-      'mobile-frame lightbox image preserves the source aspect ratio',
-    ).toBeLessThan(0.02);
+    expectLightboxImageFillsStage(lb, first, 'mobile-frame lightbox');
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expectNoHorizontalOverflow();
 
