@@ -653,6 +653,55 @@ export const RowSwitchScrollStable = {
   },
 };
 
+export const RowSwitchScrollStableWithFollowingSections = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    const first = inlineGallery(enProjects[0]!);
+    const lastProject = enProjects[enProjects.length - 1]!;
+    const last = inlineGallery(lastProject);
+    const following = document.createElement('section');
+    following.dataset.scrollProbe = 'true';
+    following.setAttribute('aria-label', 'Following page sections');
+    const followingSpacer = document.createElement('div');
+    followingSpacer.setAttribute('style', 'min-height: 1000px');
+    following.append(followingSpacer);
+    first.section.insertAdjacentElement('afterend', following);
+    try {
+      await settleLayout();
+      last.row.scrollIntoView({ block: 'start', behavior: 'instant' });
+      await settleLayout();
+      const scrollBefore = window.scrollY;
+      expect(scrollBefore, 'page scrolls before switching to the last work row').toBeGreaterThan(0);
+      const followingRect = following.getBoundingClientRect();
+      expect(
+        followingRect.top,
+        'following page section is visible below the last work row',
+      ).toBeLessThan(window.innerHeight);
+      expect(followingRect.bottom).toBeGreaterThan(0);
+      expect(first.panel).toHaveClass('is-open');
+
+      await userEvent.click(last.row);
+      expect(last.section).toHaveAttribute('data-transitioning', 'true');
+      await waitForTransitionEnd(last.section);
+      await settleLayout();
+
+      expect(
+        window.scrollY,
+        'switching to the last row leaves the page scroll position untouched',
+      ).toBeGreaterThanOrEqual(scrollBefore - 1);
+      expect(window.scrollY).toBeLessThanOrEqual(scrollBefore + 1);
+      expect(last.row).toHaveAttribute('aria-expanded', 'true');
+      expect(last.panel).toHaveClass('is-open');
+      expect(first.panel).not.toHaveClass('is-open');
+      expect(last.counter).toHaveTextContent(`1 / ${lastProject.images.length}`);
+    } finally {
+      following.remove();
+    }
+  },
+};
+
 export const ReducedMotion = {
   args: { lang: 'en' as Lang, projects: enProjects },
   play: async () => {
@@ -704,6 +753,13 @@ export const ReducedMotion = {
           removeEventListener: () => {},
           dispatchEvent: () => false,
         }) as MediaQueryList) as typeof window.matchMedia;
+      window.scrollTo({ top: 100, behavior: 'instant' });
+      await settleLayout();
+      const rowRect = second.row.getBoundingClientRect();
+      expect(rowRect.bottom, 'target row is scrolled into view').toBeGreaterThan(0);
+      expect(rowRect.top).toBeLessThan(window.innerHeight);
+      const scrollBefore = window.scrollY;
+      expect(scrollBefore, 'page scrolls before the reduced-motion switch').toBeGreaterThan(0);
       await userEvent.click(second.row);
       expect(second.row).toHaveAttribute('aria-expanded', 'true');
       expect(second.panel).toHaveClass('is-open');
@@ -717,6 +773,11 @@ export const ReducedMotion = {
       await nextFrame();
       expect(first.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
       expect(second.panel.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(
+        window.scrollY,
+        'reduced-motion row switch leaves the page scroll position untouched',
+      ).toBeGreaterThanOrEqual(scrollBefore - 1);
+      expect(window.scrollY).toBeLessThanOrEqual(scrollBefore + 1);
     } finally {
       probe.remove();
       window.matchMedia = originalMatchMedia;
