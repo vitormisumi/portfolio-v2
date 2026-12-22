@@ -228,6 +228,9 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
       expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
       expect(image).toHaveAttribute('width', String(frameWidth));
       expect(image).toHaveAttribute('height', String(scaledHeight(first, frameWidth)));
+      expect(image!.style.getPropertyValue('--gallery-ratio')).toBe(
+        String(frameWidth / scaledHeight(first, frameWidth)),
+      );
       expect(image).toHaveAttribute('loading', 'lazy');
       expect(image).toHaveAttribute('decoding', 'async');
       expect(image!.classList.contains('gallery-image--mobile')).toBe(

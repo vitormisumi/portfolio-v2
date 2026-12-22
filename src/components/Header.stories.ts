@@ -181,18 +181,53 @@ const paletteAccents: Record<ThemePalette, { light: string; dark: string }> = {
 
 const paletteSwatches: Record<
   ThemePalette,
-  { lightBg: string; lightAccent: string; darkBg: string; darkAccent: string }
+  {
+    lightBg: string;
+    lightText: string;
+    lightAccent: string;
+    darkBg: string;
+    darkText: string;
+    darkAccent: string;
+  }
 > = {
-  bone: { lightBg: '#f3f1e8', lightAccent: '#1f4a3a', darkBg: '#1b1916', darkAccent: '#8fc0a9' },
-  grey: { lightBg: '#f0f1f2', lightAccent: '#363b3f', darkBg: '#141618', darkAccent: '#c0c7cc' },
+  bone: {
+    lightBg: '#f3f1e8',
+    lightText: '#1f1e18',
+    lightAccent: '#1f4a3a',
+    darkBg: '#1b1916',
+    darkText: '#ece7dc',
+    darkAccent: '#8fc0a9',
+  },
+  grey: {
+    lightBg: '#f0f1f2',
+    lightText: '#1b1e20',
+    lightAccent: '#363b3f',
+    darkBg: '#141618',
+    darkText: '#e6e9eb',
+    darkAccent: '#c0c7cc',
+  },
   blueprint: {
     lightBg: '#eef1f4',
+    lightText: '#15202b',
     lightAccent: '#1f4f80',
     darkBg: '#12171d',
+    darkText: '#e6edf3',
     darkAccent: '#8cb8e0',
   },
-  copper: { lightBg: '#f3f0ea', lightAccent: '#91431e', darkBg: '#171513', darkAccent: '#e0a273' },
+  copper: {
+    lightBg: '#f3f0ea',
+    lightText: '#241f19',
+    lightAccent: '#91431e',
+    darkBg: '#171513',
+    darkText: '#ebe6de',
+    darkAccent: '#e0a273',
+  },
 };
+
+function hexToRgb(hex: string): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255})`;
+}
 
 function expectAccent(palette: ThemePalette, mode: 'light' | 'dark'): void {
   const root = document.documentElement;
@@ -209,20 +244,71 @@ function expectSwatch(palette: ThemePalette, panel: HTMLElement): void {
   }
   const swatch = paletteSwatches[palette];
   const style = getComputedStyle(label);
-  expect(style.getPropertyValue('--swatch-light-bg').trim(), `${palette} light swatch bg`).toBe(
-    swatch.lightBg,
-  );
+  const checks: Array<[string, string, string]> = [
+    ['--swatch-light-bg', swatch.lightBg, 'light swatch bg'],
+    ['--swatch-light-text', swatch.lightText, 'light swatch text'],
+    ['--swatch-light-accent', swatch.lightAccent, 'light swatch accent'],
+    ['--swatch-dark-bg', swatch.darkBg, 'dark swatch bg'],
+    ['--swatch-dark-text', swatch.darkText, 'dark swatch text'],
+    ['--swatch-dark-accent', swatch.darkAccent, 'dark swatch accent'],
+  ];
+  for (const [property, expected, description] of checks) {
+    expect(style.getPropertyValue(property).trim(), `${palette} ${description}`).toBe(expected);
+  }
+}
+
+function expectVisibleSwatch(
+  palette: ThemePalette,
+  mode: 'light' | 'dark',
+  panel: HTMLElement,
+): void {
+  const label = radio(panel, 'theme-palette', palette).closest<HTMLElement>('label');
+  if (!label) {
+    throw new Error(`Missing palette option label for ${palette}`);
+  }
+  const tile = label.querySelector<HTMLElement>('.theme-swatch');
+  if (!tile) {
+    throw new Error(`Missing palette swatch tile for ${palette}`);
+  }
+  const swatch = paletteSwatches[palette];
+  const bg = mode === 'light' ? swatch.lightBg : swatch.darkBg;
+  const text = mode === 'light' ? swatch.lightText : swatch.darkText;
+  const accent = mode === 'light' ? swatch.lightAccent : swatch.darkAccent;
+  expect(getComputedStyle(tile).backgroundColor, `${palette} ${mode} tile bg`).toBe(hexToRgb(bg));
   expect(
-    style.getPropertyValue('--swatch-light-accent').trim(),
-    `${palette} light swatch accent`,
-  ).toBe(swatch.lightAccent);
-  expect(style.getPropertyValue('--swatch-dark-bg').trim(), `${palette} dark swatch bg`).toBe(
-    swatch.darkBg,
-  );
+    getComputedStyle(tile, '::before').backgroundColor,
+    `${palette} ${mode} tile text line`,
+  ).toBe(hexToRgb(text));
   expect(
-    style.getPropertyValue('--swatch-dark-accent').trim(),
-    `${palette} dark swatch accent`,
-  ).toBe(swatch.darkAccent);
+    getComputedStyle(tile, '::after').backgroundColor,
+    `${palette} ${mode} tile accent bar`,
+  ).toBe(hexToRgb(accent));
+}
+
+function expectAllVisibleSwatches(mode: 'light' | 'dark', panel: HTMLElement): void {
+  for (const palette of PALETTES) {
+    expectVisibleSwatch(palette, mode, panel);
+  }
+}
+
+function expectSingleLine(element: HTMLElement, label: string): void {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0 && rect.height > 0,
+  );
+  expect(rects.length, `${label} has text rects`).toBeGreaterThan(0);
+  const lineTops = new Set(rects.map((rect) => Math.round(rect.top)));
+  expect(lineTops.size, `${label} stays on one line`).toBe(1);
+}
+
+function optionLabelSpan(option: HTMLElement): HTMLElement {
+  const spans = option.querySelectorAll<HTMLElement>('span');
+  const span = spans[spans.length - 1];
+  if (!span) {
+    throw new Error('Theme option is missing its label text');
+  }
+  return span;
 }
 
 function expectTriggerGeometry(trigger: HTMLElement): DOMRect {
@@ -445,13 +531,14 @@ export const DefaultOpen = {
       expect(label).toHaveClass('theme-scheme-option');
       expect(label).toHaveAttribute('data-palette', palette);
       expect(label?.textContent?.trim()).toBe(t.theme.schemes[palette]);
-      expect(label?.querySelector('.theme-swatch')).not.toBeNull();
-      expect(label?.querySelectorAll('.theme-swatch-half')).toHaveLength(2);
+      expect(label?.querySelectorAll('.theme-swatch')).toHaveLength(1);
+      expect(label?.querySelectorAll('.theme-swatch-half')).toHaveLength(0);
       expectSwatch(palette, panel);
       expect(
         within(panel).getByRole('radio', { name: t.theme.schemes[palette], hidden: true }),
       ).toBe(input);
     }
+    expectAllVisibleSwatches(root.dataset.theme === 'dark' ? 'dark' : 'light', panel);
 
     const triggerBefore = trigger.getBoundingClientRect();
     await userEvent.click(trigger);
@@ -576,6 +663,7 @@ export const ModePersistenceAndSystem = {
     expect(root.dataset.theme).toBe('dark');
     expect(localStorage.getItem('vm-theme')).toBe('dark');
     expectPalette('bone', 'dark');
+    expectAllVisibleSwatches('dark', panel);
     expect(panel, 'panel stays open while selecting a mode').not.toHaveAttribute('hidden');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -584,24 +672,29 @@ export const ModePersistenceAndSystem = {
     expect(root.dataset.theme).toBe('light');
     expect(localStorage.getItem('vm-theme')).toBe('light');
     expectPalette('bone', 'light');
+    expectAllVisibleSwatches('light', panel);
 
     setPrefersDark(true);
     expect(root.dataset.theme, 'explicit light mode ignores OS changes').toBe('light');
     expectPalette('bone', 'light');
+    expectAllVisibleSwatches('light', panel);
 
     await userEvent.click(radio(panel, 'theme-mode', 'system'));
     expect(root.dataset.mode).toBe('system');
     expect(localStorage.getItem('vm-theme')).toBe('system');
     expect(root.dataset.theme, 'system mode uses current OS preference').toBe('dark');
     expectPalette('bone', 'dark');
+    expectAllVisibleSwatches('dark', panel);
 
     setPrefersDark(false);
     expect(root.dataset.theme, 'system mode follows live OS light change').toBe('light');
     expectPalette('bone', 'light');
+    expectAllVisibleSwatches('light', panel);
 
     setPrefersDark(true);
     expect(root.dataset.theme, 'system mode follows live OS dark change').toBe('dark');
     expectPalette('bone', 'dark');
+    expectAllVisibleSwatches('dark', panel);
     expect(panel).not.toHaveAttribute('hidden');
   },
 };
@@ -628,6 +721,7 @@ export const SchemePersistence = {
       expectPalette(palette, 'light');
       expectAccent(palette, 'light');
       expectSwatch(palette, panel);
+      expectVisibleSwatch(palette, 'light', panel);
       expect(radio(panel, 'theme-palette', palette).checked).toBe(true);
       expect(panel, 'panel stays open while selecting a scheme').not.toHaveAttribute('hidden');
     }
@@ -662,6 +756,7 @@ export const AllSchemes = {
         expect(root.dataset.theme, `${palette} ${mode} data-theme`).toBe(mode);
         expectPalette(palette, mode);
         expectAccent(palette, mode);
+        expectAllVisibleSwatches(mode, panel);
         expect(localStorage.getItem('vm-theme')).toBe(mode);
         expect(localStorage.getItem('vm-palette')).toBe(palette);
         expect(panel, 'panel stays open through the matrix').not.toHaveAttribute('hidden');
@@ -695,6 +790,7 @@ export const PaletteToolbar = {
     expect(panel).not.toHaveAttribute('hidden');
     expectVisible(panel);
     expectPanelWithinViewport(panel);
+    expectAllVisibleSwatches('dark', panel);
     expectNoHorizontalOverflow();
   },
 };
@@ -725,6 +821,95 @@ export const MobileThemePanel = {
     expect(panelRect.width, 'mobile panel stays bounded to viewport width').toBeLessThanOrEqual(
       window.innerWidth,
     );
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const MobileThemePanelPtBr = {
+  args: { lang: 'pt' as Lang },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    expectNoHorizontalOverflow();
+    await waitForComponentScripts();
+
+    const t = content.pt;
+    const header = screen.getByRole('banner');
+    const trigger = header.querySelector<HTMLButtonElement>('.theme-trigger');
+    const panel = header.querySelector<HTMLElement>('.theme-panel');
+    if (!trigger || !panel) {
+      throw new Error('Header is missing its theme picker elements');
+    }
+    expect(panel).toHaveAttribute('hidden');
+
+    await userEvent.click(trigger);
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expectVisible(panel);
+    expectVisibleInViewport(panel);
+    const panelRect = expectPanelWithinViewport(panel);
+    expect(
+      panelRect.width,
+      'pt-BR mobile panel stays bounded to viewport width',
+    ).toBeLessThanOrEqual(window.innerWidth);
+    const panelStyle = getComputedStyle(panel);
+    const contentLeft =
+      panelRect.left + parseFloat(panelStyle.borderLeftWidth) + parseFloat(panelStyle.paddingLeft);
+    const contentRight =
+      panelRect.right -
+      parseFloat(panelStyle.borderRightWidth) -
+      parseFloat(panelStyle.paddingRight);
+
+    const modeOptions = Array.from(panel.querySelectorAll<HTMLElement>('.theme-mode-option'));
+    expect(modeOptions.map((option) => option.textContent?.trim())).toEqual(
+      MODES.map((mode) => t.theme.modes[mode]),
+    );
+    const modeTops = modeOptions.map((option) => Math.round(option.getBoundingClientRect().top));
+    expect(
+      Math.max(...modeTops) - Math.min(...modeTops),
+      'pt-BR mode options share one row',
+    ).toBeLessThanOrEqual(1);
+    for (const [index, option] of modeOptions.entries()) {
+      const expectedLabel = t.theme.modes[MODES[index]!];
+      const text = optionLabelSpan(option);
+      expectSingleLine(text, `pt-BR mode ${expectedLabel}`);
+      const textStyle = getComputedStyle(text);
+      expect(textStyle.whiteSpace, `pt-BR mode ${expectedLabel} white-space`).toBe('nowrap');
+      expect(textStyle.overflowWrap, `pt-BR mode ${expectedLabel} overflow-wrap`).toBe('normal');
+      expect(
+        text.scrollWidth,
+        `pt-BR mode ${expectedLabel} fits without clipping`,
+      ).toBeLessThanOrEqual(text.clientWidth + 1);
+      const optionRect = option.getBoundingClientRect();
+      expect(
+        optionRect.left,
+        `pt-BR mode ${expectedLabel} left edge fits panel`,
+      ).toBeGreaterThanOrEqual(contentLeft - 1);
+      expect(
+        optionRect.right,
+        `pt-BR mode ${expectedLabel} right edge fits panel`,
+      ).toBeLessThanOrEqual(contentRight + 1);
+    }
+
+    const schemeOptions = Array.from(panel.querySelectorAll<HTMLElement>('.theme-scheme-option'));
+    expect(schemeOptions.map((option) => optionLabelSpan(option).textContent?.trim())).toEqual(
+      PALETTES.map((palette) => t.theme.schemes[palette]),
+    );
+    for (const [index, option] of schemeOptions.entries()) {
+      const expectedLabel = t.theme.schemes[PALETTES[index]!];
+      expectSingleLine(optionLabelSpan(option), `pt-BR scheme ${expectedLabel}`);
+      const optionRect = option.getBoundingClientRect();
+      expect(
+        optionRect.left,
+        `pt-BR scheme ${expectedLabel} left edge fits panel`,
+      ).toBeGreaterThanOrEqual(contentLeft - 1);
+      expect(
+        optionRect.right,
+        `pt-BR scheme ${expectedLabel} right edge fits panel`,
+      ).toBeLessThanOrEqual(contentRight + 1);
+    }
+
     expectNoHorizontalOverflow();
   },
 };

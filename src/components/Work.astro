@@ -172,6 +172,10 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
           const frame = project.imagesFrame;
           const first = project.images[0]!;
           const firstVariants = gallery.images[0]!;
+          const ratio =
+            firstVariants.main.width > 0 && firstVariants.main.height > 0
+              ? firstVariants.main.width / firstVariants.main.height
+              : 16 / 9;
 
           return (
             <>
@@ -251,6 +255,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
                               height={firstVariants.main.height}
                               widths={gallery.layout.widths}
                               sizes={firstVariants.main.srcset ? gallery.layout.sizes : undefined}
+                              style={`--gallery-ratio: ${ratio}`}
                               loading="lazy"
                               decoding="async"
                             />
@@ -622,6 +627,8 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       if (item.height > 0) {
         element.setAttribute('height', String(item.height));
       }
+      const ratio = item.width > 0 && item.height > 0 ? item.width / item.height : 16 / 9;
+      element.style.setProperty('--gallery-ratio', String(ratio));
     };
 
     const renderPanel = (gallery: Gallery, index: number) => {

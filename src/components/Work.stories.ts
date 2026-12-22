@@ -752,6 +752,9 @@ export const InlineGallery = {
     expect(image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: frameWidth }));
     expect(image).toHaveAttribute('width', String(frameWidth));
     expect(image).toHaveAttribute('height', String(scaledHeight(firstImage!, frameWidth)));
+    expect(image.style.getPropertyValue('--gallery-ratio')).toBe(
+      String(frameWidth / scaledHeight(firstImage!, frameWidth)),
+    );
     expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[1]).not.toHaveAttribute('aria-current');
@@ -774,6 +777,9 @@ export const InlineGallery = {
     expect(image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: frameWidth }));
     expect(image).toHaveAttribute('width', String(frameWidth));
     expect(image).toHaveAttribute('height', String(scaledHeight(secondImage!, frameWidth)));
+    expect(image.style.getPropertyValue('--gallery-ratio')).toBe(
+      String(frameWidth / scaledHeight(secondImage!, frameWidth)),
+    );
     expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
@@ -1125,6 +1131,8 @@ export const RowSwitchUnloadedImage = {
       'height',
       String(scaledHeight(targetProject.images[0]!, 1600)),
     );
+    const targetRatio = 1600 / scaledHeight(targetProject.images[0]!, 1600);
+    expect(target.image.style.getPropertyValue('--gallery-ratio')).toBe(String(targetRatio));
 
     await userEvent.click(target.row);
     expect(target.section).toHaveAttribute('data-transitioning', 'true');
@@ -1140,6 +1148,7 @@ export const RowSwitchUnloadedImage = {
       target.image.naturalWidth,
       'target image is still not loaded when the transition completes',
     ).toBe(0);
+    expect(target.image.style.getPropertyValue('--gallery-ratio')).toBe(String(targetRatio));
     const panelRect = target.panel.getBoundingClientRect();
     const regionRect = target.region.getBoundingClientRect();
     const inner = target.panel.querySelector<HTMLElement>('.work-gallery-collapse-inner');
