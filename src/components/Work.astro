@@ -36,7 +36,7 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
       <p class="section-intro">{t.intro}</p>
     </header>
 
-    <div class="work-list">
+    <div class="work-list" style="overflow-anchor: none">
       {projects.map((project, i) => {
         const index = String(i + 1).padStart(2, '0');
         const hasImages = project.images.length > 0;
@@ -444,52 +444,9 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
     let transitionTimer: number | undefined;
     let transitionPanel: HTMLElement | null = null;
     let transitionEndHandler: ((event: TransitionEvent) => void) | null = null;
-    let pinFrame: number | undefined;
-    let pinRow: HTMLElement | null = null;
-    let pinTop = 0;
 
     const prefersReducedMotion = () =>
       typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
-
-    const scrollInstant = (delta: number) => {
-      const targetY = Math.max(0, window.scrollY + delta);
-      if (Math.abs(window.scrollY - targetY) < 0.5) return;
-      window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
-    };
-
-    const applyAnchorAdjustment = () => {
-      if (!pinRow) return;
-      const delta = pinRow.getBoundingClientRect().top - pinTop;
-      if (Math.abs(delta) > 0.5) {
-        scrollInstant(delta);
-      }
-    };
-
-    const stopPin = () => {
-      if (pinFrame !== undefined) {
-        cancelAnimationFrame(pinFrame);
-        pinFrame = undefined;
-      }
-      if (pinRow) {
-        applyAnchorAdjustment();
-        pinRow = null;
-      }
-    };
-
-    const startPin = (row: HTMLElement, top: number) => {
-      pinRow = row;
-      pinTop = top;
-      const step = () => {
-        if (!pinRow) return;
-        applyAnchorAdjustment();
-        if (busy) {
-          pinFrame = requestAnimationFrame(step);
-        } else {
-          pinFrame = undefined;
-        }
-      };
-      pinFrame = requestAnimationFrame(step);
-    };
 
     const finishTransition = () => {
       if (!busy) return;
@@ -504,7 +461,6 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
       }
       transitionPanel = null;
       transitionEndHandler = null;
-      stopPin();
     };
 
     const renderPanel = (gallery: Gallery, index: number) => {
@@ -649,12 +605,6 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
       const target = galleries.get(id);
       if (!target || busy || id === activeId) return;
       const previous = galleries.get(activeId);
-      const rowTopBefore = target.row.getBoundingClientRect().top;
-      const previousPanelAbove = previous
-        ? Boolean(
-            previous.row.compareDocumentPosition(target.row) & Node.DOCUMENT_POSITION_FOLLOWING,
-          )
-        : false;
       const reduceMotion = prefersReducedMotion();
 
       activeId = id;
@@ -669,19 +619,11 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
       setPanelActive(target, true);
 
       if (reduceMotion) {
-        const delta = target.row.getBoundingClientRect().top - rowTopBefore;
-        if (Math.abs(delta) > 0.5) {
-          scrollInstant(delta);
-        }
         return;
       }
 
       busy = true;
       section.dataset.transitioning = 'true';
-
-      if (previous && previousPanelAbove) {
-        startPin(target.row, rowTopBefore);
-      }
 
       const onTransitionEnd = (event: TransitionEvent) => {
         if (event.target !== target.panel || event.propertyName !== 'grid-template-rows') {

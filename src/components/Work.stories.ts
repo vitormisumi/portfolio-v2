@@ -619,32 +619,36 @@ export const RowSwitch = {
   },
 };
 
-export const RowSwitchAnchor = {
+export const RowSwitchScrollStable = {
   args: { lang: 'en' as Lang, projects: enProjects },
   globals: mobileGlobals,
   play: async () => {
     await waitForComponentScripts();
     await settleLayout();
     expectViewport('mobile');
+    const first = inlineGallery(enProjects[0]!);
     const targetProject = enProjects[1]!;
     const target = inlineGallery(targetProject);
     target.row.scrollIntoView({ block: 'start', behavior: 'instant' });
     await settleLayout();
-    const topBefore = target.row.getBoundingClientRect().top;
-    expect(window.scrollY, 'page scrolls before switching rows').toBeGreaterThan(200);
+    const scrollBefore = window.scrollY;
+    expect(scrollBefore, 'page scrolls before switching rows').toBeGreaterThan(200);
+    expect(first.panel).toHaveClass('is-open');
 
     await userEvent.click(target.row);
     expect(target.section).toHaveAttribute('data-transitioning', 'true');
     await waitForTransitionEnd(target.section);
     await settleLayout();
 
-    const topAfter = target.row.getBoundingClientRect().top;
     expect(
-      Math.abs(topAfter - topBefore),
-      'clicked row keeps its viewport position while the panel above collapses',
-    ).toBeLessThanOrEqual(8);
+      window.scrollY,
+      'row switch leaves the page scroll position untouched',
+    ).toBeGreaterThanOrEqual(scrollBefore - 1);
+    expect(window.scrollY).toBeLessThanOrEqual(scrollBefore + 1);
+    expect(target.row).toHaveAttribute('aria-expanded', 'true');
     expect(target.panel).toHaveClass('is-open');
-    expectVisibleInViewport(target.row);
+    expect(first.panel).not.toHaveClass('is-open');
+    expect(target.counter).toHaveTextContent(`1 / ${targetProject.images.length}`);
     expectNoHorizontalOverflow();
   },
 };
