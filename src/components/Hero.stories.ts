@@ -2,6 +2,7 @@ import type { Lang } from '../content/site';
 import { content } from '../content/site';
 import { expect, screen, within } from 'storybook/test';
 import Hero from './Hero.astro';
+import { terminalStoryProjects } from './terminal-fixtures';
 import {
   darkGlobals,
   expectDarkTheme,
@@ -17,7 +18,7 @@ import {
 const meta = {
   title: 'Components/Hero',
   component: Hero,
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: terminalStoryProjects },
   argTypes: {
     lang: {
       control: 'inline-radio' as const,

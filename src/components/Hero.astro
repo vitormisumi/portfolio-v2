@@ -1,12 +1,14 @@
 ---
+import type { WorkProject } from '../content/directus';
 import { content, type Lang } from '../content/site';
 import TerminalCard from './TerminalCard.astro';
 
 interface Props {
   lang: Lang;
+  projects: WorkProject[];
 }
 
-const { lang } = Astro.props;
+const { lang, projects } = Astro.props;
 const t = content[lang];
 const nameParts = t.hero.name.trim().split(/\s+/);
 const nameFirst = nameParts[0] ?? '';
@@ -33,5 +35,5 @@ const nameRest = nameParts.slice(1).join(' ');
       </a>
     </div>
   </div>
-  <TerminalCard lang={lang} />
+  <TerminalCard lang={lang} projects={projects} />
 </section>
