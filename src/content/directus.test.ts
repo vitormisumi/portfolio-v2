@@ -234,6 +234,29 @@ describe('fetchProjects', () => {
     );
   });
 
+  test('decodes Latin-1 entities, ordinals, symbols and numeric entities and preserves unknown names', async () => {
+    mockFetchJson({
+      data: [
+        projectItem({
+          translations: [
+            {
+              languages_code: 'en-US',
+              title: 'Entities',
+              description:
+                '<p>&Eacute;quipe &Ccedil;&atilde;o &Otilde; &ordf; &ordm; &Auml; &auml; &Ntilde; &ntilde; &Uuml; &uuml; &szlig; &amp; &constructor; &toString; &unknownentity; &#169; &#x26; &#X2A; &#X1F600;</p>',
+              category: 'Web',
+            },
+          ],
+        }),
+      ],
+    });
+
+    const result = await fetchProjects('en');
+    expect(result[0]!.description).toBe(
+      `Équipe Ção Õ ª º Ä ä Ñ ñ Ü ü ß & &constructor; &toString; &unknownentity; © & * 😀`,
+    );
+  });
+
   test('formats period and year in both locales, including cross-year ranges', async () => {
     mockFetchJson({
       data: [
