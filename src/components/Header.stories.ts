@@ -513,8 +513,18 @@ export const Mobile = {
 
     expect(getComputedStyle(inner).flexWrap, 'mobile header stays on one row').toBe('nowrap');
     const innerRect = inner.getBoundingClientRect();
-    expect(innerRect.height, 'mobile header height is compact').toBeLessThanOrEqual(72);
-    expect(innerRect.height, 'mobile header height fits 44px controls').toBeGreaterThanOrEqual(44);
+    expect(innerRect.height, 'mobile header row height fits 44px controls').toBeGreaterThanOrEqual(
+      44,
+    );
+    const headerRect = header.getBoundingClientRect();
+    expect(
+      Math.abs(headerRect.height - 56),
+      'mobile header height is about 56px',
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(innerRect.height - 56),
+      'mobile header row height is about 56px',
+    ).toBeLessThanOrEqual(2);
 
     const brandRect = brand.getBoundingClientRect();
     const triggerRect = trigger.getBoundingClientRect();
@@ -571,6 +581,11 @@ export const MobileMenuOpen = {
     expect(document.activeElement, 'opening the menu keeps focus on the toggle').toBe(toggle);
     expectMenuState(true);
     expectMobileMenuOpenLayout(t);
+
+    await userEvent.tab();
+    expect(document.activeElement, 'Tab from the toggle reaches the first menu link').toBe(
+      navLinks[0],
+    );
 
     // Anchor navigation would leave the test page; prevent it while keeping the click.
     navLinks[0].addEventListener('click', (event) => event.preventDefault(), { once: true });
