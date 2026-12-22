@@ -1545,19 +1545,16 @@ html.lightbox-open {
 .lightbox-frame {
   height: 100%;
   min-height: 0;
+  container-type: size;
 }
 
 .lightbox-image {
-  width: auto;
+  width: min(100cqw, calc(100cqh * var(--gallery-ratio, 16 / 9)));
   height: auto;
-  aspect-ratio: auto;
+  aspect-ratio: var(--gallery-ratio, 16 / 9);
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-}
-
-.lightbox-image--mobile {
-  max-width: min(100%, 22rem);
 }
 
 .lightbox-nav {

@@ -1229,6 +1229,23 @@ export const Lightbox = {
     expect(imageRect.bottom).toBeLessThanOrEqual(stageRect.bottom + 1);
     expect(imageRect.left).toBeGreaterThanOrEqual(stageRect.left - 1);
     expect(imageRect.right).toBeLessThanOrEqual(stageRect.right + 1);
+    const frame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+    expect(frame, 'lightbox has a frame').not.toBeNull();
+    const frameRect = frame!.getBoundingClientRect();
+    expect(frameRect.width).toBeGreaterThan(0);
+    expect(frameRect.height).toBeGreaterThan(0);
+    expect(imageRect.top).toBeGreaterThanOrEqual(frameRect.top - 1);
+    expect(imageRect.bottom).toBeLessThanOrEqual(frameRect.bottom + 1);
+    expect(imageRect.left).toBeGreaterThanOrEqual(frameRect.left - 1);
+    expect(imageRect.right).toBeLessThanOrEqual(frameRect.right + 1);
+    expect(
+      Math.max(imageRect.width / frameRect.width, imageRect.height / frameRect.height),
+      'lightbox image fills the limiting dimension of its frame',
+    ).toBeGreaterThanOrEqual(0.99);
+    expect(
+      Math.abs(imageRect.width / imageRect.height - firstImage!.width / firstImage!.height),
+      'lightbox image preserves the source aspect ratio',
+    ).toBeLessThan(0.02);
 
     expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
     expect(lb.thumbs).toHaveAttribute('role', 'group');
@@ -1461,6 +1478,29 @@ export const GalleryMobile = {
     expect(mobileImageRect.bottom).toBeLessThanOrEqual(mobileStageRect.bottom + 1);
     expect(mobileImageRect.left).toBeGreaterThanOrEqual(mobileStageRect.left - 1);
     expect(mobileImageRect.right).toBeLessThanOrEqual(mobileStageRect.right + 1);
+    const mobileFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+    expect(mobileFrame, 'mobile lightbox has a frame').not.toBeNull();
+    const mobileFrameRect = mobileFrame!.getBoundingClientRect();
+    expect(mobileFrameRect.width).toBeGreaterThan(0);
+    expect(mobileFrameRect.height).toBeGreaterThan(0);
+    expect(mobileImageRect.top).toBeGreaterThanOrEqual(mobileFrameRect.top - 1);
+    expect(mobileImageRect.bottom).toBeLessThanOrEqual(mobileFrameRect.bottom + 1);
+    expect(mobileImageRect.left).toBeGreaterThanOrEqual(mobileFrameRect.left - 1);
+    expect(mobileImageRect.right).toBeLessThanOrEqual(mobileFrameRect.right + 1);
+    expect(
+      Math.max(
+        mobileImageRect.width / mobileFrameRect.width,
+        mobileImageRect.height / mobileFrameRect.height,
+      ),
+      'mobile lightbox image fills the limiting dimension of its frame',
+    ).toBeGreaterThanOrEqual(0.99);
+    const mobileSource = project.images[0]!;
+    expect(
+      Math.abs(
+        mobileImageRect.width / mobileImageRect.height - mobileSource.width / mobileSource.height,
+      ),
+      'mobile lightbox image preserves the source aspect ratio',
+    ).toBeLessThan(0.02);
     for (const control of [lb.close, lb.prev, lb.next, lb.image, lb.counter, lb.thumbs]) {
       expectVisibleInViewport(control);
     }
@@ -1799,9 +1839,26 @@ export const GalleryMobileFrame = {
     expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
     const lightboxRect = lb.image.getBoundingClientRect();
     expect(lightboxRect.height).toBeGreaterThan(lightboxRect.width);
+    const lightboxFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+    expect(lightboxFrame, 'mobile-frame lightbox has a frame').not.toBeNull();
+    const lightboxFrameRect = lightboxFrame!.getBoundingClientRect();
+    expect(lightboxFrameRect.width).toBeGreaterThan(0);
+    expect(lightboxFrameRect.height).toBeGreaterThan(0);
+    expect(lightboxRect.top).toBeGreaterThanOrEqual(lightboxFrameRect.top - 1);
+    expect(lightboxRect.bottom).toBeLessThanOrEqual(lightboxFrameRect.bottom + 1);
+    expect(lightboxRect.left).toBeGreaterThanOrEqual(lightboxFrameRect.left - 1);
+    expect(lightboxRect.right).toBeLessThanOrEqual(lightboxFrameRect.right + 1);
+    expect(
+      Math.max(
+        lightboxRect.width / lightboxFrameRect.width,
+        lightboxRect.height / lightboxFrameRect.height,
+      ),
+      'mobile-frame lightbox image fills the limiting dimension of its frame',
+    ).toBeGreaterThanOrEqual(0.99);
     expect(
       Math.abs(lightboxRect.height / lightboxRect.width - first.height / first.width),
-    ).toBeLessThan(0.2);
+      'mobile-frame lightbox image preserves the source aspect ratio',
+    ).toBeLessThan(0.02);
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expectNoHorizontalOverflow();
 
