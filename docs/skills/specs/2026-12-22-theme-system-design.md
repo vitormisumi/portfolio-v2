@@ -18,7 +18,7 @@ This also serves as a portfolio selling point by demonstrating token architectur
   **Bone & Forest** (default), **Graphite & Silver** (monochrome grey), **Blueprint**, and **Ink & Copper**.
 - Replace the standalone sun/moon toggle with one compact **Theme** button that opens a popover controlling:
   - **Mode:** Light / Dark / System.
-  - **Color scheme:** the four schemes with small light/dark swatches.
+  - **Color scheme:** the four schemes with an active-mode mini preview tile.
 - Default to **System** mode and **Bone & Forest**.
 - Persist mode and scheme separately in `localStorage`: `vm-theme` (`light` | `dark` | `system`) and `vm-palette` (`bone` | `grey` | `blueprint` | `copper`). Existing `vm-theme` values stay valid; invalid stored palette values (including ids from the removed green scheme) normalize to `bone`.
 - Apply the stored theme before first paint in every page shell, including the 404 page, with no flash of the wrong theme.
@@ -32,7 +32,7 @@ This also serves as a portfolio selling point by demonstrating token architectur
 - No cross-tab synchronization (`storage` event); optional future enhancement.
 - No URL query parameter for themes.
 - No theme picker on the 404 page (it only honors stored mode and scheme).
-- No additional schemes beyond the four in this pass. Adding a scheme later means a new CSS token block, an entry in `theme.ts`, localized names in `site.ts`, and a Storybook swatch class.
+- No additional schemes beyond the four in this pass. Adding a scheme later means a new CSS token block, an entry in `theme.ts`, localized names in `site.ts`, per-palette swatch variables, and updated story/test swatch entries.
 - No changes to site layout, copy (other than replacing theme labels with the new localized control copy), sections, fonts, or content.
 - No new dependencies.
 
@@ -273,7 +273,8 @@ Markup inside `.site-tools`, after the language switch:
       <legend>{t.theme.schemeLabel}</legend>
       <div class="theme-scheme-options">
         <!-- label.theme-scheme-option data-palette="..." for each palette;
-             native radio name="theme-palette"; light/dark swatch + localized name -->
+             native radio name="theme-palette"; active-mode mini preview tile
+             (span.theme-swatch) + localized name -->
       </div>
     </fieldset>
   </div>
@@ -282,8 +283,19 @@ Markup inside `.site-tools`, after the language switch:
 
 - `panelId` is `theme-panel-${lang}-${Math.random().toString(36).slice(2, 8)}` for each rendered instance, to avoid duplicate IDs in Storybook docs.
 - Default checked attributes in SSR markup: `theme-mode` → `system`; `theme-palette` → `bone`. The client script syncs them from root data attributes on init.
-- Mode options are native radio inputs (`name="theme-mode"`, values `light`, `dark`, `system`) inside labels with the localized text, three equal columns.
-- Scheme options are native radio inputs (`name="theme-palette"`, values `bone`, `grey`, `blueprint`, `copper` in that order) inside labels showing a small two-half swatch (light half + dark half, each with an accent dot) and the localized scheme name, two columns. Swatch colors come from CSS custom properties scoped per `[data-palette]` option, not inline styles: for `grey` the variables are `--swatch-light-bg: #f0f1f2`, `--swatch-light-accent: #363b3f`, `--swatch-dark-bg: #141618`, `--swatch-dark-accent: #c0c7cc`.
+- Mode options are native radio inputs (`name="theme-mode"`, values `light`, `dark`, `system`) inside labels with the localized text. `.theme-mode-options` is a flex row of auto-sized options (`flex-wrap: wrap` only as an extreme-width fallback, `gap: 0.35rem`); each option is `flex: 1 1 auto` with `gap: 0.35rem`, `padding: 0.45rem 0.4rem`, and `white-space: nowrap`, and its label text overrides the shared `overflow-wrap: break-word` to `overflow-wrap: normal` so words are never split. At 320px in pt-BR all three labels (Claro / Escuro / Sistema) stay on one line.
+- Scheme options are native radio inputs (`name="theme-palette"`, values `bone`, `grey`, `blueprint`, `copper` in that order) inside labels in a single-column list (`grid-template-columns: 1fr`) showing one active-mode mini preview tile (`span.theme-swatch`, `aria-hidden="true"`) and the localized scheme name. The tile is a `1.5rem` square with `2px` radius, `1px solid var(--line)` border, and `background: var(--swatch-bg)`; its `::before` is a text line (`top: 0.34rem`, `left: 0.3rem`, `width: 0.62rem`, `height: 2px`, radius `1px`, `background: var(--swatch-text)`) and its `::after` is an accent bar (`left: 0.3rem`, `right: 0.3rem`, `bottom: 0.3rem`, `height: 0.38rem`, radius `1px`, `background: var(--swatch-accent)`). Swatch colors come from CSS custom properties scoped per `[data-palette]` option, not inline styles.
+- Per-palette swatch variables define light and dark bg/text/accent: `--swatch-light-bg`, `--swatch-light-text`, `--swatch-light-accent`, `--swatch-dark-bg`, `--swatch-dark-text`, `--swatch-dark-accent`:
+
+  | Scheme    | Light bg  | Light text | Light accent | Dark bg   | Dark text | Dark accent |
+  | --------- | --------- | ---------- | ------------ | --------- | --------- | ----------- |
+  | Bone      | `#f3f1e8` | `#1f1e18`  | `#1f4a3a`    | `#1b1916` | `#ece7dc` | `#8fc0a9`   |
+  | Grey      | `#f0f1f2` | `#1b1e20`  | `#363b3f`    | `#141618` | `#e6e9eb` | `#c0c7cc`   |
+  | Blueprint | `#eef1f4` | `#15202b`  | `#1f4f80`    | `#12171d` | `#e6edf3` | `#8cb8e0`   |
+  | Copper    | `#f3f0ea` | `#241f19`  | `#91431e`    | `#171513` | `#ebe6de` | `#e0a273`   |
+
+  On `.theme-scheme-option`, `--swatch-bg`, `--swatch-text`, and `--swatch-accent` resolve from the light variables by default and from the dark variables under `:root[data-theme='dark'] .theme-scheme-option`, so the four tiles follow the active appearance mode. Switching Mode or the OS appearance in System mode updates all four tiles via the existing root `data-theme` change. Panel width/position, native radio visibility, labels, and keyboard behavior stay unchanged.
+
 - Native radios stay visible (accent-colored) for clear accessibility; labels get an accent border/ring when their radio is checked via `:has(input:checked)`. Focus uses the global `:focus-visible` outline.
 - Trigger keeps the old `.theme-toggle` geometry: `2.1rem × 1.7rem`, transparent background, `1px solid var(--line)` border, `999px` radius, `var(--text)` color; hover/focus-visible border-color becomes `var(--accent)`. Remove the old moon/sun SVG rules and `.theme-toggle` CSS.
 - Panel: positioned absolutely relative to `.theme-picker { position: relative }`, top `calc(100% + 0.5rem)`, right `0`, width `min(19rem, calc(100vw - 2.5rem))`, max-height `calc(100vh - 6rem)` with `overflow-y: auto`, padding `1rem`, `background: var(--panel)`, `1px solid var(--line)`, `2px` radius, `color: var(--text)`, `box-shadow: var(--panel-shadow)`, `z-index: 60`. Hidden with `[hidden]`.
@@ -327,13 +339,14 @@ copper: { light: '#f3f0ea', dark: '#171513' };
 
 - Remove `.theme-toggle` / moon / sun icon assumptions; layout helpers query `.theme-trigger` and `.theme-panel`.
 - Replace `ThemeToggle` with theme-menu interaction stories covering:
-  - **Default/open:** trigger labeled localized `Theme`, `aria-haspopup="dialog"`, `aria-expanded` toggles; panel `role="dialog"` labeled localized `Theme settings`; mode group has Light/Dark/System with System checked; scheme group has the four localized names in order Bone & Forest, Graphite & Silver, Blueprint, Ink & Copper with Bone & Forest checked; panel opens on click and trigger keeps focus/geometry; open panel stays within viewport and introduces no horizontal overflow on desktop and mobile (including 320px).
+  - **Default/open:** trigger labeled localized `Theme`, `aria-haspopup="dialog"`, `aria-expanded` toggles; panel `role="dialog"` labeled localized `Theme settings`; mode group has Light/Dark/System with System checked; scheme group has the four localized names in order Bone & Forest, Graphite & Silver, Blueprint, Ink & Copper with Bone & Forest checked, one `.theme-swatch` tile and no `.theme-swatch-half` per option; panel opens on click and trigger keeps focus/geometry; open panel stays within viewport and introduces no horizontal overflow on desktop and mobile (including 320px). Swatch variable assertions cover bg/text/accent in both light and dark.
   - **Keyboard/outside:** Escape closes and returns focus to trigger; outside pointerdown closes; Tab order reaches mode and scheme radios; native radio arrow keys change selection.
-  - **Persistence/state:** selecting Dark sets `data-mode="dark"`, `data-theme="dark"`, `vm-theme="dark"`; selecting Light sets corresponding values; selecting System sets `data-mode="system"`, writes `vm-theme="system"`, and sets `data-theme` to the current `matchMedia` result; selecting each scheme updates `data-palette`, writes `vm-palette`, and applies that scheme's computed tokens.
-  - **All schemes × modes:** one story loops through the four palette radios in order `bone`, `grey`, `blueprint`, `copper` across Light/Dark modes, asserting `expectPalette(palette, mode)` (all 8 token blocks), scheme accent colors, and all four swatch colors.
+  - **Persistence/state:** selecting Dark sets `data-mode="dark"`, `data-theme="dark"`, `vm-theme="dark"`; selecting Light sets corresponding values; selecting System sets `data-mode="system"`, writes `vm-theme="system"`, and sets `data-theme` to the current `matchMedia` result; selecting each scheme updates `data-palette`, writes `vm-palette`, and applies that scheme's computed tokens. Mode changes and live System OS changes assert all four visible preview tiles switch their computed bg/text/accent colors with the active `data-theme`.
+  - **All schemes × modes:** one story loops through the four palette radios in order `bone`, `grey`, `blueprint`, `copper` across Light/Dark modes, asserting `expectPalette(palette, mode)` (all 8 token blocks), scheme accent colors, and computed visible preview tile colors (tile background, `::before` text line, `::after` accent bar) for all four tiles across all 8 scheme×mode combinations.
+  - **320px pt-BR mobile open:** a `lang: 'pt'` mobile story opens the panel at 320px and asserts the Claro / Escuro / Sistema labels each render single-line (no mid-word or two-line wrap), the three mode options share one row, scheme names stay single-line, options stay inside the panel, the panel stays within the viewport, and there is no horizontal overflow. Existing English mobile coverage remains.
   - **Palette toolbar:** one story with `globals: { ...darkGlobals, palette: 'copper' }` verifies Storybook palette global and dark copper tokens.
   - Keep `Dark` story using default Bone dark.
-- `src/components/Header.test.ts`: update DOM assertions to expect the trigger and hidden dialog with localized labels, two fieldsets/legends, 3 mode radios (System checked), 4 scheme radios with Bone & Forest checked, no old toggle attributes. Both EN and PT.
+- `src/components/Header.test.ts`: update DOM assertions to expect the trigger and hidden dialog with localized labels, two fieldsets/legends, 3 mode radios (System checked), 4 scheme radios with Bone & Forest checked and one `.theme-swatch` / no `.theme-swatch-half` per option, no old toggle attributes. Both EN and PT.
 - Update exact computed-color expectations in existing Dark stories for Bone dark defaults (and Bone defaults for light-only assertions):
   - `Hero.stories.ts`: terminal background `rgb(20, 18, 15)`.
   - `TerminalCard.stories.ts`: terminal background `rgb(20, 18, 15)`, text `rgb(236, 231, 220)`.
@@ -359,7 +372,7 @@ copper: { light: '#f3f0ea', dark: '#171513' };
 | Head script duplicated in BaseLayout and 404 resolves only light/dark                                                | Both import shared `themeInitScript`; sets `data-mode`, `data-theme`, `data-palette` before paint                                                                                                                  |
 | CSS has two token sets (Bone light, Graphite dark)                                                                   | CSS has 8 token sets (4 schemes × light/dark), default Bone & Forest light/dark (Bone & Forest, Graphite & Silver, Blueprint, Ink & Copper); `--backdrop` token replaces hardcoded gallery backdrop                |
 | Storybook only has Light/Dark theme toolbar; color assertions use B4/B2 values                                       | Storybook adds Palette toolbar (4 schemes, Bone & Forest default); beforeEach sets dataset and clears both storage keys; color assertions use Bone defaults plus all-scheme assertions                             |
-| Header test expects toggle button attributes and icons                                                               | Header test expects Theme trigger + hidden dialog, localized legends, 3 mode radios, 4 scheme radios with Bone & Forest default                                                                                    |
+| Header test expects toggle button attributes and icons                                                               | Header test expects Theme trigger + hidden dialog, localized legends, 3 mode radios, 4 scheme radios with Bone & Forest default and one active-mode preview tile each (no `.theme-swatch-half`)                    |
 
 ## File changes
 
@@ -372,8 +385,8 @@ copper: { light: '#f3f0ea', dark: '#171513' };
 - `src/pages/404.astro` — same shared init script in head.
 - `.storybook/preview.ts` — add palette global/toolbar, update beforeEach dataset & storage clearing.
 - `src/components/story-helpers.ts` — update `expectDarkTheme`; add `paletteBg`, `expectPalette`.
-- `src/components/Header.stories.ts` — rewrite theme control tests for popover, mode/system, scheme switching, persistence, keyboard/outside click, mobile open panel, palette globals; keep layout stories.
-- `src/components/Header.test.ts` — update markup/localization assertions.
+- `src/components/Header.stories.ts` — rewrite theme control tests for popover, mode/system, scheme switching, persistence, keyboard/outside click, mobile open panel, 320px pt-BR mobile open panel, palette globals, and active-mode preview tile colors across all scheme×mode combinations; keep layout stories.
+- `src/components/Header.test.ts` — update markup/localization assertions, including one `.theme-swatch` and no `.theme-swatch-half` per scheme option.
 - `src/components/Hero.stories.ts`, `TerminalCard.stories.ts`, `Ticker.stories.ts`, `Work.stories.ts`, `Services.stories.ts`, `About.stories.ts`, `Contact.stories.ts`, `Footer.stories.ts` — update dark color assertions to Bone defaults.
 - `docs/skills/specs/2026-12-22-theme-system-design.md` — this spec.
 - `docs/skills/specs/2026-12-21-portfolio-redesign-design.md` — point theme/token sections to this spec; mark Updated.
@@ -385,7 +398,8 @@ copper: { light: '#f3f0ea', dark: '#171513' };
 - **Exact color assertions** in nine story/helper files must change in lockstep with the new Bone default; run `npm test`, `npm run check`, `npm run build`, `npm run fmt:check`.
 - **Existing visitors**: `vm-theme` light/dark remains valid and is preserved; no stored palette means the Bone & Forest default applies, so the light appearance keeps the original B4 Bone & Forest look and the dark appearance uses Bone & Forest dark (the old green-accented dark scheme is replaced by Graphite & Silver for visitors who select it). Stored `vm-palette` values from the removed green scheme now normalize to the `bone` default, as do all other invalid stored palette values.
 - **No-flash script** lives in two Astro shells (BaseLayout, 404) but imports one exported string; verify built output includes the inline script in `dist/en/index.html`, `dist/pt/index.html`, and `dist/404.html`.
-- **Popover positioning** on small screens: panel uses viewport-bounded width and right alignment; mobile open story verifies bounds/no overflow and header layout stories keep the trigger at the old pill dimensions.
+- **Active-mode preview specificity**: `--swatch-bg`, `--swatch-text`, and `--swatch-accent` default to light on `.theme-scheme-option` and switch to dark under `:root[data-theme='dark'] .theme-scheme-option`. Stories assert computed tile, `::before`, and `::after` colors for all 8 scheme×mode combinations and after live System OS changes.
+- **Popover positioning** on small screens: panel uses viewport-bounded width and right alignment; mobile open stories verify bounds/no overflow and 320px pt-BR single-line mode labels and scheme names, while header layout stories keep the trigger at the old pill dimensions.
 - **System mode** must respond to OS changes while open; pure resolver is unit-tested, and UI stories verify `data-mode="system"` + effective theme matches `matchMedia`; manual browser check with OS/emulated dark mode is part of verification.
 - **LocalStorage failures** (private mode): every get/set is guarded; selections still apply for the session, persistence silently skipped.
 - **Storybook IDs/accessibility**: unique panel ID per instance avoids duplicate IDs in docs; native radios and visible focus preserve axe a11y suite passing; `:has()` is supported in current browsers and fallback still shows native radio checked state.

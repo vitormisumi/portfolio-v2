@@ -76,8 +76,8 @@ function expectThemePicker(header: HTMLElement, t: SiteContent, schemeNames: rea
     expect(label).toHaveClass('theme-scheme-option');
     expect(label).toHaveAttribute('data-palette', palette);
     expect(label?.textContent?.trim()).toBe(expectedName);
-    expect(label?.querySelector('.theme-swatch')).not.toBeNull();
-    expect(label?.querySelectorAll('.theme-swatch-half')).toHaveLength(2);
+    expect(label?.querySelectorAll('.theme-swatch')).toHaveLength(1);
+    expect(label?.querySelectorAll('.theme-swatch-half')).toHaveLength(0);
   }
 
   expect(header.querySelector('.theme-toggle')).toBeNull();

@@ -96,10 +96,7 @@ const panelId = `theme-panel-${lang}-${Math.random().toString(36).slice(2, 8)}`;
                     value={palette}
                     checked={palette === 'bone'}
                   />
-                  <span class="theme-swatch" aria-hidden="true">
-                    <span class="theme-swatch-half theme-swatch-light"></span>
-                    <span class="theme-swatch-half theme-swatch-dark"></span>
-                  </span>
+                  <span class="theme-swatch" aria-hidden="true"></span>
                   <span>{t.theme.schemes[palette]}</span>
                 </label>
               ))}
