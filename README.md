@@ -41,6 +41,17 @@ CI installs the Chromium binaries with `npx playwright install --with-deps chrom
 
 Note: because the Storybook browser tests use a separate `vitest.storybook.config.ts`, the Storybook UI Test widget (which scans `vitest.config.*` and `vite.config.*`) does not pick up the Storybook browser project. Use `npm run test:storybook` as the test gate; the Storybook Accessibility panel remains available for manual checks.
 
+## Font mockups
+
+`/fonts/` is a comparison chooser page with live specimen cards for four monospace candidates, each linking to a full-site mockup:
+
+- `/fonts/iosevka-charon-mono/`
+- `/fonts/oxygen-mono/`
+- `/fonts/space-mono/`
+- `/fonts/share-tech-mono/`
+
+These routes are comparison previews only; the production site typography and existing pages are unchanged. The font catalog lives in `src/content/fonts.ts`, and mockup-only layout styles live in `src/styles/font-mockups.css`.
+
 ## Contact form (Netlify Forms)
 
 The contact form (`contact-en` / `contact-pt`) uses Netlify Forms (`data-netlify="true"`). Netlify detects the static form at deploy time, so **form detection must be enabled in the Netlify UI** for submissions to be captured. Configure submission notifications under **Forms > Submission notifications**. Local development cannot deliver form submissions; verify the form with a live test submission after deploy.

@@ -1,0 +1,83 @@
+---
+import '../../styles/global.css';
+import '../../styles/font-mockups.css';
+import FontSpecimenCard from '../../components/FontSpecimenCard.astro';
+import { allFontMockupsHref, fontMockups } from '../../content/fonts';
+
+const title = 'Font mockups — Vitor Misumi';
+const description =
+  'Compare four monospace typefaces across live portfolio specimens, then open a full-site mockup for each candidate.';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href={allFontMockupsHref} rel="stylesheet" />
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('vm-theme');
+        if (t !== 'light' && t !== 'dark') {
+          t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = t;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
+  </head>
+  <body id="top" class="font-mockups-page">
+    <a class="skip-link" href="#main">
+      Skip to content
+    </a>
+    <header class="font-mockups-header">
+      <div class="container font-mockups-header-inner">
+        <a class="brand font-mockups-brand" href="/en/" aria-label="Vitor Misumi — English home">
+          vitor<span class="brand-dot">.</span>misumi
+          <span class="brand-cursor" aria-hidden="true">
+            _
+          </span>
+        </a>
+        <span class="font-mockups-kicker">Font mockups</span>
+      </div>
+    </header>
+    <main id="main" class="container font-mockups-main">
+      <section class="font-mockups-intro" aria-labelledby="font-mockups-title">
+        <p class="font-mockups-label">/// TYPOGRAPHY STUDY</p>
+        <h1 class="font-mockups-title" id="font-mockups-title">
+          Font mockups
+        </h1>
+        <p class="font-mockups-lead">
+          Compare four monospace families across live portfolio specimens. Open a full mockup to see
+          the whole site set in that typeface.
+        </p>
+        <p class="font-mockups-note">
+          Comparison previews only — production typography is unchanged.
+        </p>
+      </section>
+      <div class="font-specimen-grid">
+        {fontMockups.map((font) => (
+          <FontSpecimenCard font={font} />
+        ))}
+      </div>
+    </main>
+    <footer class="font-mockups-footer">
+      <div class="container font-mockups-footer-inner">
+        <span class="font-mockups-footer-brand">
+          vitor<span class="brand-dot">.</span>misumi_
+        </span>
+        <span>Font mockups — comparison previews only.</span>
+        <a class="font-mockups-back" href="/en/">
+          Back to English home ↑
+        </a>
+      </div>
+    </footer>
+  </body>
+</html>
