@@ -126,7 +126,7 @@ export const Dark = {
     const { facts } = expectDesktopAbout();
 
     expect(getComputedStyle(facts).backgroundColor, 'about facts use the dark panel token').toBe(
-      'rgb(28, 34, 35)',
+      'rgb(35, 31, 27)',
     );
     const label = facts.querySelector<HTMLElement>('.about-fact-label');
     const value = facts.querySelector<HTMLElement>('.about-fact-value');
@@ -134,10 +134,10 @@ export const Dark = {
       throw new Error('About facts are missing their label or value');
     }
     expect(getComputedStyle(label).color, 'about fact labels use the dark muted token').toBe(
-      'rgb(147, 160, 155)',
+      'rgb(169, 161, 147)',
     );
     expect(getComputedStyle(value).color, 'about fact values use the dark text token').toBe(
-      'rgb(230, 235, 232)',
+      'rgb(236, 231, 220)',
     );
   },
 };

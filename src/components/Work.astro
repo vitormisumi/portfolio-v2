@@ -4,18 +4,24 @@ import { directusAssetUrl, type WorkProject } from '../content/directus';
 
 interface Props {
   lang: Lang;
-  projects?: WorkProject[];
+  projects: WorkProject[];
 }
 
-const { lang, projects: providedProjects } = Astro.props;
+const { lang, projects } = Astro.props;
 const t = content[lang].work;
-const projects: WorkProject[] =
-  providedProjects ??
-  content[lang].projects.map((project) => ({
-    ...project,
-    images: [],
-    imagesFrame: 'desktop' as const,
-  }));
+
+const years = projects
+  .map((project) => project.year.trim())
+  .filter((year) => /^\d+$/.test(year))
+  .map((year) => Number.parseInt(year, 10));
+const minYear = years.length > 0 ? Math.min(...years) : null;
+const maxYear = years.length > 0 ? Math.max(...years) : null;
+const range =
+  minYear === null || maxYear === null
+    ? null
+    : minYear === maxYear
+      ? String(minYear)
+      : `${minYear} — ${maxYear}`;
 
 const firstGalleryIndex = projects.findIndex((project) => project.images.length > 0);
 const activeProjectId = firstGalleryIndex >= 0 ? projects[firstGalleryIndex]!.id : undefined;
@@ -28,7 +34,7 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
     <header class="section-head">
       <div class="section-head-row">
         <p class="section-label">{t.label}</p>
-        <span class="section-range">{t.range}</span>
+        {range && <span class="section-range">{range}</span>}
       </div>
       <h2 class="section-title" id="work-title">
         {t.title}
@@ -52,7 +58,7 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
               <span class="work-title">{project.title}</span>
               <span class="work-desc">{project.description}</span>
             </span>
-            <span class="work-category">{project.category}</span>
+            {project.category && <span class="work-category">{project.category}</span>}
             <span class="work-year">{project.year}</span>
           </>
         );
