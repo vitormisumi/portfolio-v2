@@ -85,6 +85,32 @@ function expectThemePicker(header: HTMLElement, t: SiteContent, schemeNames: rea
   expect(header.querySelector('.icon-sun')).toBeNull();
 }
 
+function expectMenuToggle(header: HTMLElement, t: SiteContent): HTMLElement {
+  const toggle = within(header).getByRole('button', { name: t.nav.menu });
+  expect(toggle).toHaveClass('menu-toggle');
+  expect(toggle).toHaveAttribute('type', 'button');
+  expect(toggle).toHaveAttribute('aria-label', t.nav.menu);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).not.toHaveAttribute('aria-pressed');
+
+  const icon = toggle.querySelector('svg');
+  if (!icon) {
+    throw new Error('Menu toggle is missing its icon');
+  }
+  expect(icon).toHaveAttribute('aria-hidden', 'true');
+  expect(icon).toHaveAttribute('focusable', 'false');
+
+  const menu = header.querySelector<HTMLElement>('.site-menu');
+  if (!menu) {
+    throw new Error('Header is missing its site menu wrapper');
+  }
+  expect(menu.id).toMatch(/^site-menu-(en|pt)-[a-z0-9]+$/);
+  expect(toggle).toHaveAttribute('aria-controls', menu.id);
+  expect(menu.querySelector('.site-nav')).not.toBeNull();
+  expect(menu.querySelector('.lang-switch')).not.toBeNull();
+  return menu;
+}
+
 test('Header English renders navigation, language switch and theme picker', async () => {
   await renderStory(English);
   const t = content.en;
@@ -97,7 +123,8 @@ test('Header English renders navigation, language switch and theme picker', asyn
     '/en/#top',
   );
 
-  const nav = within(header).getByRole('navigation', { name: t.nav.navLabel });
+  const menu = expectMenuToggle(header, t);
+  const nav = within(menu).getByRole('navigation', { name: t.nav.navLabel });
   const navLinks: Array<[string, string]> = [
     [t.nav.work, '#work'],
     [t.nav.services, '#services'],
@@ -108,7 +135,7 @@ test('Header English renders navigation, language switch and theme picker', asyn
     expect(within(nav).getByRole('link', { name: label })).toHaveAttribute('href', href);
   }
 
-  const langSwitch = within(header).getByRole('group', { name: t.nav.langLabel });
+  const langSwitch = within(menu).getByRole('group', { name: t.nav.langLabel });
   const enLink = within(langSwitch).getByRole('link', { name: 'EN' });
   const ptLink = within(langSwitch).getByRole('link', { name: 'PT' });
   expect(enLink).toHaveAttribute('href', '/en/');
@@ -133,7 +160,8 @@ test('Header Portuguese renders translated navigation, language switch and theme
     '/pt/#top',
   );
 
-  const nav = within(header).getByRole('navigation', { name: t.nav.navLabel });
+  const menu = expectMenuToggle(header, t);
+  const nav = within(menu).getByRole('navigation', { name: t.nav.navLabel });
   expect(nav).toBeInTheDocument();
   const navLinks: Array<[string, string]> = [
     [t.nav.work, '#work'],
@@ -146,7 +174,7 @@ test('Header Portuguese renders translated navigation, language switch and theme
   }
   expect(within(nav).queryByRole('link', { name: content.en.nav.work })).not.toBeInTheDocument();
 
-  const langSwitch = within(header).getByRole('group', { name: t.nav.langLabel });
+  const langSwitch = within(menu).getByRole('group', { name: t.nav.langLabel });
   const enLink = within(langSwitch).getByRole('link', { name: 'EN' });
   const ptLink = within(langSwitch).getByRole('link', { name: 'PT' });
   expect(enLink).toHaveAttribute('href', '/en/');
