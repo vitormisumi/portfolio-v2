@@ -1,6 +1,7 @@
 # Portfolio Redesign — Design Spec
 
 **Date:** 2026-12-21
+**Updated:** 2026-12-22
 **Status:** Proposed
 **Tier:** 3 — project
 
@@ -95,7 +96,7 @@ Also set `color-scheme: light` on `:root` and `color-scheme: dark` on `:root[dat
   }
   ```
   Toggle button script (bundled `<script>` in Header/BaseLayout): on click read current `dataset.theme`, flip to other, write `localStorage.setItem('vm-theme', next)`, update `aria-label`/`aria-pressed` and button `title`. Button has both SVGs; CSS shows moon when `:root:not([data-theme='dark'])` and sun when dark (`[data-theme='dark'] .icon-moon { display:none }` etc.). Accessible labels localized via `data-label-to-light` / `data-label-to-dark` attributes on the button.
-- **Contact form script (bundled `<script>` in Contact component):** intercept `submit`, prevent default, set status to sending text, `fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })`. On `result.success` show success status and `form.reset()`; on failure or network error show error status. Disable submit button while sending and re-enable in `finally`. Hidden fields: `access_key` = `7636656c-4f9f-44f5-b099-851cd26215b4`, `subject` = `New project inquiry — vitormisumi.com`, honeypot checkbox `botcheck` hidden with inline `style="display:none"` (`.hidden` class) and `tabindex="-1"` `autocomplete="off"`.
+- **Contact form script (bundled `<script>` in Contact component):** Netlify Forms markup: `<form name="contact-${lang}" method="POST" data-netlify="true" netlify-honeypot="bot-field">` (`contact-en` / `contact-pt`), hidden `form-name` input matching the form name, hidden `subject` = `New project inquiry — vitormisumi.com`, and hidden `bot-field` honeypot input. Intercept `submit`, prevent default, set status to sending text, `fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(form)).toString() })`. On `response.ok` show success status and `form.reset()`; on non-2xx or network error show error status. Disable submit button while sending and re-enable in `finally`. Netlify detects the static form at deploy time; form detection must be enabled in the Netlify UI, and submission notifications are configured under Forms > Submission notifications. Local dev cannot deliver submissions, so a live test submission after deploy is required.
 - Language links: EN → `/en/`, PT → `/pt/` (hash not preserved across language switch; acceptable).
 - No JS required for content; only theme toggle and form enhancement are JS.
 
@@ -181,7 +182,7 @@ Year column derived from `period` end year or explicit `year` field: 2026, 2025,
 | Dark/light toggle via mode-watcher                                      | Theme toggle via `data-theme` + `localStorage('vm-theme')` + system default; no FOUC    |
 | PT/EN toggle                                                            | EN/PT links in top bar                                                                  |
 | Infinite tech icon marquee in footer                                    | Text stack ticker below hero, CSS marquee, reduced-motion aware                         |
-| Contact form via Web3Forms redirect/status                              | Same Web3Forms endpoint and access key, AJAX submit with inline status and form reset   |
+| Contact form via third-party API redirect/status                        | Netlify Forms (`data-netlify="true"`) AJAX submit with inline status and form reset     |
 | ─ (no 404 custom)                                                       | Styled `404.astro`                                                                      |
 
 ## File changes
@@ -196,19 +197,19 @@ Year column derived from `period` end year or explicit `year` field: 2026, 2025,
 - `src/components/Work.astro` — new: work list rows.
 - `src/components/Services.astro` — new: service cards.
 - `src/components/About.astro` — new: bio + facts panel.
-- `src/components/Contact.astro` — new: socials + Web3Forms form + script.
+- `src/components/Contact.astro` — new: socials + Netlify Forms form + script.
 - `src/components/Footer.astro` — new: footer.
 - `src/pages/index.astro` — replace starter with static redirect to `/en/`.
 - `src/pages/[lang]/index.astro` — new: bilingual route generating both pages.
 - `src/pages/404.astro` — new: minimal 404.
 - `package.json` — add script `"check": "astro check"`, devDependencies `@astrojs/check` and `typescript`; install dependencies (`npm install`).
 - `.gitignore` — add `.skills/` (visual companion artifacts).
-- `README.md` — replace starter README with brief project overview and commands (`npm run dev`, `npm run build`, `npm run check`, `npm run preview`).
+- `README.md` — replace starter README with brief project overview and commands (`npm run dev`, `npm run build`, `npm run check`, `npm run preview`), plus a Netlify Forms setup note (form detection enabled in Netlify; notifications under Forms > Submission notifications).
 
 ## Risks
 
 - Google Fonts loaded from CDN: offline dev shows fallback fonts; acceptable (matches old portfolio).
-- Web3Forms access key is a public client-side key; same one the old site exposes. Spam protection relies on Web3Forms + honeypot.
+- Netlify Forms requires form detection to be enabled in the Netlify UI and submission notifications configured under Forms > Submission notifications; local dev cannot deliver submissions, so a live test submission after deploy is required. Spam protection relies on Netlify spam filtering + `bot-field` honeypot.
 - Astro 7 APIs (`getStaticPaths`, static pages, scoped/global CSS import) — Context7 quota was exceeded during design, so APIs were not re-verified there; implementation must confirm with `npm run build` and `npm run check`. If Astro 7 changed something, follow build errors and Astro docs.
 - No automated test suite in repo; verification relies on `astro check`, production build, and DOM assertions against built HTML plus manual browser check of theme toggle and form states.
 - Long PT strings in terminal card could overflow; addressed with `overflow-wrap: anywhere` and container width.

@@ -25,8 +25,29 @@ function assertContact(lang: Lang, otherLang: Lang) {
   expect(form).toHaveAttribute('data-sending', t.contact.form.sending);
   expect(form).toHaveAttribute('data-success', t.contact.form.success);
   expect(form).toHaveAttribute('data-error', t.contact.form.error);
+  expect(form).toHaveAttribute('name', `contact-${lang}`);
+  expect(form).toHaveAttribute('method', 'POST');
+  expect(form).toHaveAttribute('data-netlify', 'true');
+  expect(form).toHaveAttribute('netlify-honeypot', 'bot-field');
 
   const formEl = form as HTMLElement;
+
+  const formName = formEl.querySelector<HTMLInputElement>('input[name="form-name"]');
+  expect(formName).toBeInTheDocument();
+  expect(formName).toHaveAttribute('type', 'hidden');
+  expect(formName).toHaveAttribute('value', `contact-${lang}`);
+
+  const subject = formEl.querySelector<HTMLInputElement>('input[name="subject"]');
+  expect(subject).toBeInTheDocument();
+  expect(subject).toHaveAttribute('type', 'hidden');
+  expect(subject).toHaveAttribute('value', 'New project inquiry — vitormisumi.com');
+
+  const honeypot = formEl.querySelector<HTMLInputElement>('input[name="bot-field"]');
+  expect(honeypot).toBeInTheDocument();
+  expect(honeypot).toHaveAttribute('hidden');
+
+  expect(formEl.querySelector('input[name="access_key"]')).not.toBeInTheDocument();
+  expect(formEl.querySelector('input[name="botcheck"]')).not.toBeInTheDocument();
 
   const nameInput = within(formEl).getByLabelText(t.contact.form.name);
   expect(nameInput).toHaveAttribute('name', 'name');

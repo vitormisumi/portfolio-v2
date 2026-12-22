@@ -261,20 +261,25 @@ export const FormSuccess = {
       expect(fetchSpy, 'valid submit calls fetch once').toHaveBeenCalledTimes(1);
 
       const [url, init] = fetchSpy.mock.calls[0]!;
-      expect(url, 'posts to the Web3Forms endpoint').toBe('https://api.web3forms.com/submit');
+      expect(url, 'posts to the Netlify Forms handler on the site root').toBe('/');
       expect(init?.method, 'uses POST').toBe('POST');
-      expect(JSON.parse(String(init?.body)), 'sends the field values').toMatchObject({
-        name: 'Ada Lovelace',
-        email: 'ada@example.com',
-        message: 'I need a website for my studio.',
-      });
-
-      resolveFetch(
-        new Response(JSON.stringify({ success: true }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
+      expect(new Headers(init?.headers).get('Content-Type'), 'sends a URL-encoded form body').toBe(
+        'application/x-www-form-urlencoded',
       );
+      const body = new URLSearchParams(String(init?.body));
+      expect(body.get('form-name'), 'sends the Netlify form name').toBe('contact-en');
+      expect(body.get('subject'), 'sends the hidden subject').toBe(
+        'New project inquiry — vitormisumi.com',
+      );
+      expect(body.has('bot-field'), 'sends the honeypot field').toBe(true);
+      expect(body.get('bot-field'), 'honeypot field is empty for a human submit').toBe('');
+      expect(body.get('name'), 'sends the name field').toBe('Ada Lovelace');
+      expect(body.get('email'), 'sends the email field').toBe('ada@example.com');
+      expect(body.get('message'), 'sends the message field').toBe(
+        'I need a website for my studio.',
+      );
+
+      resolveFetch(new Response('', { status: 200 }));
 
       await waitFor(() => {
         expect(status.textContent, 'success status shown after response').toBe(t.form.success);
@@ -296,12 +301,7 @@ export const FormError = {
     await waitForComponentScripts();
     const { t, name, email, message, submit, status } = contactFormParts();
     const fetchSpy = spyOn(window, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ success: false }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
+      .mockResolvedValueOnce(new Response('Error', { status: 500 }))
       .mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
     try {
