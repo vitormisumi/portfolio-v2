@@ -119,16 +119,18 @@ export function serializeTerminalData(data: { lang: Lang; projects: TerminalProj
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-function helpLine(entry: { usage: string; description: string }): string {
-  return `${entry.usage} — ${entry.description}`;
+function helpLine(entry: { usage: string; description: string }, width?: number): string {
+  const usage = width === undefined ? entry.usage : entry.usage.padEnd(width);
+  return `${usage} — ${entry.description}`;
 }
 
 function runHelp(args: string[], lang: Lang): TerminalResult {
   const terminal = content[lang].terminal;
   const messages = terminal.messages;
   if (args.length === 0) {
+    const width = Math.max(...COMMANDS.map((command) => terminal.commands[command].usage.length));
     return {
-      lines: COMMANDS.map((command) => line('output', helpLine(terminal.commands[command]))),
+      lines: COMMANDS.map((command) => line('output', helpLine(terminal.commands[command], width))),
     };
   }
   const target = args[0]!.toLowerCase();

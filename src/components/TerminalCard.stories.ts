@@ -363,9 +363,11 @@ export const HelpAndContentCommands = {
     const outputsBeforeHelp = history.querySelectorAll('.terminal-output').length;
     await runCommand(terminal, 'help');
     const helpOutputs = outputTexts(terminal);
-    for (const entry of Object.values(t.terminal.commands)) {
+    const helpEntries = Object.values(t.terminal.commands);
+    const helpWidth = Math.max(...helpEntries.map((entry) => entry.usage.length));
+    for (const entry of helpEntries) {
       expect(helpOutputs, `help lists ${entry.usage}`).toContain(
-        `${entry.usage} — ${entry.description}`,
+        `${entry.usage.padEnd(helpWidth)} — ${entry.description}`,
       );
     }
     expect(history.querySelectorAll('.terminal-output')).toHaveLength(

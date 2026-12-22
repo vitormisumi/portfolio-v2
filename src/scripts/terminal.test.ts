@@ -154,6 +154,46 @@ describe('help', () => {
     }
   });
 
+  test('pads usages to the longest usage so descriptions align in every locale', () => {
+    for (const lang of ['en', 'pt'] as const) {
+      const commands = content[lang].terminal.commands;
+      const entries = Object.entries(commands);
+      const width = Math.max(...entries.map(([, entry]) => entry.usage.length));
+      const result = executeTerminalCommand('help', state(lang));
+
+      expect(result.effect).toBeUndefined();
+      expect(result.lines).toHaveLength(entries.length);
+      expect(result.lines.map((line) => line.kind)).toEqual(entries.map(() => 'output'));
+
+      for (const [command, entry] of entries) {
+        const text = `${entry.usage.padEnd(width)} — ${entry.description}`;
+        expect(
+          result.lines.map((line) => line.text),
+          `${lang} help includes ${command}`,
+        ).toContain(text);
+      }
+
+      for (const line of result.lines) {
+        expect(line.text.indexOf(' — ')).toBe(width);
+        expect(Object.values(commands).map((entry) => entry.description)).toContain(
+          line.text.slice(width + ' — '.length),
+        );
+      }
+    }
+  });
+
+  test('single-command help keeps the usage unpadded', () => {
+    for (const lang of ['en', 'pt'] as const) {
+      const commands = content[lang].terminal.commands;
+      const width = Math.max(...Object.values(commands).map((entry) => entry.usage.length));
+      const entry = commands.ls;
+      expect(entry.usage.length).toBeLessThan(width);
+      expect(executeTerminalCommand('help ls', state(lang))).toEqual({
+        lines: [{ kind: 'output', text: `${entry.usage} — ${entry.description}` }],
+      });
+    }
+  });
+
   test('? is an alias for help', () => {
     expect(executeTerminalCommand('?', state('en'))).toEqual(
       executeTerminalCommand('help', state('en')),
