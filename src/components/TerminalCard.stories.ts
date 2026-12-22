@@ -1113,24 +1113,27 @@ export const KeyboardFocus = {
       }
       expect(style.outlineStyle, 'input has no focus outline').toBe('none');
     };
-    const expectFocusTint = () => {
-      const background = getComputedStyle(form).backgroundColor;
-      expect(background, 'focused terminal form row shows an accent tint').not.toBe(transparent);
-      expect(background, 'focused terminal form row has a background').not.toBe('');
+    const expectTransparentChrome = (state: string) => {
+      expect(
+        getComputedStyle(form).backgroundColor,
+        `${state} terminal form row has a transparent background`,
+      ).toBe(transparent);
+      expect(
+        getComputedStyle(input).backgroundColor,
+        `${state} terminal input has a transparent background`,
+      ).toBe(transparent);
     };
 
     expect(document.activeElement, 'autofocused terminal input is the initial active element').toBe(
       input,
     );
+    expect(form.matches(':focus-within'), 'terminal form is focused on load').toBe(true);
     expectBorderlessInput();
-    expectFocusTint();
+    expectTransparentChrome('focused');
 
     input.blur();
     expect(document.activeElement).not.toBe(input);
-    expect(
-      getComputedStyle(form).backgroundColor,
-      'terminal form row tint disappears when focus leaves',
-    ).toBe(transparent);
+    expectTransparentChrome('blurred');
 
     let tabs = 0;
     while (document.activeElement !== input && tabs < 4) {
@@ -1140,7 +1143,7 @@ export const KeyboardFocus = {
     expect(document.activeElement, 'tab reaches the terminal input').toBe(input);
     expect(input.matches(':focus-visible'), 'input matches :focus-visible').toBe(true);
     expectBorderlessInput();
-    expectFocusTint();
+    expectTransparentChrome('keyboard-focused');
 
     const output = history.querySelector<HTMLElement>('.terminal-output');
     if (!output) {
@@ -1151,7 +1154,7 @@ export const KeyboardFocus = {
     await userEvent.click(output);
     expect(document.activeElement, 'clicking terminal history focuses the input').toBe(input);
     expectBorderlessInput();
-    expectFocusTint();
+    expectTransparentChrome('click-focused');
 
     const selection = window.getSelection();
     const range = document.createRange();
@@ -1166,10 +1169,7 @@ export const KeyboardFocus = {
         document.activeElement,
         'clicking with selected text does not steal focus into the input',
       ).not.toBe(input);
-      expect(
-        getComputedStyle(form).backgroundColor,
-        'terminal form row tint disappears after selection click',
-      ).toBe(transparent);
+      expectTransparentChrome('after selection click');
     } finally {
       selection?.removeAllRanges();
     }
@@ -1183,6 +1183,6 @@ export const KeyboardFocus = {
     expect(document.activeElement).toBe(input);
     expect(input.matches(':focus-visible')).toBe(true);
     expectBorderlessInput();
-    expectFocusTint();
+    expectTransparentChrome('refocused');
   },
 };

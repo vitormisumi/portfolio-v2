@@ -981,11 +981,6 @@ button {
   display: none;
 }
 
-.terminal-form:focus-within {
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-}
-
 .terminal-input {
   flex: 1;
   min-width: 0;
