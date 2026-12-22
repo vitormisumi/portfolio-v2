@@ -2,16 +2,6 @@ import type { ThemePalette } from '../scripts/theme';
 
 export type Lang = 'en' | 'pt';
 
-export interface Project {
-  id: number;
-  title: string;
-  description: string;
-  category: string;
-  period: string;
-  year: string;
-  link?: string;
-}
-
 export interface Service {
   id: string;
   title: string;
@@ -66,7 +56,6 @@ export interface SiteContent {
     label: string;
     title: string;
     intro: string;
-    range: string;
     gallery: {
       close: string;
       previous: string;
@@ -112,7 +101,6 @@ export interface SiteContent {
     rights: string;
     backToTop: string;
   };
-  projects: Project[];
 }
 
 const ticker: string[] = [
@@ -126,135 +114,6 @@ const ticker: string[] = [
   'POSTGRESQL',
   'PYTHON',
   'FIGMA',
-];
-
-const enProjects: Project[] = [
-  {
-    id: 9,
-    title: 'ERP Climatizar',
-    description:
-      'Management system for the engineering company Climatizar Engenharia Térmica e Automação.',
-    category: 'Web app · ERP',
-    period: 'Feb — Jul 2026',
-    year: '2026',
-  },
-  {
-    id: 8,
-    title: 'Planenrac ERP',
-    description: 'Internal management system covering projects, proposals, contacts and finances.',
-    category: 'Web app · ERP',
-    period: 'Nov 2024 — Aug 2025',
-    year: '2025',
-  },
-  {
-    id: 7,
-    title: 'E-Commerce Maria Bonita',
-    description: 'Online jewelry and semi-jewelry store aimed at the Italian public.',
-    category: 'E-commerce',
-    period: 'Oct 2024 — Apr 2025',
-    year: '2025',
-    link: 'https://maria-bonita.it/',
-  },
-  {
-    id: 3,
-    title: 'Alexandre Martins',
-    description:
-      'App for the Alexandre Martins studio to register training sessions, health forms and physical tests of athletes.',
-    category: 'Mobile app',
-    period: 'Mar — Jul 2024',
-    year: '2024',
-  },
-  {
-    id: 5,
-    title: 'FlowClock',
-    description: 'Time management app using the Flowtime technique.',
-    category: 'Web app',
-    period: 'Jul 2023 — Feb 2024',
-    year: '2024',
-  },
-  {
-    id: 4,
-    title: 'Planenrac Website',
-    description: 'Website for Planenrac Engenharia Térmica.',
-    category: 'Website',
-    period: 'May — Jul 2023',
-    year: '2023',
-    link: 'https://www.planenrac.com.br',
-  },
-  {
-    id: 6,
-    title: 'Dashboard',
-    description: 'Dashboard for the online course The Final Third in Football.',
-    category: 'Data dashboard',
-    period: 'Jul — Aug 2022',
-    year: '2022',
-    link: 'https://tercofinal.streamlit.app/',
-  },
-];
-
-const ptProjects: Project[] = [
-  {
-    id: 9,
-    title: 'ERP Climatizar',
-    description:
-      'Sistema de gestão para a empresa de engenharia Climatizar Engenharia Térmica e Automação.',
-    category: 'Aplicativo web · ERP',
-    period: 'Fev — Jul 2026',
-    year: '2026',
-  },
-  {
-    id: 8,
-    title: 'ERP Planenrac',
-    description:
-      'Sistema de gestão interna com controle de projetos, propostas, contatos e financeiro.',
-    category: 'Aplicativo web · ERP',
-    period: 'Nov 2024 — Ago 2025',
-    year: '2025',
-  },
-  {
-    id: 7,
-    title: 'E-Commerce Maria Bonita',
-    description: 'Loja de joias e semijoias online voltada para o público italiano.',
-    category: 'E-commerce',
-    period: 'Out 2024 — Abr 2025',
-    year: '2025',
-    link: 'https://maria-bonita.it/',
-  },
-  {
-    id: 3,
-    title: 'Alexandre Martins',
-    description:
-      'Aplicativo do estúdio Alexandre Martins para cadastro de treinos, formulários de saúde e testes físicos dos atletas.',
-    category: 'Aplicativo mobile',
-    period: 'Mar — Jul 2024',
-    year: '2024',
-  },
-  {
-    id: 5,
-    title: 'FlowClock',
-    description: 'Aplicativo para gestão de tempo utilizando a técnica Flowtime.',
-    category: 'Aplicativo web',
-    period: 'Jul 2023 — Fev 2024',
-    year: '2024',
-  },
-  {
-    id: 4,
-    title: 'Website Planenrac',
-    description: 'Website da Planenrac Engenharia Térmica.',
-    category: 'Website',
-    period: 'Mai — Jul 2023',
-    year: '2023',
-    link: 'https://www.planenrac.com.br',
-  },
-  {
-    id: 6,
-    title: 'Dashboard',
-    description: 'Dashboard do curso O Terço Final no Futebol.',
-    category: 'Dashboard de dados',
-    period: 'Jul — Ago 2022',
-    year: '2022',
-    link: 'https://tercofinal.streamlit.app/',
-  },
 ];
 
 export const content: Record<Lang, SiteContent> = {
@@ -312,7 +171,6 @@ export const content: Record<Lang, SiteContent> = {
       label: '/work',
       title: 'Selected work',
       intro: 'Recent websites, apps and internal systems built for small and medium businesses.',
-      range: '2022 — 2026',
       gallery: {
         close: 'Close project slideshow',
         previous: 'Previous image',
@@ -393,7 +251,6 @@ export const content: Record<Lang, SiteContent> = {
       rights: '© 2026 Vitor Misumi',
       backToTop: 'Back to top ↑',
     },
-    projects: enProjects,
   },
   pt: {
     meta: {
@@ -449,7 +306,6 @@ export const content: Record<Lang, SiteContent> = {
       label: '/trabalhos',
       title: 'Trabalhos selecionados',
       intro: 'Websites, aplicativos e sistemas internos recentes para pequenos e médios negócios.',
-      range: '2022 — 2026',
       gallery: {
         close: 'Fechar apresentação do projeto',
         previous: 'Imagem anterior',
@@ -534,7 +390,6 @@ export const content: Record<Lang, SiteContent> = {
       rights: '© 2026 Vitor Misumi',
       backToTop: 'Voltar ao topo ↑',
     },
-    projects: ptProjects,
   },
 };
 
