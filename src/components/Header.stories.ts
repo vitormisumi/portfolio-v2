@@ -544,6 +544,14 @@ export const Mobile = {
 
     expectSquareTarget(trigger, 'mobile theme trigger');
     expectSquareTarget(toggle, 'mobile menu toggle');
+    expect(
+      getComputedStyle(trigger).borderRadius,
+      'mobile theme trigger border radius is 2px',
+    ).toBe('2px');
+    expect(
+      getComputedStyle(trigger).borderRadius,
+      'mobile theme trigger matches the menu toggle border radius',
+    ).toBe(getComputedStyle(toggle).borderRadius);
 
     expect(toggle).toHaveAttribute('aria-label', t.nav.menu);
     expect(toggle).toHaveAttribute('aria-controls', menu.id);

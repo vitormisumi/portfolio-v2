@@ -873,6 +873,7 @@ button {
   .theme-trigger {
     width: 44px;
     height: 44px;
+    border-radius: 2px;
   }
 
   .theme-trigger svg {
