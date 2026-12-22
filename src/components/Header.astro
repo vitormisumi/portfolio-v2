@@ -1,5 +1,6 @@
 ---
 import { content, type Lang } from '../content/site';
+import { MODES, PALETTES } from '../scripts/theme';
 
 interface Props {
   lang: Lang;
@@ -14,6 +15,8 @@ const navItems = [
   { href: '#about', label: t.nav.about },
   { href: '#contact', label: t.nav.contact },
 ];
+
+const panelId = `theme-panel-${lang}-${Math.random().toString(36).slice(2, 8)}`;
 ---
 
 <header class="site-header">
@@ -41,83 +44,186 @@ const navItems = [
           PT
         </a>
       </div>
-      <button
-        class="theme-toggle"
-        type="button"
-        aria-label={t.theme.toDark}
-        aria-pressed="false"
-        title={t.theme.toDark}
-        data-label-to-light={t.theme.toLight}
-        data-label-to-dark={t.theme.toDark}
-      >
-        <svg
-          class="icon-moon"
-          viewBox="0 0 24 24"
-          width="14"
-          height="14"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-          focusable="false"
+      <div class="theme-picker">
+        <button
+          class="theme-trigger"
+          type="button"
+          aria-label={t.theme.label}
+          title={t.theme.label}
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls={panelId}
         >
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-        </svg>
-        <svg
-          class="icon-sun"
-          viewBox="0 0 24 24"
-          width="14"
-          height="14"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle cx="12" cy="12" r="4"></circle>
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"></path>
+            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+            <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+            <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+            <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+          </svg>
+        </button>
+        <div class="theme-panel" id={panelId} role="dialog" aria-label={t.theme.panelLabel} hidden>
+          <fieldset class="theme-group">
+            <legend>{t.theme.modeLabel}</legend>
+            <div class="theme-mode-options">
+              {MODES.map((mode) => (
+                <label class="theme-mode-option">
+                  <input type="radio" name="theme-mode" value={mode} checked={mode === 'system'} />
+                  <span>{t.theme.modes[mode]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset class="theme-group">
+            <legend>{t.theme.schemeLabel}</legend>
+            <div class="theme-scheme-options">
+              {PALETTES.map((palette) => (
+                <label class="theme-scheme-option" data-palette={palette}>
+                  <input
+                    type="radio"
+                    name="theme-palette"
+                    value={palette}
+                    checked={palette === 'bone'}
+                  />
+                  <span class="theme-swatch" aria-hidden="true">
+                    <span class="theme-swatch-half theme-swatch-light"></span>
+                    <span class="theme-swatch-half theme-swatch-dark"></span>
+                  </span>
+                  <span>{t.theme.schemes[palette]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+      </div>
     </div>
   </div>
 </header>
 
 <script>
+  import {
+    PALETTE_STORAGE_KEY,
+    THEME_STORAGE_KEY,
+    normalizeMode,
+    normalizePalette,
+    resolveTheme,
+  } from '../scripts/theme';
+
   const root = document.documentElement;
-  const buttons = document.querySelectorAll<HTMLButtonElement>('.theme-toggle');
+  const pickers = Array.from(document.querySelectorAll<HTMLElement>('.theme-picker'));
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  let openPicker: HTMLElement | null = null;
 
-  function currentTheme(): 'light' | 'dark' {
-    return root.dataset.theme === 'dark' ? 'dark' : 'light';
+  function parts(picker: HTMLElement) {
+    return {
+      trigger: picker.querySelector<HTMLButtonElement>('.theme-trigger'),
+      panel: picker.querySelector<HTMLElement>('.theme-panel'),
+    };
   }
 
-  function syncThemeButtons(theme: 'light' | 'dark') {
-    const isDark = theme === 'dark';
-    buttons.forEach((button) => {
-      const label = isDark ? button.dataset.labelToLight : button.dataset.labelToDark;
-      button.setAttribute('aria-pressed', String(isDark));
-      if (label) {
-        button.setAttribute('aria-label', label);
-        button.setAttribute('title', label);
+  function syncOpenState() {
+    for (const picker of pickers) {
+      const { trigger, panel } = parts(picker);
+      if (!trigger || !panel) {
+        continue;
+      }
+      const isOpen = picker === openPicker;
+      panel.hidden = !isOpen;
+      trigger.setAttribute('aria-expanded', String(isOpen));
+    }
+  }
+
+  function setOpen(picker: HTMLElement | null) {
+    openPicker = picker;
+    syncOpenState();
+  }
+
+  function syncControls() {
+    const mode = normalizeMode(root.dataset.mode);
+    const palette = normalizePalette(root.dataset.palette);
+    for (const picker of pickers) {
+      picker.querySelectorAll<HTMLInputElement>('input[name="theme-mode"]').forEach((input) => {
+        input.checked = input.value === mode;
+      });
+      picker.querySelectorAll<HTMLInputElement>('input[name="theme-palette"]').forEach((input) => {
+        input.checked = input.value === palette;
+      });
+    }
+    syncOpenState();
+  }
+
+  for (const picker of pickers) {
+    const { trigger } = parts(picker);
+    if (!trigger) {
+      continue;
+    }
+    trigger.addEventListener('click', () => {
+      setOpen(openPicker === picker ? null : picker);
+    });
+    picker.addEventListener('change', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement)) {
+        return;
+      }
+      if (input.name === 'theme-mode') {
+        const next = normalizeMode(input.value);
+        root.dataset.mode = next;
+        root.dataset.theme = resolveTheme(next, darkQuery.matches);
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, next);
+        } catch {
+          // Storage may be unavailable (private mode); the theme still applies.
+        }
+        syncControls();
+      } else if (input.name === 'theme-palette') {
+        const next = normalizePalette(input.value);
+        root.dataset.palette = next;
+        try {
+          localStorage.setItem(PALETTE_STORAGE_KEY, next);
+        } catch {
+          // Storage may be unavailable (private mode); the palette still applies.
+        }
+        syncControls();
       }
     });
   }
 
-  syncThemeButtons(currentTheme());
-
-  buttons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const next = currentTheme() === 'dark' ? 'light' : 'dark';
-      root.dataset.theme = next;
-      try {
-        localStorage.setItem('vm-theme', next);
-      } catch {
-        // Storage may be unavailable (private mode); the theme still applies.
-      }
-      syncThemeButtons(next);
-    });
+  document.addEventListener('pointerdown', (event) => {
+    if (!openPicker) {
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Node && openPicker.contains(target)) {
+      return;
+    }
+    setOpen(null);
   });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !openPicker) {
+      return;
+    }
+    const { trigger } = parts(openPicker);
+    setOpen(null);
+    trigger?.focus();
+  });
+
+  darkQuery.addEventListener('change', (event) => {
+    if (normalizeMode(root.dataset.mode) === 'system') {
+      root.dataset.theme = resolveTheme('system', event.matches);
+    }
+  });
+
+  syncControls();
 </script>

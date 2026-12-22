@@ -193,6 +193,23 @@ function contactFormParts() {
   return { ...parts, name, email, message, status };
 }
 
+function findStyleRule(selectorPart: string): CSSStyleRule {
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSStyleRule && rule.selectorText.includes(selectorPart)) {
+        return rule;
+      }
+    }
+  }
+  throw new Error(`No style rule found for ${selectorPart}`);
+}
+
 function expectVisibleFocus(element: HTMLElement) {
   const label = element.id || element.className;
   expect(element.matches(':focus-visible'), `${label} matches :focus-visible`).toBe(true);
@@ -357,6 +374,172 @@ export const KeyboardFocus = {
   },
 };
 
+export const SocialLinks = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectNoHorizontalOverflow();
+
+    const { t, section, socials } = contactParts();
+    const nav = within(section).getByRole('navigation', { name: t.socialsLabel });
+    const github = within(nav).getByRole('link', { name: 'GitHub' });
+    const linkedin = within(nav).getByRole('link', { name: 'LinkedIn' });
+    expect(socials, 'Contact renders two social links').toHaveLength(2);
+
+    const row = section.querySelector<HTMLElement>('.contact-socials');
+    if (!row) {
+      throw new Error('Contact is missing its social links row');
+    }
+    const rowStyle = getComputedStyle(row);
+    expect(rowStyle.display, 'social links row is flex').toBe('flex');
+    expect(rowStyle.flexDirection, 'social links row flows horizontally').toBe('row');
+    expect(rowStyle.flexWrap, 'social links row can wrap').toBe('wrap');
+    expect(rowStyle.alignItems, 'social links row centers its items').toBe('center');
+
+    const restStyle = getComputedStyle(github);
+    expect(restStyle.backgroundColor, 'quiet social links have a transparent background').toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    expect(restStyle.padding, 'quiet social links remove box padding').toBe('0px');
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(
+        restStyle.getPropertyValue(`border-${side}-width`),
+        `quiet social links have no ${side} border width`,
+      ).toBe('0px');
+      expect(
+        restStyle.getPropertyValue(`border-${side}-style`),
+        `quiet social links have no ${side} border style`,
+      ).toBe('none');
+    }
+    expect(restStyle.color, 'resting social links use the text token').toBe('rgb(31, 30, 24)');
+    expect(restStyle.fontWeight, 'social links use medium weight').toBe('500');
+    expect(restStyle.textDecorationLine, 'resting social links have no underline').toBe('none');
+    for (const social of socials) {
+      expect(
+        social.getBoundingClientRect().height,
+        'social links keep a 44px minimum tap target',
+      ).toBeGreaterThanOrEqual(44);
+    }
+
+    const arrow = github.querySelector<HTMLElement>('.contact-social-arrow');
+    if (!arrow) {
+      throw new Error('Contact social link is missing its arrow');
+    }
+    const label = github.querySelector<HTMLElement>('.contact-social-label');
+    if (!label) {
+      throw new Error('Contact social link is missing its label');
+    }
+    expect(
+      getComputedStyle(arrow).textDecorationLine,
+      'social arrow has no underline at rest',
+    ).toBe('none');
+    expect(
+      getComputedStyle(label).textDecorationLine,
+      'resting social label has no underline',
+    ).toBe('none');
+    expect(getComputedStyle(arrow).color, 'social arrow uses the accent token').toBe(
+      'rgb(31, 74, 58)',
+    );
+    expect(
+      parseFloat(getComputedStyle(arrow).fontSize),
+      'social arrow is slightly smaller than its label',
+    ).toBeLessThan(parseFloat(restStyle.fontSize));
+
+    const hoverRule = findStyleRule('.contact-social:hover,');
+    expect(hoverRule.selectorText, 'hover shares its styling with focus-visible').toContain(
+      '.contact-social:focus-visible',
+    );
+    expect(hoverRule.style.color, 'hover uses accent text').toBe('var(--accent)');
+    expect(hoverRule.style.textDecorationLine, 'hover does not underline the whole link').not.toBe(
+      'underline',
+    );
+
+    const hoverLabelRule = findStyleRule('.contact-social:hover .contact-social-label');
+    expect(
+      hoverLabelRule.selectorText,
+      'hover label styling shares its rule with focus-visible',
+    ).toContain('.contact-social:focus-visible .contact-social-label');
+    expect(hoverLabelRule.style.textDecorationLine, 'hover underlines the label').toBe('underline');
+    expect(hoverLabelRule.style.textDecorationColor, 'hover underline uses accent color').toBe(
+      'var(--accent)',
+    );
+    expect(hoverLabelRule.style.textDecorationThickness, 'hover underline is 1px thick').toBe(
+      '1px',
+    );
+    expect(
+      hoverLabelRule.style.textUnderlineOffset,
+      'hover underline is offset below the text',
+    ).toBe('0.38em');
+
+    let tabs = 0; // hover must be real pointer input; focus-visible proves the shared rule applies
+    while (document.activeElement !== github && tabs < 12) {
+      await userEvent.tab();
+      tabs += 1;
+    }
+    expect(document.activeElement, 'tab reaches the GitHub link').toBe(github);
+    expect(github.matches(':focus-visible'), 'keyboard-focused link matches :focus-visible').toBe(
+      true,
+    );
+    await waitFor(() => {
+      const focusStyle = getComputedStyle(github);
+      expect(focusStyle.color, 'focused social link uses accent text').toBe('rgb(31, 74, 58)');
+      expect(focusStyle.textDecorationLine, 'focused social link itself is not underlined').toBe(
+        'none',
+      );
+      const labelStyle = getComputedStyle(label);
+      expect(labelStyle.textDecorationLine, 'focused social label is underlined').toContain(
+        'underline',
+      );
+      expect(labelStyle.textDecorationColor, 'focused social label underlines in accent').toBe(
+        'rgb(31, 74, 58)',
+      );
+    });
+    const focusStyle = getComputedStyle(github);
+    const focusLabelStyle = getComputedStyle(label);
+    expect(focusLabelStyle.textDecorationThickness, 'focused underline is 1px thick').toBe('1px');
+    expect(
+      parseFloat(focusLabelStyle.textUnderlineOffset),
+      'focused underline is offset below the text',
+    ).toBeGreaterThan(0);
+    expect(focusStyle.outlineStyle, 'focused social link keeps the global focus outline').not.toBe(
+      'none',
+    );
+    expect(
+      parseFloat(focusStyle.outlineWidth),
+      'focused social link keeps a visible focus outline width',
+    ).toBeGreaterThan(0);
+    expect(
+      getComputedStyle(arrow).textDecorationLine,
+      'social arrow has no underline while focused',
+    ).toBe('none');
+
+    await userEvent.tab();
+    expect(document.activeElement, 'tab reaches the LinkedIn link').toBe(linkedin);
+    const linkedinLabel = linkedin.querySelector<HTMLElement>('.contact-social-label');
+    if (!linkedinLabel) {
+      throw new Error('LinkedIn social link is missing its label');
+    }
+    const linkedinArrow = linkedin.querySelector<HTMLElement>('.contact-social-arrow');
+    if (!linkedinArrow) {
+      throw new Error('LinkedIn social link is missing its arrow');
+    }
+    await waitFor(() => {
+      const linkedinStyle = getComputedStyle(linkedin);
+      expect(linkedinStyle.color, 'focused LinkedIn link uses accent text').toBe('rgb(31, 74, 58)');
+      const linkedinLabelStyle = getComputedStyle(linkedinLabel);
+      expect(
+        linkedinLabelStyle.textDecorationLine,
+        'focused LinkedIn label is underlined',
+      ).toContain('underline');
+    });
+    expect(
+      getComputedStyle(linkedinArrow).textDecorationLine,
+      'LinkedIn arrow has no underline while focused',
+    ).toBe('none');
+  },
+};
+
 export const Mobile = {
   args: { lang: 'en' as Lang },
   globals: mobileGlobals,
@@ -405,21 +588,34 @@ export const Dark = {
 
     const input = fields[0]!;
     expect(getComputedStyle(input).backgroundColor, 'contact inputs use the dark panel token').toBe(
-      'rgb(28, 34, 35)',
+      'rgb(35, 31, 27)',
     );
     expect(getComputedStyle(submit).backgroundColor, 'submit uses the dark accent token').toBe(
       'rgb(143, 192, 169)',
     );
     expect(getComputedStyle(submit).color, 'submit uses the dark accent ink token').toBe(
-      'rgb(18, 32, 27)',
+      'rgb(19, 32, 27)',
     );
     const social = section.querySelector<HTMLElement>('.contact-social');
     if (!social) {
       throw new Error('Contact social link is missing');
     }
-    expect(
-      getComputedStyle(social).backgroundColor,
-      'contact social links use the dark panel token',
-    ).toBe('rgb(28, 34, 35)');
+    const socialStyle = getComputedStyle(social);
+    expect(socialStyle.backgroundColor, 'contact social links are transparent in dark mode').toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    expect(socialStyle.borderTopWidth, 'contact social links have no border in dark mode').toBe(
+      '0px',
+    );
+    expect(socialStyle.color, 'contact social links use the dark text token').toBe(
+      'rgb(236, 231, 220)',
+    );
+    const arrow = social.querySelector<HTMLElement>('.contact-social-arrow');
+    if (!arrow) {
+      throw new Error('Contact social arrow is missing');
+    }
+    expect(getComputedStyle(arrow).color, 'contact social arrows use the dark accent token').toBe(
+      'rgb(143, 192, 169)',
+    );
   },
 };

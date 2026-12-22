@@ -1,21 +1,33 @@
 import { screen, within } from '@testing-library/dom';
 import { expect, test } from 'vitest';
 import { composeStories, renderStory } from '@storybook-astro/framework/testing';
-import { DIRECTUS_URL } from '../content/directus';
+import { DIRECTUS_URL, type WorkProject } from '../content/directus';
 import { content, type Lang } from '../content/site';
 import * as stories from './Work.stories';
 
-const { English, Portuguese, Fallback } = composeStories(stories);
+const { English, Portuguese, Fallback, NoCategory, Empty } = composeStories(stories);
 
 const enProjects = stories.English.args.projects;
 const ptProjects = stories.Portuguese.args.projects;
 const fallbackProjects = stories.Fallback.args.projects;
+const noCategoryProjects = stories.NoCategory.args.projects;
 
 function expectAssetSrc(src: string, fileId: string, width: number) {
   expect(src.startsWith(`${DIRECTUS_URL}/assets/${encodeURIComponent(fileId)}?`)).toBe(true);
   const url = new URL(src);
   expect(url.searchParams.get('width')).toBe(String(width));
   expect(url.searchParams.get('format')).toBe('auto');
+}
+
+function expectedRange(projects: WorkProject[]): string | null {
+  const years = projects
+    .map((project) => project.year.trim())
+    .filter((year) => /^\d+$/.test(year))
+    .map((year) => Number.parseInt(year, 10));
+  if (years.length === 0) return null;
+  const min = Math.min(...years);
+  const max = Math.max(...years);
+  return min === max ? String(min) : `${min} — ${max}`;
 }
 
 function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
@@ -29,12 +41,19 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
     within(section).getByRole('heading', { level: 2, name: t.work.title }),
   ).toBeInTheDocument();
   expect(within(section).getByText(t.work.label)).toBeInTheDocument();
-  expect(within(section).getByText(t.work.range)).toBeInTheDocument();
+  const range = expectedRange(projects);
+  const rangeEl = section.querySelector<HTMLElement>('.section-range');
+  if (range === null) {
+    expect(rangeEl).toBeNull();
+  } else {
+    expect(rangeEl).not.toBeNull();
+    expect(rangeEl).toHaveTextContent(range);
+    expect(within(section).getByText(range)).toBe(rangeEl);
+  }
   expect(within(section).getByText(t.work.intro)).toBeInTheDocument();
 
   const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row'));
   expect(rows).toHaveLength(projects.length);
-  expect(rows).toHaveLength(t.projects.length);
 
   const galleryProjects = projects.filter((project) => project.images.length > 0);
   const dialogs = Array.from(section.querySelectorAll<HTMLDialogElement>('dialog.project-gallery'));
@@ -56,7 +75,13 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
     expect(row).toHaveTextContent(index);
     expect(row).toHaveTextContent(project.title);
     expect(row).toHaveTextContent(project.description);
-    expect(row).toHaveTextContent(project.category);
+    const category = row.querySelector('.work-category');
+    if (project.category) {
+      expect(category).not.toBeNull();
+      expect(category).toHaveTextContent(project.category);
+    } else {
+      expect(category).toBeNull();
+    }
     expect(row).toHaveTextContent(project.year);
 
     const indexEl = row.querySelector('.work-index');
@@ -218,6 +243,7 @@ test('Gallery copy is localized in English and Portuguese', () => {
 });
 
 test('Work English renders gallery buttons, dialogs and metadata', async () => {
+  expect(expectedRange(enProjects)).toBe('2022 — 2026');
   await renderStory(English);
   assertWork('en', 'pt', enProjects);
 });
@@ -275,4 +301,52 @@ test('Work Fallback keeps link and static row markup without dialogs', async () 
 
   expect(section.querySelector(`[id="project-gallery-${fallbackProjects[0]!.id}"]`)).toBeNull();
   expect(within(section).queryByText(content.en.work.gallery.close)).not.toBeInTheDocument();
+  expect(section.querySelector('.section-range')).toHaveTextContent(
+    expectedRange(fallbackProjects) ?? '',
+  );
+});
+
+test('Work NoCategory omits the category column and derives a single-year range', async () => {
+  await renderStory(NoCategory);
+
+  const t = content.en;
+  const section = screen.getByRole('region', { name: t.work.title });
+  const rangeEl = section.querySelector('.section-range');
+  expect(rangeEl).not.toBeNull();
+  expect(rangeEl).toHaveTextContent('2026');
+
+  const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row'));
+  expect(rows).toHaveLength(noCategoryProjects.length);
+
+  const categories = Array.from(section.querySelectorAll<HTMLElement>('.work-category'));
+  expect(categories.map((category) => category.textContent)).toEqual(
+    noCategoryProjects.filter((project) => project.category).map((project) => project.category),
+  );
+  expect(noCategoryProjects.some((project) => project.category === '')).toBe(true);
+
+  noCategoryProjects.forEach((project, i) => {
+    const row = rows[i]!;
+    expect(row).toHaveTextContent(project.title);
+    expect(row).toHaveTextContent(project.description);
+    expect(row).toHaveTextContent(project.year);
+
+    const category = row.querySelector('.work-category');
+    if (project.category) {
+      expect(category).not.toBeNull();
+      expect(category).toHaveTextContent(project.category);
+    } else {
+      expect(category).toBeNull();
+    }
+  });
+});
+
+test('Work Empty omits rows, categories and the range', async () => {
+  await renderStory(Empty);
+
+  const t = content.en;
+  const section = screen.getByRole('region', { name: t.work.title });
+  expect(section.querySelectorAll('.work-row')).toHaveLength(0);
+  expect(section.querySelectorAll('.work-category')).toHaveLength(0);
+  expect(section.querySelector('.section-range')).toBeNull();
+  expect(section.querySelectorAll('dialog')).toHaveLength(0);
 });

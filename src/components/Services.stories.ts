@@ -194,7 +194,7 @@ export const FocusedIcons = {
       expect(
         getComputedStyle(websitesParts.icon).backgroundColor,
         'active website icon tile uses accent fill',
-      ).toBe('rgb(31, 68, 54)');
+      ).toBe('rgb(31, 74, 58)');
     });
     expect(getComputedStyle(websites).backgroundColor, 'active card tints its background').not.toBe(
       baseBg,
@@ -203,14 +203,14 @@ export const FocusedIcons = {
       baseBorder,
     );
     expect(getComputedStyle(websitesParts.icon).color, 'active icon uses accent ink').toBe(
-      'rgb(247, 245, 238)',
+      'rgb(248, 246, 238)',
     );
     expect(
       getComputedStyle(websitesParts.icon).borderTopColor,
       'active icon tile border uses accent',
-    ).toBe('rgb(31, 68, 54)');
+    ).toBe('rgb(31, 74, 58)');
     expect(getComputedStyle(websitesParts.link).color, 'active link uses accent').toBe(
-      'rgb(31, 68, 54)',
+      'rgb(31, 74, 58)',
     );
     await waitFor(() => {
       expect(arrowOffset(websitesParts.arrow), 'active arrow shifts right').toBeCloseTo(2, 1);
@@ -296,7 +296,7 @@ export const Focus = {
     const cardStyle = getComputedStyle(first);
     expect(cardStyle.outlineStyle, 'focused card outline style').toBe('solid');
     expect(cardStyle.outlineWidth, 'focused card outline width').toBe('2px');
-    expect(cardStyle.outlineColor, 'focused card outline uses accent').toBe('rgb(31, 68, 54)');
+    expect(cardStyle.outlineColor, 'focused card outline uses accent').toBe('rgb(31, 74, 58)');
     expect(cardStyle.outlineOffset, 'focused card outline offset').toBe('3px');
     expect(getComputedStyle(link).outlineStyle, 'focused link suppresses its own outline').toBe(
       'none',
@@ -304,7 +304,7 @@ export const Focus = {
 
     await waitFor(() => {
       expect(getComputedStyle(icon).backgroundColor, 'focused icon tile uses accent fill').toBe(
-        'rgb(31, 68, 54)',
+        'rgb(31, 74, 58)',
       );
     });
     expect(getComputedStyle(first).backgroundColor, 'focused card tints its background').not.toBe(
@@ -313,7 +313,7 @@ export const Focus = {
     expect(getComputedStyle(first).borderTopColor, 'focused card tints its border').not.toBe(
       baseBorder,
     );
-    expect(getComputedStyle(link).color, 'focused link uses accent').toBe('rgb(31, 68, 54)');
+    expect(getComputedStyle(link).color, 'focused link uses accent').toBe('rgb(31, 74, 58)');
     await waitFor(() => {
       expect(arrowOffset(arrow), 'focused arrow shifts right').toBeCloseTo(2, 1);
     });
@@ -337,14 +337,14 @@ export const Dark = {
 
     for (const card of cards) {
       expect(getComputedStyle(card).backgroundColor, 'service card uses the dark panel token').toBe(
-        'rgb(28, 34, 35)',
+        'rgb(35, 31, 27)',
       );
       const title = card.querySelector<HTMLElement>('.service-title');
       if (!title) {
         throw new Error('Service card is missing its title');
       }
       expect(getComputedStyle(title).color, 'service title uses the dark text token').toBe(
-        'rgb(230, 235, 232)',
+        'rgb(236, 231, 220)',
       );
     }
   },

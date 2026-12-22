@@ -10,6 +10,7 @@ import { expect, screen, userEvent, waitFor } from 'storybook/test';
 import Work from './Work.astro';
 import {
   darkGlobals,
+  desktopGlobals,
   expectDarkTheme,
   expectGridColumns,
   expectNoHorizontalOverflow,
@@ -76,35 +77,197 @@ const projectImageFixtures: Record<number, { imagesFrame: ImagesFrame; images: P
   },
 };
 
-function buildProjects(lang: Lang): WorkProject[] {
-  return content[lang].projects.map((project) => {
-    const fixture = projectImageFixtures[project.id];
-    return {
-      ...project,
-      images: fixture?.images ?? [],
-      imagesFrame: fixture?.imagesFrame ?? 'desktop',
-    };
-  });
+type ProjectFixture = Omit<WorkProject, 'images' | 'imagesFrame'>;
+
+function withImages(project: ProjectFixture): WorkProject {
+  const fixture = projectImageFixtures[project.id];
+  return {
+    ...project,
+    images: fixture?.images ?? [],
+    imagesFrame: fixture?.imagesFrame ?? 'desktop',
+  };
 }
 
-function fallbackProject(lang: Lang, id: number): WorkProject {
-  const project = content[lang].projects.find((entry) => entry.id === id);
-  if (!project) {
-    throw new Error(`Missing project fixture ${id} for ${lang}`);
-  }
-  return { ...project, images: [], imagesFrame: 'desktop' };
-}
+const enProjectFixtures: ProjectFixture[] = [
+  {
+    id: 9,
+    title: 'ERP Climatizar',
+    description:
+      'Management system for the engineering company Climatizar Engenharia Térmica e Automação.',
+    category: 'Web app · ERP',
+    period: 'Feb — Jul 2026',
+    year: '2026',
+  },
+  {
+    id: 8,
+    title: 'Planenrac ERP',
+    description: 'Internal management system covering projects, proposals, contacts and finances.',
+    category: 'Web app · ERP',
+    period: 'Nov 2024 — Aug 2025',
+    year: '2025',
+  },
+  {
+    id: 7,
+    title: 'E-Commerce Maria Bonita',
+    description: 'Online jewelry and semi-jewelry store aimed at the Italian public.',
+    category: 'E-commerce',
+    period: 'Oct 2024 — Apr 2025',
+    year: '2025',
+    link: 'https://maria-bonita.it/',
+  },
+  {
+    id: 3,
+    title: 'Alexandre Martins',
+    description:
+      'App for the Alexandre Martins studio to register training sessions, health forms and physical tests of athletes.',
+    category: 'Mobile app',
+    period: 'Mar — Jul 2024',
+    year: '2024',
+  },
+  {
+    id: 5,
+    title: 'FlowClock',
+    description: 'Time management app using the Flowtime technique.',
+    category: 'Web app',
+    period: 'Jul 2023 — Feb 2024',
+    year: '2024',
+  },
+  {
+    id: 4,
+    title: 'Planenrac Website',
+    description: 'Website for Planenrac Engenharia Térmica.',
+    category: 'Website',
+    period: 'May — Jul 2023',
+    year: '2023',
+    link: 'https://www.planenrac.com.br',
+  },
+  {
+    id: 6,
+    title: 'Dashboard',
+    description: 'Dashboard for the online course The Final Third in Football.',
+    category: 'Data dashboard',
+    period: 'Jul — Aug 2022',
+    year: '2022',
+    link: 'https://tercofinal.streamlit.app/',
+  },
+];
 
-const enProjects = buildProjects('en');
-const ptProjects = buildProjects('pt');
-const fallbackProjects: WorkProject[] = [fallbackProject('en', 9), fallbackProject('en', 7)];
+const ptProjectFixtures: ProjectFixture[] = [
+  {
+    id: 9,
+    title: 'ERP Climatizar',
+    description:
+      'Sistema de gestão para a empresa de engenharia Climatizar Engenharia Térmica e Automação.',
+    category: 'Aplicativo web · ERP',
+    period: 'Fev — Jul 2026',
+    year: '2026',
+  },
+  {
+    id: 8,
+    title: 'ERP Planenrac',
+    description:
+      'Sistema de gestão interna com controle de projetos, propostas, contatos e financeiro.',
+    category: 'Aplicativo web · ERP',
+    period: 'Nov 2024 — Ago 2025',
+    year: '2025',
+  },
+  {
+    id: 7,
+    title: 'E-Commerce Maria Bonita',
+    description: 'Loja de joias e semijoias online voltada para o público italiano.',
+    category: 'E-commerce',
+    period: 'Out 2024 — Abr 2025',
+    year: '2025',
+    link: 'https://maria-bonita.it/',
+  },
+  {
+    id: 3,
+    title: 'Alexandre Martins',
+    description:
+      'Aplicativo do estúdio Alexandre Martins para cadastro de treinos, formulários de saúde e testes físicos dos atletas.',
+    category: 'Aplicativo mobile',
+    period: 'Mar — Jul 2024',
+    year: '2024',
+  },
+  {
+    id: 5,
+    title: 'FlowClock',
+    description: 'Aplicativo para gestão de tempo utilizando a técnica Flowtime.',
+    category: 'Aplicativo web',
+    period: 'Jul 2023 — Fev 2024',
+    year: '2024',
+  },
+  {
+    id: 4,
+    title: 'Website Planenrac',
+    description: 'Website da Planenrac Engenharia Térmica.',
+    category: 'Website',
+    period: 'Mai — Jul 2023',
+    year: '2023',
+    link: 'https://www.planenrac.com.br',
+  },
+  {
+    id: 6,
+    title: 'Dashboard',
+    description: 'Dashboard do curso O Terço Final no Futebol.',
+    category: 'Dashboard de dados',
+    period: 'Jul — Ago 2022',
+    year: '2022',
+    link: 'https://tercofinal.streamlit.app/',
+  },
+];
+
+const enProjects: WorkProject[] = enProjectFixtures.map((project) => withImages(project));
+const ptProjects: WorkProject[] = ptProjectFixtures.map((project) => withImages(project));
+
+const fallbackProjects: WorkProject[] = [enProjects[0]!, enProjects[2]!].map((project) => ({
+  ...project,
+  images: [],
+  imagesFrame: 'desktop' as const,
+}));
+
 const singleImageProjects: WorkProject[] = [
   {
-    ...content.en.projects[0]!,
-    images: [{ id: '9c05cdbc-06f6-4c62-aefd-e48b7ca47e1e', width: 4096, height: 2304 }],
+    ...enProjects[0]!,
+    images: [enProjects[0]!.images[0]!],
     imagesFrame: 'desktop',
   },
 ];
+
+const noCategoryProjects: WorkProject[] = [
+  {
+    id: 12,
+    title: 'Featured Project',
+    description: 'Project row with a category label.',
+    category: 'Web app',
+    period: 'Feb — Jul 2026',
+    year: '2026',
+    images: [],
+    imagesFrame: 'desktop',
+  },
+  {
+    id: 10,
+    title: 'No Category Project',
+    description: 'Project row without a category label.',
+    category: '',
+    period: 'Feb — Jul 2026',
+    year: '2026',
+    images: [],
+    imagesFrame: 'desktop',
+  },
+  {
+    id: 11,
+    title: 'Undated Project',
+    description: 'Project row with a non-numeric year.',
+    category: 'Web app',
+    period: '',
+    year: 'TBD',
+    images: [],
+    imagesFrame: 'desktop',
+  },
+];
+
+const emptyProjects: WorkProject[] = [];
 
 const scriptWaits = new WeakMap<HTMLScriptElement, Promise<void>>();
 let scriptObserver: MutationObserver | undefined;
@@ -217,27 +380,137 @@ export const Fallback = {
   args: { lang: 'en' as Lang, projects: fallbackProjects },
 };
 
-function workParts() {
-  const data = content.en;
+function expectNoCategoryWork() {
+  const section = screen.getByRole('region', { name: content.en.work.title });
+  const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row'));
+  expect(rows).toHaveLength(noCategoryProjects.length);
+  const categories = Array.from(section.querySelectorAll<HTMLElement>('.work-category'));
+  expect(categories.map((category) => category.textContent)).toEqual(
+    noCategoryProjects
+      .filter((project) => project.category.length > 0)
+      .map((project) => project.category),
+  );
+  expect(noCategoryProjects.some((project) => project.category.length === 0)).toBe(true);
+  noCategoryProjects.forEach((project, i) => {
+    const category = rows[i]!.querySelector('.work-category');
+    if (project.category) {
+      expect(category).not.toBeNull();
+      expect(category).toHaveTextContent(project.category);
+    } else {
+      expect(category).toBeNull();
+    }
+  });
+  expect(section.querySelector('.section-range')).toHaveTextContent('2026');
+}
+
+function expectCategoryRowsAligned(viewport: 'mobile' | 'tablet' | 'desktop') {
+  const section = screen.getByRole('region', { name: content.en.work.title });
+  const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row')).filter(
+    (row) => !row.classList.contains('featured'),
+  );
+  const categorized = rows.find((row) => row.querySelector('.work-category'));
+  const uncategorized = rows.find((row) => !row.querySelector('.work-category'));
+  if (!categorized || !uncategorized) {
+    throw new Error('NoCategory story needs categorized and uncategorized work rows');
+  }
+
+  const expectedColumns = [
+    { selector: '.work-year', column: viewport === 'mobile' ? '3' : '4' },
+    { selector: '.work-arrow', column: viewport === 'mobile' ? '4' : '5' },
+  ];
+
+  for (const { selector, column } of expectedColumns) {
+    const expected = categorized.querySelector<HTMLElement>(selector);
+    const actual = uncategorized.querySelector<HTMLElement>(selector);
+    if (!expected || !actual) {
+      throw new Error(`NoCategory story is missing ${selector}`);
+    }
+    expect(
+      getComputedStyle(expected).gridColumnStart,
+      `categorized row ${selector} grid column`,
+    ).toBe(column);
+    expect(
+      getComputedStyle(actual).gridColumnStart,
+      `no-category row ${selector} grid column`,
+    ).toBe(column);
+
+    const relativeLeft = (row: HTMLElement, element: HTMLElement) =>
+      element.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    expect(
+      Math.abs(relativeLeft(uncategorized, actual) - relativeLeft(categorized, expected)),
+      `no-category row ${selector} aligns with categorized row`,
+    ).toBeLessThanOrEqual(1);
+  }
+}
+
+export const NoCategory = {
+  args: { lang: 'en' as Lang, projects: noCategoryProjects },
+  globals: desktopGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectNoCategoryWork();
+    expectCategoryRowsAligned('desktop');
+  },
+};
+
+export const NoCategoryTablet = {
+  args: { lang: 'en' as Lang, projects: noCategoryProjects },
+  globals: tabletGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('tablet');
+    expectNoCategoryWork();
+    expectCategoryRowsAligned('tablet');
+  },
+};
+
+export const NoCategoryMobile = {
+  args: { lang: 'en' as Lang, projects: noCategoryProjects },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    expectNoCategoryWork();
+    expectCategoryRowsAligned('mobile');
+  },
+};
+
+export const Empty = {
+  args: { lang: 'en' as Lang, projects: emptyProjects },
+  play: async () => {
+    const section = screen.getByRole('region', { name: content.en.work.title });
+    expect(section.querySelectorAll('.work-row')).toHaveLength(0);
+    expect(section.querySelector('.section-range')).toBeNull();
+  },
+};
+
+function workParts(projects: WorkProject[], lang: Lang = 'en') {
+  const data = content[lang];
   const section = screen.getByRole('region', { name: data.work.title });
   const heading = screen.getByRole('heading', { level: 2, name: data.work.title });
   const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row'));
   const categories = Array.from(section.querySelectorAll<HTMLElement>('.work-category'));
-  if (rows.length !== data.projects.length || categories.length !== rows.length) {
+  const expectedCategories = projects.filter((project) => project.category.length > 0).length;
+  if (rows.length !== projects.length || categories.length !== expectedCategories) {
     throw new Error('Work is missing its project rows or categories');
   }
   return { data, section, heading, rows, categories };
 }
 
-function expectWorkRows(viewport: 'mobile' | 'tablet' | 'desktop') {
+function expectWorkRows(
+  viewport: 'mobile' | 'tablet' | 'desktop',
+  projects: WorkProject[],
+  lang: Lang = 'en',
+) {
   expectNoHorizontalOverflow();
-  const { data, section, heading, rows, categories } = workParts();
+  const { data, section, heading, rows, categories } = workParts(projects, lang);
   const columnCount = viewport === 'mobile' ? 4 : 5;
 
   expectVisibleInViewport(section);
   expectVisibleInViewport(heading);
   expect(categories.map((category) => category.textContent)).toEqual(
-    data.projects.map((project) => project.category),
+    projects.filter((project) => project.category.length > 0).map((project) => project.category),
   );
 
   rows.forEach((row, i) => {
@@ -257,19 +530,19 @@ function expectWorkRows(viewport: 'mobile' | 'tablet' | 'desktop') {
 export const RowFocus = {
   args: { lang: 'en' as Lang, projects: enProjects },
   play: async () => {
-    const { rows } = workParts();
-    const data = content.en;
+    const { rows } = workParts(enProjects);
     const buttons = rows.filter((row) => row.matches('button.work-row--button'));
-    expect(buttons, 'all work rows with images are buttons').toHaveLength(data.projects.length);
+    expect(buttons, 'all work rows with images are buttons').toHaveLength(enProjects.length);
     const firstButton = buttons[0];
     if (!firstButton) {
       throw new Error('Work is missing its gallery row buttons');
     }
+    const firstProject = enProjects[0]!;
     expect(firstButton).toHaveAttribute('type', 'button');
     expect(firstButton).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(firstButton).toHaveAttribute('aria-controls', `project-gallery-${data.projects[0]!.id}`);
+    expect(firstButton).toHaveAttribute('aria-controls', `project-gallery-${firstProject.id}`);
     expect(firstButton.textContent, 'first row is the ERP Climatizar project').toContain(
-      data.projects[0]!.title,
+      firstProject.title,
     );
 
     await userEvent.tab();
@@ -281,8 +554,8 @@ export const RowFocus = {
     const style = getComputedStyle(firstButton);
     expect(style.outlineStyle, 'focused work row outline style').not.toBe('none');
     expect(parseFloat(style.outlineWidth), 'focused work row outline width').toBeGreaterThan(0);
-    expect(style.backgroundColor, 'focused work row accent background').toBe('rgb(31, 68, 54)');
-    expect(style.color, 'focused work row accent ink').toBe('rgb(247, 245, 238)');
+    expect(style.backgroundColor, 'focused work row accent background').toBe('rgb(31, 74, 58)');
+    expect(style.color, 'focused work row accent ink').toBe('rgb(248, 246, 238)');
 
     await userEvent.tab();
     expect(document.activeElement, 'second tab moves to the next work row button').toBe(buttons[1]);
@@ -539,7 +812,7 @@ export const Mobile = {
   play: async () => {
     await settleLayout();
     expectViewport('mobile');
-    const { categories } = expectWorkRows('mobile');
+    const { categories } = expectWorkRows('mobile', enProjects);
 
     for (const category of categories) {
       expect(getComputedStyle(category).display, 'work category hidden below 760px').toBe('none');
@@ -556,7 +829,7 @@ export const Tablet = {
   play: async () => {
     await settleLayout();
     expectViewport('tablet');
-    const { categories } = expectWorkRows('tablet');
+    const { categories } = expectWorkRows('tablet', enProjects);
 
     for (const category of categories) {
       expect(getComputedStyle(category).display, 'work category shown at tablet width').not.toBe(
@@ -576,7 +849,7 @@ export const Dark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
-    const { rows, categories } = expectWorkRows('desktop');
+    const { rows, categories } = expectWorkRows('desktop', enProjects);
 
     for (const category of categories) {
       expectVisibleInViewport(category);
@@ -591,9 +864,9 @@ export const Dark = {
     expect(
       getComputedStyle(featured).color,
       'featured work row uses the dark accent ink token',
-    ).toBe('rgb(18, 32, 27)');
+    ).toBe('rgb(19, 32, 27)');
     expect(getComputedStyle(categories[1]!).color, 'work categories use the dark muted token').toBe(
-      'rgb(147, 160, 155)',
+      'rgb(169, 161, 147)',
     );
 
     expectNoHorizontalOverflow();
@@ -837,11 +1110,11 @@ export const GalleryDark = {
     expectVisibleInViewport(dialog);
     const dialogStyle = getComputedStyle(dialog);
     expect(dialogStyle.backgroundColor, 'dark gallery uses the --term-bg token').toBe(
-      'rgb(18, 22, 23)',
+      'rgb(20, 18, 15)',
     );
-    expect(dialogStyle.color, 'dark gallery uses the dark text token').toBe('rgb(230, 235, 232)');
+    expect(dialogStyle.color, 'dark gallery uses the dark text token').toBe('rgb(236, 231, 220)');
     expect(getComputedStyle(close).color, 'dark gallery close control uses dark ink').toBe(
-      'rgb(230, 235, 232)',
+      'rgb(236, 231, 220)',
     );
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expect(counter.textContent).toBe(`1 / ${project.images.length}`);
