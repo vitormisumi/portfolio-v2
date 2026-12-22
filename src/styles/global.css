@@ -791,7 +791,7 @@ button {
     align-items: stretch;
     flex-wrap: nowrap;
     gap: 0;
-    padding-inline: 1.25rem;
+    padding-inline: clamp(1.25rem, 4vw, 3.5rem);
     font-size: 0.95rem;
   }
 
@@ -809,7 +809,8 @@ button {
 
   .lang-switch {
     gap: 0.25rem;
-    padding: 0.35rem 1.25rem 0.75rem;
+    padding-block: 0.35rem 0.75rem;
+    padding-inline: clamp(1.25rem, 4vw, 3.5rem);
     border-top: 1px solid var(--line);
   }
 
