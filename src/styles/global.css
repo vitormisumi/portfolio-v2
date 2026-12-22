@@ -1361,6 +1361,10 @@ textarea.form-input {
 .contact-social:hover,
 .contact-social:focus-visible {
   color: var(--accent);
+}
+
+.contact-social:hover .contact-social-label,
+.contact-social:focus-visible .contact-social-label {
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-decoration-thickness: 1px;
@@ -1370,6 +1374,7 @@ textarea.form-input {
 .contact-social-arrow {
   color: var(--accent);
   font-size: 0.9em;
+  text-decoration: none;
 }
 
 .contact-status {

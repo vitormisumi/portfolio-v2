@@ -426,6 +426,18 @@ export const SocialLinks = {
     if (!arrow) {
       throw new Error('Contact social link is missing its arrow');
     }
+    const label = github.querySelector<HTMLElement>('.contact-social-label');
+    if (!label) {
+      throw new Error('Contact social link is missing its label');
+    }
+    expect(
+      getComputedStyle(arrow).textDecorationLine,
+      'social arrow has no underline at rest',
+    ).toBe('none');
+    expect(
+      getComputedStyle(label).textDecorationLine,
+      'resting social label has no underline',
+    ).toBe('none');
     expect(getComputedStyle(arrow).color, 'social arrow uses the accent token').toBe(
       'rgb(31, 68, 54)',
     );
@@ -434,19 +446,31 @@ export const SocialLinks = {
       'social arrow is slightly smaller than its label',
     ).toBeLessThan(parseFloat(restStyle.fontSize));
 
-    const hoverRule = findStyleRule('.contact-social:hover');
+    const hoverRule = findStyleRule('.contact-social:hover,');
     expect(hoverRule.selectorText, 'hover shares its styling with focus-visible').toContain(
       '.contact-social:focus-visible',
     );
     expect(hoverRule.style.color, 'hover uses accent text').toBe('var(--accent)');
-    expect(hoverRule.style.textDecorationLine, 'hover underlines the link').toBe('underline');
-    expect(hoverRule.style.textDecorationColor, 'hover underline uses accent color').toBe(
+    expect(hoverRule.style.textDecorationLine, 'hover does not underline the whole link').not.toBe(
+      'underline',
+    );
+
+    const hoverLabelRule = findStyleRule('.contact-social:hover .contact-social-label');
+    expect(
+      hoverLabelRule.selectorText,
+      'hover label styling shares its rule with focus-visible',
+    ).toContain('.contact-social:focus-visible .contact-social-label');
+    expect(hoverLabelRule.style.textDecorationLine, 'hover underlines the label').toBe('underline');
+    expect(hoverLabelRule.style.textDecorationColor, 'hover underline uses accent color').toBe(
       'var(--accent)',
     );
-    expect(hoverRule.style.textDecorationThickness, 'hover underline is 1px thick').toBe('1px');
-    expect(hoverRule.style.textUnderlineOffset, 'hover underline is offset below the text').toBe(
-      '0.38em',
+    expect(hoverLabelRule.style.textDecorationThickness, 'hover underline is 1px thick').toBe(
+      '1px',
     );
+    expect(
+      hoverLabelRule.style.textUnderlineOffset,
+      'hover underline is offset below the text',
+    ).toBe('0.38em');
 
     let tabs = 0; // hover must be real pointer input; focus-visible proves the shared rule applies
     while (document.activeElement !== github && tabs < 12) {
@@ -460,17 +484,22 @@ export const SocialLinks = {
     await waitFor(() => {
       const focusStyle = getComputedStyle(github);
       expect(focusStyle.color, 'focused social link uses accent text').toBe('rgb(31, 68, 54)');
-      expect(focusStyle.textDecorationLine, 'focused social link is underlined').toContain(
+      expect(focusStyle.textDecorationLine, 'focused social link itself is not underlined').toBe(
+        'none',
+      );
+      const labelStyle = getComputedStyle(label);
+      expect(labelStyle.textDecorationLine, 'focused social label is underlined').toContain(
         'underline',
       );
-      expect(focusStyle.textDecorationColor, 'focused social link underlines in accent').toBe(
+      expect(labelStyle.textDecorationColor, 'focused social label underlines in accent').toBe(
         'rgb(31, 68, 54)',
       );
     });
     const focusStyle = getComputedStyle(github);
-    expect(focusStyle.textDecorationThickness, 'focused underline is 1px thick').toBe('1px');
+    const focusLabelStyle = getComputedStyle(label);
+    expect(focusLabelStyle.textDecorationThickness, 'focused underline is 1px thick').toBe('1px');
     expect(
-      parseFloat(focusStyle.textUnderlineOffset),
+      parseFloat(focusLabelStyle.textUnderlineOffset),
       'focused underline is offset below the text',
     ).toBeGreaterThan(0);
     expect(focusStyle.outlineStyle, 'focused social link keeps the global focus outline').not.toBe(
@@ -480,16 +509,34 @@ export const SocialLinks = {
       parseFloat(focusStyle.outlineWidth),
       'focused social link keeps a visible focus outline width',
     ).toBeGreaterThan(0);
+    expect(
+      getComputedStyle(arrow).textDecorationLine,
+      'social arrow has no underline while focused',
+    ).toBe('none');
 
     await userEvent.tab();
     expect(document.activeElement, 'tab reaches the LinkedIn link').toBe(linkedin);
+    const linkedinLabel = linkedin.querySelector<HTMLElement>('.contact-social-label');
+    if (!linkedinLabel) {
+      throw new Error('LinkedIn social link is missing its label');
+    }
+    const linkedinArrow = linkedin.querySelector<HTMLElement>('.contact-social-arrow');
+    if (!linkedinArrow) {
+      throw new Error('LinkedIn social link is missing its arrow');
+    }
     await waitFor(() => {
       const linkedinStyle = getComputedStyle(linkedin);
       expect(linkedinStyle.color, 'focused LinkedIn link uses accent text').toBe('rgb(31, 68, 54)');
-      expect(linkedinStyle.textDecorationLine, 'focused LinkedIn link is underlined').toContain(
-        'underline',
-      );
+      const linkedinLabelStyle = getComputedStyle(linkedinLabel);
+      expect(
+        linkedinLabelStyle.textDecorationLine,
+        'focused LinkedIn label is underlined',
+      ).toContain('underline');
     });
+    expect(
+      getComputedStyle(linkedinArrow).textDecorationLine,
+      'LinkedIn arrow has no underline while focused',
+    ).toBe('none');
   },
 };
 
