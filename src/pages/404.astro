@@ -1,6 +1,7 @@
 ---
 import { Font } from 'astro:assets';
 import '../styles/global.css';
+import { themeInitScript } from '../scripts/theme';
 ---
 
 <!doctype html>
@@ -14,17 +15,7 @@ import '../styles/global.css';
     <link rel="icon" href="/favicon.ico" />
     <Font cssVariable="--font-space-grotesk" preload />
     <Font cssVariable="--font-share-tech-mono" preload />
-    <script is:inline>
-      try {
-        var t = localStorage.getItem('vm-theme');
-        if (t !== 'light' && t !== 'dark') {
-          t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.dataset.theme = t;
-      } catch (e) {
-        document.documentElement.dataset.theme = 'light';
-      }
-    </script>
+    <script is:inline set:html={themeInitScript}></script>
   </head>
   <body id="top">
     <main id="main" class="not-found container">

@@ -1,11 +1,13 @@
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { MODES, PALETTES, type ThemePalette } from '../scripts/theme';
+import { expect, screen, userEvent, within } from 'storybook/test';
 import Header from './Header.astro';
 import {
   darkGlobals,
   expectDarkTheme,
   expectNoHorizontalOverflow,
+  expectPalette,
   expectViewport,
   expectVisible,
   expectVisibleInViewport,
@@ -71,6 +73,51 @@ async function waitForComponentScripts(): Promise<void> {
   await Promise.all(scripts.map((script) => trackComponentScript(script)));
 }
 
+let restoreMatchMedia: (() => void) | undefined;
+let setPrefersDark: ((matches: boolean) => void) | undefined;
+
+function mockPrefersColorScheme(): void {
+  const originalMatchMedia = window.matchMedia.bind(window);
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  let matches = false;
+  const media = {
+    get matches() {
+      return matches;
+    },
+    media: '(prefers-color-scheme: dark)',
+    onchange: null,
+    addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      if (typeof listener === 'function') {
+        listeners.add(listener as (event: MediaQueryListEvent) => void);
+      }
+    },
+    removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      if (typeof listener === 'function') {
+        listeners.delete(listener as (event: MediaQueryListEvent) => void);
+      }
+    },
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => true,
+  } as unknown as MediaQueryList;
+  window.matchMedia = ((query: string) =>
+    query === '(prefers-color-scheme: dark)'
+      ? media
+      : originalMatchMedia(query)) as typeof window.matchMedia;
+  setPrefersDark = (next) => {
+    matches = next;
+    const event = { matches: next, media: media.media } as MediaQueryListEvent;
+    for (const listener of listeners) {
+      listener(event);
+    }
+  };
+  restoreMatchMedia = () => {
+    window.matchMedia = originalMatchMedia;
+    setPrefersDark = undefined;
+    restoreMatchMedia = undefined;
+  };
+}
+
 const meta = {
   title: 'Components/Header',
   component: Header,
@@ -104,14 +151,192 @@ function headerParts() {
   const header = screen.getByRole('banner');
   const inner = header.querySelector<HTMLElement>('.site-header-inner');
   const tools = header.querySelector<HTMLElement>('.site-tools');
-  const toggle = header.querySelector<HTMLButtonElement>('.theme-toggle');
-  if (!inner || !tools || !toggle) {
-    throw new Error('Header is missing its layout or theme toggle elements');
+  const trigger = header.querySelector<HTMLButtonElement>('.theme-trigger');
+  const panel = header.querySelector<HTMLElement>('.theme-panel');
+  if (!inner || !tools || !trigger || !panel) {
+    throw new Error('Header is missing its layout or theme picker elements');
   }
   const brand = within(header).getByRole('link', { name: 'Vitor Misumi' });
   const nav = within(header).getByRole('navigation', { name: t.nav.navLabel });
   const links = within(nav).getAllByRole('link');
-  return { t, header, inner, brand, nav, links, tools, toggle };
+  return { t, header, inner, brand, nav, links, tools, trigger, panel };
+}
+
+function radio(panel: HTMLElement, name: string, value: string): HTMLInputElement {
+  const input = panel.querySelector<HTMLInputElement>(
+    `input[type="radio"][name="${name}"][value="${value}"]`,
+  );
+  if (!input) {
+    throw new Error(`Missing theme radio ${name}=${value}`);
+  }
+  return input;
+}
+
+const paletteAccents: Record<ThemePalette, { light: string; dark: string }> = {
+  bone: { light: '#1f4a3a', dark: '#8fc0a9' },
+  grey: { light: '#363b3f', dark: '#c0c7cc' },
+  blueprint: { light: '#1f4f80', dark: '#8cb8e0' },
+  copper: { light: '#91431e', dark: '#e0a273' },
+};
+
+const paletteSwatches: Record<
+  ThemePalette,
+  {
+    lightBg: string;
+    lightText: string;
+    lightAccent: string;
+    darkBg: string;
+    darkText: string;
+    darkAccent: string;
+  }
+> = {
+  bone: {
+    lightBg: '#f3f1e8',
+    lightText: '#1f1e18',
+    lightAccent: '#1f4a3a',
+    darkBg: '#1b1916',
+    darkText: '#ece7dc',
+    darkAccent: '#8fc0a9',
+  },
+  grey: {
+    lightBg: '#f0f1f2',
+    lightText: '#1b1e20',
+    lightAccent: '#363b3f',
+    darkBg: '#141618',
+    darkText: '#e6e9eb',
+    darkAccent: '#c0c7cc',
+  },
+  blueprint: {
+    lightBg: '#eef1f4',
+    lightText: '#15202b',
+    lightAccent: '#1f4f80',
+    darkBg: '#12171d',
+    darkText: '#e6edf3',
+    darkAccent: '#8cb8e0',
+  },
+  copper: {
+    lightBg: '#f3f0ea',
+    lightText: '#241f19',
+    lightAccent: '#91431e',
+    darkBg: '#171513',
+    darkText: '#ebe6de',
+    darkAccent: '#e0a273',
+  },
+};
+
+function hexToRgb(hex: string): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255})`;
+}
+
+function expectAccent(palette: ThemePalette, mode: 'light' | 'dark'): void {
+  const root = document.documentElement;
+  expect(
+    getComputedStyle(root).getPropertyValue('--accent').trim(),
+    `${palette} ${mode} --accent token`,
+  ).toBe(paletteAccents[palette][mode]);
+}
+
+function expectSwatch(palette: ThemePalette, panel: HTMLElement): void {
+  const label = radio(panel, 'theme-palette', palette).closest<HTMLElement>('label');
+  if (!label) {
+    throw new Error(`Missing palette option label for ${palette}`);
+  }
+  const swatch = paletteSwatches[palette];
+  const style = getComputedStyle(label);
+  const checks: Array<[string, string, string]> = [
+    ['--swatch-light-bg', swatch.lightBg, 'light swatch bg'],
+    ['--swatch-light-text', swatch.lightText, 'light swatch text'],
+    ['--swatch-light-accent', swatch.lightAccent, 'light swatch accent'],
+    ['--swatch-dark-bg', swatch.darkBg, 'dark swatch bg'],
+    ['--swatch-dark-text', swatch.darkText, 'dark swatch text'],
+    ['--swatch-dark-accent', swatch.darkAccent, 'dark swatch accent'],
+  ];
+  for (const [property, expected, description] of checks) {
+    expect(style.getPropertyValue(property).trim(), `${palette} ${description}`).toBe(expected);
+  }
+}
+
+function expectVisibleSwatch(
+  palette: ThemePalette,
+  mode: 'light' | 'dark',
+  panel: HTMLElement,
+): void {
+  const label = radio(panel, 'theme-palette', palette).closest<HTMLElement>('label');
+  if (!label) {
+    throw new Error(`Missing palette option label for ${palette}`);
+  }
+  const tile = label.querySelector<HTMLElement>('.theme-swatch');
+  if (!tile) {
+    throw new Error(`Missing palette swatch tile for ${palette}`);
+  }
+  const swatch = paletteSwatches[palette];
+  const bg = mode === 'light' ? swatch.lightBg : swatch.darkBg;
+  const text = mode === 'light' ? swatch.lightText : swatch.darkText;
+  const accent = mode === 'light' ? swatch.lightAccent : swatch.darkAccent;
+  expect(getComputedStyle(tile).backgroundColor, `${palette} ${mode} tile bg`).toBe(hexToRgb(bg));
+  expect(
+    getComputedStyle(tile, '::before').backgroundColor,
+    `${palette} ${mode} tile text line`,
+  ).toBe(hexToRgb(text));
+  expect(
+    getComputedStyle(tile, '::after').backgroundColor,
+    `${palette} ${mode} tile accent bar`,
+  ).toBe(hexToRgb(accent));
+}
+
+function expectAllVisibleSwatches(mode: 'light' | 'dark', panel: HTMLElement): void {
+  for (const palette of PALETTES) {
+    expectVisibleSwatch(palette, mode, panel);
+  }
+}
+
+function expectSingleLine(element: HTMLElement, label: string): void {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0 && rect.height > 0,
+  );
+  expect(rects.length, `${label} has text rects`).toBeGreaterThan(0);
+  const lineTops = new Set(rects.map((rect) => Math.round(rect.top)));
+  expect(lineTops.size, `${label} stays on one line`).toBe(1);
+}
+
+function optionLabelSpan(option: HTMLElement): HTMLElement {
+  const spans = option.querySelectorAll<HTMLElement>('span');
+  const span = spans[spans.length - 1];
+  if (!span) {
+    throw new Error('Theme option is missing its label text');
+  }
+  return span;
+}
+
+function expectTriggerGeometry(trigger: HTMLElement): DOMRect {
+  const rect = trigger.getBoundingClientRect();
+  expect(
+    Math.abs(rect.width - 33.6),
+    'theme trigger keeps the old toggle pill width',
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(rect.height - 27.2),
+    'theme trigger keeps the old toggle pill height',
+  ).toBeLessThanOrEqual(1);
+  return rect;
+}
+
+function expectPanelWithinViewport(panel: HTMLElement): DOMRect {
+  const rect = panel.getBoundingClientRect();
+  expect(rect.width, 'open panel has width').toBeGreaterThan(0);
+  expect(rect.height, 'open panel has height').toBeGreaterThan(0);
+  expect(rect.left, 'open panel left edge fits viewport').toBeGreaterThanOrEqual(-1);
+  expect(rect.right, 'open panel right edge fits viewport').toBeLessThanOrEqual(
+    window.innerWidth + 1,
+  );
+  expect(rect.top, 'open panel top edge fits viewport').toBeGreaterThanOrEqual(-1);
+  expect(rect.bottom, 'open panel bottom edge fits viewport').toBeLessThanOrEqual(
+    window.innerHeight + 1,
+  );
+  return rect;
 }
 
 function expectSingleRowHeader() {
@@ -220,62 +445,472 @@ export const Tablet = {
   },
 };
 
-export const ThemeToggle = {
+export const DefaultOpen = {
   args: { lang: 'en' as Lang },
-  play: async () => {
-    await waitForComponentScripts();
-    const t = content.en;
-    const { header, toggle } = headerParts();
+  beforeEach: () => {
     const root = document.documentElement;
-    const moon = toggle.querySelector<SVGElement>('.icon-moon');
-    const sun = toggle.querySelector<SVGElement>('.icon-sun');
-    if (!moon || !sun) {
-      throw new Error('Theme toggle icons are missing');
+    root.dataset.mode = 'system';
+    root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    root.dataset.palette = 'bone';
+  },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    await waitForComponentScripts();
+
+    const t = content.en;
+    const { header, trigger, panel } = headerParts();
+    const root = document.documentElement;
+
+    expect(root.dataset.mode, 'default mode is system').toBe('system');
+    expect(root.dataset.palette, 'default palette is bone').toBe('bone');
+    expect(
+      localStorage.getItem('vm-theme'),
+      'initial sync does not write theme storage',
+    ).toBeNull();
+    expect(
+      localStorage.getItem('vm-palette'),
+      'initial sync does not write palette storage',
+    ).toBeNull();
+
+    expect(trigger).toHaveAttribute('type', 'button');
+    expect(trigger).toHaveAttribute('aria-label', t.theme.label);
+    expect(trigger).toHaveAttribute('title', t.theme.label);
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveAttribute('aria-controls', panel.id);
+    expect(panel).toHaveAttribute('role', 'dialog');
+    expect(panel).toHaveAttribute('aria-label', t.theme.panelLabel);
+    expect(panel).toHaveAttribute('hidden');
+    expect(panel.id).toMatch(/^theme-panel-en-[a-z0-9]+$/);
+
+    const icon = trigger.querySelector('svg');
+    if (!icon) {
+      throw new Error('Theme trigger is missing its palette icon');
+    }
+    expect(icon).toHaveAttribute('width', '14');
+    expect(icon).toHaveAttribute('height', '14');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(icon).toHaveAttribute('focusable', 'false');
+    expectTriggerGeometry(trigger);
+
+    const groups = Array.from(panel.querySelectorAll<HTMLFieldSetElement>('fieldset.theme-group'));
+    expect(groups, 'mode and color scheme fieldsets').toHaveLength(2);
+    expect(groups.map((group) => group.querySelector('legend')?.textContent?.trim())).toEqual([
+      t.theme.modeLabel,
+      t.theme.schemeLabel,
+    ]);
+
+    const modeOptions = groups[0].querySelector<HTMLElement>('.theme-mode-options');
+    const schemeOptions = groups[1].querySelector<HTMLElement>('.theme-scheme-options');
+    if (!modeOptions || !schemeOptions) {
+      throw new Error('Theme picker is missing its option groups');
     }
 
-    expect(root.dataset.theme, 'story starts in light mode').toBe('light');
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(toggle).toHaveAttribute('aria-label', t.theme.toDark);
-    expect(toggle).toHaveAttribute('title', t.theme.toDark);
-    expect(localStorage.getItem('vm-theme'), 'no stored theme initially').toBeNull();
-    expect(getComputedStyle(moon).display, 'moon icon shown in light mode').not.toBe('none');
-    expect(getComputedStyle(sun).display, 'sun icon hidden in light mode').toBe('none');
+    const modeInputs = Array.from(
+      modeOptions.querySelectorAll<HTMLInputElement>('input[type="radio"][name="theme-mode"]'),
+    );
+    expect(modeInputs.map((input) => input.value)).toEqual([...MODES]);
+    for (const mode of MODES) {
+      const input = radio(panel, 'theme-mode', mode);
+      expect(input.checked, `${mode} mode radio state`).toBe(mode === 'system');
+      expect(input.closest('label')?.textContent?.trim()).toBe(t.theme.modes[mode]);
+      expect(within(panel).getByRole('radio', { name: t.theme.modes[mode], hidden: true })).toBe(
+        input,
+      );
+    }
 
-    await userEvent.click(toggle);
+    const schemeInputs = Array.from(
+      schemeOptions.querySelectorAll<HTMLInputElement>('input[type="radio"][name="theme-palette"]'),
+    );
+    expect(schemeInputs.map((input) => input.value)).toEqual([...PALETTES]);
+    for (const palette of PALETTES) {
+      const input = radio(panel, 'theme-palette', palette);
+      const label = input.closest<HTMLElement>('label');
+      expect(input.checked, `${palette} palette radio state`).toBe(palette === 'bone');
+      expect(label).toHaveClass('theme-scheme-option');
+      expect(label).toHaveAttribute('data-palette', palette);
+      expect(label?.textContent?.trim()).toBe(t.theme.schemes[palette]);
+      expect(label?.querySelectorAll('.theme-swatch')).toHaveLength(1);
+      expect(label?.querySelectorAll('.theme-swatch-half')).toHaveLength(0);
+      expectSwatch(palette, panel);
+      expect(
+        within(panel).getByRole('radio', { name: t.theme.schemes[palette], hidden: true }),
+      ).toBe(input);
+    }
+    expectAllVisibleSwatches(root.dataset.theme === 'dark' ? 'dark' : 'light', panel);
 
-    expect(root.dataset.theme, 'mouse click switches root to dark theme').toBe('dark');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(toggle).toHaveAttribute('aria-label', t.theme.toLight);
-    expect(toggle).toHaveAttribute('title', t.theme.toLight);
-    expect(localStorage.getItem('vm-theme'), 'dark theme persisted').toBe('dark');
-    expect(getComputedStyle(moon).display, 'moon icon hidden in dark mode').toBe('none');
-    expect(getComputedStyle(sun).display, 'sun icon shown in dark mode').not.toBe('none');
-    expect(
-      within(header).getByRole('button', { name: t.theme.toLight }),
-      'toggle is found by its light-mode label',
-    ).toBe(toggle);
+    const triggerBefore = trigger.getBoundingClientRect();
+    await userEvent.click(trigger);
 
-    expect(document.activeElement, 'mouse click focuses the toggle').toBe(toggle);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(document.activeElement, 'trigger keeps focus when opening').toBe(trigger);
+    const triggerAfter = trigger.getBoundingClientRect();
+    expect(Math.abs(triggerAfter.width - triggerBefore.width)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(triggerAfter.height - triggerBefore.height)).toBeLessThanOrEqual(0.5);
+    expectTriggerGeometry(trigger);
+
+    expectVisible(panel);
+    expect(within(header).getByRole('dialog', { name: t.theme.panelLabel })).toBe(panel);
+    const panelRect = expectPanelWithinViewport(panel);
+    expect(panelRect.top, 'panel opens below the trigger').toBeGreaterThanOrEqual(
+      triggerAfter.bottom - 1,
+    );
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const KeyboardAndOutside = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    await waitForComponentScripts();
+
+    const { trigger, panel } = headerParts();
+    const root = document.documentElement;
+
+    expect(panel).toHaveAttribute('hidden');
+    await userEvent.click(trigger);
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
     await userEvent.tab({ shift: true });
     await userEvent.tab();
-    expect(document.activeElement, 'keyboard tab returns focus to the toggle').toBe(toggle);
-    expect(toggle.matches(':focus-visible'), 'keyboard-focused toggle matches :focus-visible').toBe(
+    expect(document.activeElement, 'keyboard tab returns focus to the trigger').toBe(trigger);
+    expect(trigger.matches(':focus-visible'), 'keyboard-focused trigger shows :focus-visible').toBe(
       true,
     );
-    const toggleStyle = getComputedStyle(toggle);
-    expect(toggleStyle.outlineStyle, 'focused toggle outline style').not.toBe('none');
-    expect(parseFloat(toggleStyle.outlineWidth), 'focused toggle outline width').toBeGreaterThan(0);
+    const triggerStyle = getComputedStyle(trigger);
+    expect(triggerStyle.outlineStyle, 'focused trigger outline style').not.toBe('none');
+    expect(parseFloat(triggerStyle.outlineWidth), 'focused trigger outline width').toBeGreaterThan(
+      0,
+    );
+
+    const checkedMode = radio(panel, 'theme-mode', 'light');
+    const checkedScheme = radio(panel, 'theme-palette', 'bone');
+    trigger.focus();
+    await userEvent.tab();
+    expect(document.activeElement, 'tab reaches the checked mode radio').toBe(checkedMode);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(root.dataset.mode, 'arrow key selects the next mode').toBe('dark');
+    expect(radio(panel, 'theme-mode', 'dark').checked).toBe(true);
+    expect(localStorage.getItem('vm-theme')).toBe('dark');
+    expect(panel).not.toHaveAttribute('hidden');
+
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(root.dataset.mode, 'arrow key selects the previous mode').toBe('light');
+    expect(checkedMode.checked).toBe(true);
+
+    await userEvent.tab();
+    expect(document.activeElement, 'tab reaches the checked palette radio').toBe(checkedScheme);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(root.dataset.palette, 'arrow key selects the next palette').toBe('grey');
+    expect(radio(panel, 'theme-palette', 'grey').checked).toBe(true);
+    expect(localStorage.getItem('vm-palette')).toBe('grey');
+    expectPalette('grey', 'light');
+    expect(panel).not.toHaveAttribute('hidden');
+
+    await userEvent.keyboard('{Escape}');
+    expect(panel, 'Escape closes the panel').toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement, 'Escape returns focus to the trigger').toBe(trigger);
 
     await userEvent.keyboard('{Enter}');
+    expect(panel, 'keyboard activation reopens the panel').not.toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
-    expect(root.dataset.theme, 'keyboard activation returns root to light theme').toBe('light');
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(toggle).toHaveAttribute('aria-label', t.theme.toDark);
-    expect(toggle).toHaveAttribute('title', t.theme.toDark);
-    expect(localStorage.getItem('vm-theme'), 'light theme persisted').toBe('light');
-    expect(getComputedStyle(moon).display, 'moon icon shown again').not.toBe('none');
-    expect(getComputedStyle(sun).display, 'sun icon hidden again').toBe('none');
-    expect(within(header).getByRole('button', { name: t.theme.toDark })).toBe(toggle);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(panel, 'outside pointerdown closes the panel').toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(trigger);
+    expect(panel).not.toHaveAttribute('hidden');
+    await userEvent.click(trigger);
+    expect(panel, 'trigger click toggles the panel closed').toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+export const ModePersistenceAndSystem = {
+  args: { lang: 'en' as Lang },
+  beforeEach: () => {
+    mockPrefersColorScheme();
+  },
+  afterEach: () => {
+    restoreMatchMedia?.();
+  },
+  play: async () => {
+    await settleLayout();
+    await waitForComponentScripts();
+
+    if (!setPrefersDark) {
+      throw new Error('matchMedia mock was not installed');
+    }
+    const { trigger, panel } = headerParts();
+    const root = document.documentElement;
+
+    expect(root.dataset.mode, 'story starts in light mode').toBe('light');
+    expect(root.dataset.theme, 'story starts in light theme').toBe('light');
+    expect(root.dataset.palette).toBe('bone');
+
+    await userEvent.click(trigger);
+    expect(panel).not.toHaveAttribute('hidden');
+
+    await userEvent.click(radio(panel, 'theme-mode', 'dark'));
+    expect(root.dataset.mode).toBe('dark');
+    expect(root.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('vm-theme')).toBe('dark');
+    expectPalette('bone', 'dark');
+    expectAllVisibleSwatches('dark', panel);
+    expect(panel, 'panel stays open while selecting a mode').not.toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.click(radio(panel, 'theme-mode', 'light'));
+    expect(root.dataset.mode).toBe('light');
+    expect(root.dataset.theme).toBe('light');
+    expect(localStorage.getItem('vm-theme')).toBe('light');
+    expectPalette('bone', 'light');
+    expectAllVisibleSwatches('light', panel);
+
+    setPrefersDark(true);
+    expect(root.dataset.theme, 'explicit light mode ignores OS changes').toBe('light');
+    expectPalette('bone', 'light');
+    expectAllVisibleSwatches('light', panel);
+
+    await userEvent.click(radio(panel, 'theme-mode', 'system'));
+    expect(root.dataset.mode).toBe('system');
+    expect(localStorage.getItem('vm-theme')).toBe('system');
+    expect(root.dataset.theme, 'system mode uses current OS preference').toBe('dark');
+    expectPalette('bone', 'dark');
+    expectAllVisibleSwatches('dark', panel);
+
+    setPrefersDark(false);
+    expect(root.dataset.theme, 'system mode follows live OS light change').toBe('light');
+    expectPalette('bone', 'light');
+    expectAllVisibleSwatches('light', panel);
+
+    setPrefersDark(true);
+    expect(root.dataset.theme, 'system mode follows live OS dark change').toBe('dark');
+    expectPalette('bone', 'dark');
+    expectAllVisibleSwatches('dark', panel);
+    expect(panel).not.toHaveAttribute('hidden');
+  },
+};
+
+export const SchemePersistence = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    await waitForComponentScripts();
+
+    const { trigger, panel } = headerParts();
+    const root = document.documentElement;
+
+    expect(root.dataset.mode).toBe('light');
+    expect(root.dataset.palette).toBe('bone');
+    await userEvent.click(trigger);
+
+    const order: ThemePalette[] = ['grey', 'blueprint', 'copper', 'bone'];
+    for (const palette of order) {
+      await userEvent.click(radio(panel, 'theme-palette', palette));
+      expect(root.dataset.palette).toBe(palette);
+      expect(localStorage.getItem('vm-palette')).toBe(palette);
+      expect(root.dataset.theme, 'palette change keeps current mode').toBe('light');
+      expectPalette(palette, 'light');
+      expectAccent(palette, 'light');
+      expectSwatch(palette, panel);
+      expectVisibleSwatch(palette, 'light', panel);
+      expect(radio(panel, 'theme-palette', palette).checked).toBe(true);
+      expect(panel, 'panel stays open while selecting a scheme').not.toHaveAttribute('hidden');
+    }
+    expect(
+      localStorage.getItem('vm-theme'),
+      'palette changes do not write theme storage',
+    ).toBeNull();
+  },
+};
+
+export const AllSchemes = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    await waitForComponentScripts();
+
+    const { trigger, panel } = headerParts();
+    const root = document.documentElement;
+    await userEvent.click(trigger);
+
+    // Move off the default palette so selecting bone fires a change event.
+    await userEvent.click(radio(panel, 'theme-palette', 'copper'));
+
+    const palettes: ThemePalette[] = ['bone', 'grey', 'blueprint', 'copper'];
+    for (const palette of palettes) {
+      await userEvent.click(radio(panel, 'theme-palette', palette));
+      expect(root.dataset.palette).toBe(palette);
+      expectSwatch(palette, panel);
+      for (const mode of ['dark', 'light'] as const) {
+        await userEvent.click(radio(panel, 'theme-mode', mode));
+        expect(root.dataset.mode, `${palette} ${mode} data-mode`).toBe(mode);
+        expect(root.dataset.theme, `${palette} ${mode} data-theme`).toBe(mode);
+        expectPalette(palette, mode);
+        expectAccent(palette, mode);
+        expectAllVisibleSwatches(mode, panel);
+        expect(localStorage.getItem('vm-theme')).toBe(mode);
+        expect(localStorage.getItem('vm-palette')).toBe(palette);
+        expect(panel, 'panel stays open through the matrix').not.toHaveAttribute('hidden');
+      }
+    }
+  },
+};
+
+export const PaletteToolbar = {
+  args: { lang: 'en' as Lang },
+  globals: { ...darkGlobals, palette: 'copper' },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    await waitForComponentScripts();
+
+    const { trigger, panel } = headerParts();
+    const root = document.documentElement;
+
+    expect(root.dataset.theme, 'dark global sets data-theme').toBe('dark');
+    expect(root.dataset.mode, 'dark global sets data-mode').toBe('dark');
+    expect(root.dataset.palette, 'palette global sets data-palette').toBe('copper');
+    expectPalette('copper', 'dark');
+    expectAccent('copper', 'dark');
+    expect(getComputedStyle(document.body).backgroundColor).toBe('rgb(23, 21, 19)');
+    expect(radio(panel, 'theme-mode', 'dark').checked, 'dark radio synced').toBe(true);
+    expect(radio(panel, 'theme-palette', 'copper').checked, 'copper radio synced').toBe(true);
+    expectTriggerGeometry(trigger);
+
+    await userEvent.click(trigger);
+    expect(panel).not.toHaveAttribute('hidden');
+    expectVisible(panel);
+    expectPanelWithinViewport(panel);
+    expectAllVisibleSwatches('dark', panel);
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const MobileThemePanel = {
+  args: { lang: 'en' as Lang },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    expectNoHorizontalOverflow();
+    await waitForComponentScripts();
+
+    const { trigger, panel } = headerParts();
+    expect(panel).toHaveAttribute('hidden');
+    expectTriggerGeometry(trigger);
+
+    await userEvent.click(trigger);
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expectVisible(panel);
+    expectVisibleInViewport(panel);
+    const panelRect = expectPanelWithinViewport(panel);
+    const triggerRect = trigger.getBoundingClientRect();
+    expect(panelRect.top, 'mobile panel opens below the trigger').toBeGreaterThanOrEqual(
+      triggerRect.bottom - 1,
+    );
+    expect(panelRect.width, 'mobile panel stays bounded to viewport width').toBeLessThanOrEqual(
+      window.innerWidth,
+    );
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const MobileThemePanelPtBr = {
+  args: { lang: 'pt' as Lang },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    expectNoHorizontalOverflow();
+    await waitForComponentScripts();
+
+    const t = content.pt;
+    const header = screen.getByRole('banner');
+    const trigger = header.querySelector<HTMLButtonElement>('.theme-trigger');
+    const panel = header.querySelector<HTMLElement>('.theme-panel');
+    if (!trigger || !panel) {
+      throw new Error('Header is missing its theme picker elements');
+    }
+    expect(panel).toHaveAttribute('hidden');
+
+    await userEvent.click(trigger);
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expectVisible(panel);
+    expectVisibleInViewport(panel);
+    const panelRect = expectPanelWithinViewport(panel);
+    expect(
+      panelRect.width,
+      'pt-BR mobile panel stays bounded to viewport width',
+    ).toBeLessThanOrEqual(window.innerWidth);
+    const panelStyle = getComputedStyle(panel);
+    const contentLeft =
+      panelRect.left + parseFloat(panelStyle.borderLeftWidth) + parseFloat(panelStyle.paddingLeft);
+    const contentRight =
+      panelRect.right -
+      parseFloat(panelStyle.borderRightWidth) -
+      parseFloat(panelStyle.paddingRight);
+
+    const modeOptions = Array.from(panel.querySelectorAll<HTMLElement>('.theme-mode-option'));
+    expect(modeOptions.map((option) => option.textContent?.trim())).toEqual(
+      MODES.map((mode) => t.theme.modes[mode]),
+    );
+    const modeTops = modeOptions.map((option) => Math.round(option.getBoundingClientRect().top));
+    expect(
+      Math.max(...modeTops) - Math.min(...modeTops),
+      'pt-BR mode options share one row',
+    ).toBeLessThanOrEqual(1);
+    for (const [index, option] of modeOptions.entries()) {
+      const expectedLabel = t.theme.modes[MODES[index]!];
+      const text = optionLabelSpan(option);
+      expectSingleLine(text, `pt-BR mode ${expectedLabel}`);
+      const textStyle = getComputedStyle(text);
+      expect(textStyle.whiteSpace, `pt-BR mode ${expectedLabel} white-space`).toBe('nowrap');
+      expect(textStyle.overflowWrap, `pt-BR mode ${expectedLabel} overflow-wrap`).toBe('normal');
+      expect(
+        text.scrollWidth,
+        `pt-BR mode ${expectedLabel} fits without clipping`,
+      ).toBeLessThanOrEqual(text.clientWidth + 1);
+      const optionRect = option.getBoundingClientRect();
+      expect(
+        optionRect.left,
+        `pt-BR mode ${expectedLabel} left edge fits panel`,
+      ).toBeGreaterThanOrEqual(contentLeft - 1);
+      expect(
+        optionRect.right,
+        `pt-BR mode ${expectedLabel} right edge fits panel`,
+      ).toBeLessThanOrEqual(contentRight + 1);
+    }
+
+    const schemeOptions = Array.from(panel.querySelectorAll<HTMLElement>('.theme-scheme-option'));
+    expect(schemeOptions.map((option) => optionLabelSpan(option).textContent?.trim())).toEqual(
+      PALETTES.map((palette) => t.theme.schemes[palette]),
+    );
+    for (const [index, option] of schemeOptions.entries()) {
+      const expectedLabel = t.theme.schemes[PALETTES[index]!];
+      expectSingleLine(optionLabelSpan(option), `pt-BR scheme ${expectedLabel}`);
+      const optionRect = option.getBoundingClientRect();
+      expect(
+        optionRect.left,
+        `pt-BR scheme ${expectedLabel} left edge fits panel`,
+      ).toBeGreaterThanOrEqual(contentLeft - 1);
+      expect(
+        optionRect.right,
+        `pt-BR scheme ${expectedLabel} right edge fits panel`,
+      ).toBeLessThanOrEqual(contentRight + 1);
+    }
+
+    expectNoHorizontalOverflow();
   },
 };
 
@@ -285,10 +920,11 @@ export const Dark = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    await waitForComponentScripts();
     expectDarkTheme();
     expectNoHorizontalOverflow();
 
-    const { t, header, inner, brand, nav, links, tools, toggle } = headerParts();
+    const { t, header, inner, brand, nav, links, tools, trigger, panel } = headerParts();
 
     expectVisibleInViewport(header);
     expectVisibleInViewport(brand);
@@ -314,29 +950,14 @@ export const Dark = {
     expect(navRect.left, 'nav sits after brand').toBeGreaterThanOrEqual(brandRect.right - 1);
     expect(toolsRect.left, 'tools sit after nav').toBeGreaterThanOrEqual(navRect.right - 1);
 
-    await waitFor(
-      () => {
-        expect(toggle, 'theme toggle reflects dark mode').toHaveAttribute('aria-pressed', 'true');
-        expect(toggle, 'theme toggle offers light mode').toHaveAttribute(
-          'aria-label',
-          t.theme.toLight,
-        );
-        expect(toggle, 'theme toggle title offers light mode').toHaveAttribute(
-          'title',
-          t.theme.toLight,
-        );
-      },
-      { timeout: 3000 },
-    );
-    expect(within(header).getByRole('button', { name: t.theme.toLight })).toBe(toggle);
-
-    const moon = toggle.querySelector<SVGElement>('.icon-moon');
-    const sun = toggle.querySelector<SVGElement>('.icon-sun');
-    if (!moon || !sun) {
-      throw new Error('Theme toggle icons are missing');
-    }
-    expect(getComputedStyle(moon).display, 'moon icon hidden in dark mode').toBe('none');
-    expect(getComputedStyle(sun).display, 'sun icon shown in dark mode').not.toBe('none');
+    expect(trigger).toHaveAttribute('aria-label', t.theme.label);
+    expect(trigger).toHaveAttribute('title', t.theme.label);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).toHaveAttribute('hidden');
+    expect(within(header).getByRole('button', { name: t.theme.label })).toBe(trigger);
+    expect(radio(panel, 'theme-mode', 'dark').checked, 'dark radio synced').toBe(true);
+    expect(radio(panel, 'theme-palette', 'bone').checked, 'bone radio synced').toBe(true);
+    expectTriggerGeometry(trigger);
 
     expectNoHorizontalOverflow();
   },

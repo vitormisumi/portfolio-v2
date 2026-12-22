@@ -1,3 +1,5 @@
+import type { ThemePalette } from '../scripts/theme';
+
 export type Lang = 'en' | 'pt';
 
 export interface Service {
@@ -22,8 +24,16 @@ export interface SiteContent {
     navLabel: string;
   };
   theme: {
-    toLight: string;
-    toDark: string;
+    label: string;
+    panelLabel: string;
+    modeLabel: string;
+    modes: {
+      light: string;
+      dark: string;
+      system: string;
+    };
+    schemeLabel: string;
+    schemes: Record<ThemePalette, string>;
   };
   hero: {
     tag: string;
@@ -47,19 +57,22 @@ export interface SiteContent {
     title: string;
     intro: string;
     gallery: {
-      close: string;
       previous: string;
       next: string;
       visit: string;
       imageLabel: string;
       screenshotAlt: string;
       imagesLabel: string;
+      enlarge: string;
+      enlargeLabel: string;
+      closeImage: string;
     };
   };
   services: {
     label: string;
     title: string;
     intro: string;
+    cta: string;
     items: Service[];
   };
   about: {
@@ -123,8 +136,21 @@ export const content: Record<Lang, SiteContent> = {
       navLabel: 'Main navigation',
     },
     theme: {
-      toLight: 'Switch to light mode',
-      toDark: 'Switch to dark mode',
+      label: 'Theme',
+      panelLabel: 'Theme settings',
+      modeLabel: 'Mode',
+      modes: {
+        light: 'Light',
+        dark: 'Dark',
+        system: 'System',
+      },
+      schemeLabel: 'Color scheme',
+      schemes: {
+        bone: 'Bone & Forest',
+        grey: 'Graphite & Silver',
+        blueprint: 'Blueprint',
+        copper: 'Ink & Copper',
+      },
     },
     hero: {
       tag: '/// WEB DESIGN & DEVELOPMENT',
@@ -149,13 +175,15 @@ export const content: Record<Lang, SiteContent> = {
       title: 'Selected work',
       intro: 'Recent websites, apps and internal systems built for small and medium businesses.',
       gallery: {
-        close: 'Close project slideshow',
         previous: 'Previous image',
         next: 'Next image',
         visit: 'Visit website',
         imageLabel: 'Image',
         screenshotAlt: 'Screenshot of',
         imagesLabel: 'Project images',
+        enlarge: 'Enlarge',
+        enlargeLabel: 'Enlarge screenshot of',
+        closeImage: 'Close enlarged image',
       },
     },
     services: {
@@ -163,6 +191,7 @@ export const content: Record<Lang, SiteContent> = {
       title: 'What I can build for your business',
       intro:
         'Straightforward help, from a simple website to a custom tool that runs your day-to-day.',
+      cta: 'Start a project',
       items: [
         {
           id: 'S.01',
@@ -245,8 +274,21 @@ export const content: Record<Lang, SiteContent> = {
       navLabel: 'Navegação principal',
     },
     theme: {
-      toLight: 'Mudar para o modo claro',
-      toDark: 'Mudar para o modo escuro',
+      label: 'Tema',
+      panelLabel: 'Configurações de tema',
+      modeLabel: 'Modo',
+      modes: {
+        light: 'Claro',
+        dark: 'Escuro',
+        system: 'Sistema',
+      },
+      schemeLabel: 'Esquema de cores',
+      schemes: {
+        bone: 'Marfim e Floresta',
+        grey: 'Grafite e Prata',
+        blueprint: 'Blueprint',
+        copper: 'Tinta e Cobre',
+      },
     },
     hero: {
       tag: '/// DESIGN E DESENVOLVIMENTO WEB',
@@ -271,13 +313,15 @@ export const content: Record<Lang, SiteContent> = {
       title: 'Trabalhos selecionados',
       intro: 'Websites, aplicativos e sistemas internos recentes para pequenos e médios negócios.',
       gallery: {
-        close: 'Fechar apresentação do projeto',
         previous: 'Imagem anterior',
         next: 'Próxima imagem',
         visit: 'Visitar site',
         imageLabel: 'Imagem',
         screenshotAlt: 'Captura de tela de',
         imagesLabel: 'Imagens do projeto',
+        enlarge: 'Ampliar',
+        enlargeLabel: 'Ampliar captura de',
+        closeImage: 'Fechar imagem ampliada',
       },
     },
     services: {
@@ -285,6 +329,7 @@ export const content: Record<Lang, SiteContent> = {
       title: 'O que posso construir para o seu negócio',
       intro:
         'Ajuda direta, de um site simples a uma ferramenta personalizada que roda o seu dia a dia.',
+      cta: 'Iniciar um projeto',
       items: [
         {
           id: 'S.01',

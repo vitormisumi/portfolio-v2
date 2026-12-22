@@ -412,7 +412,7 @@ export const SocialLinks = {
         `quiet social links have no ${side} border style`,
       ).toBe('none');
     }
-    expect(restStyle.color, 'resting social links use the text token').toBe('rgb(24, 32, 27)');
+    expect(restStyle.color, 'resting social links use the text token').toBe('rgb(31, 30, 24)');
     expect(restStyle.fontWeight, 'social links use regular weight').toBe('400');
     expect(restStyle.textDecorationLine, 'resting social links have no underline').toBe('none');
     for (const social of socials) {
@@ -439,7 +439,7 @@ export const SocialLinks = {
       'resting social label has no underline',
     ).toBe('none');
     expect(getComputedStyle(arrow).color, 'social arrow uses the accent token').toBe(
-      'rgb(31, 68, 54)',
+      'rgb(31, 74, 58)',
     );
     expect(
       parseFloat(getComputedStyle(arrow).fontSize),
@@ -483,7 +483,7 @@ export const SocialLinks = {
     );
     await waitFor(() => {
       const focusStyle = getComputedStyle(github);
-      expect(focusStyle.color, 'focused social link uses accent text').toBe('rgb(31, 68, 54)');
+      expect(focusStyle.color, 'focused social link uses accent text').toBe('rgb(31, 74, 58)');
       expect(focusStyle.textDecorationLine, 'focused social link itself is not underlined').toBe(
         'none',
       );
@@ -492,7 +492,7 @@ export const SocialLinks = {
         'underline',
       );
       expect(labelStyle.textDecorationColor, 'focused social label underlines in accent').toBe(
-        'rgb(31, 68, 54)',
+        'rgb(31, 74, 58)',
       );
     });
     const focusStyle = getComputedStyle(github);
@@ -526,7 +526,7 @@ export const SocialLinks = {
     }
     await waitFor(() => {
       const linkedinStyle = getComputedStyle(linkedin);
-      expect(linkedinStyle.color, 'focused LinkedIn link uses accent text').toBe('rgb(31, 68, 54)');
+      expect(linkedinStyle.color, 'focused LinkedIn link uses accent text').toBe('rgb(31, 74, 58)');
       const linkedinLabelStyle = getComputedStyle(linkedinLabel);
       expect(
         linkedinLabelStyle.textDecorationLine,
@@ -588,13 +588,13 @@ export const Dark = {
 
     const input = fields[0]!;
     expect(getComputedStyle(input).backgroundColor, 'contact inputs use the dark panel token').toBe(
-      'rgb(28, 34, 35)',
+      'rgb(35, 31, 27)',
     );
     expect(getComputedStyle(submit).backgroundColor, 'submit uses the dark accent token').toBe(
       'rgb(143, 192, 169)',
     );
     expect(getComputedStyle(submit).color, 'submit uses the dark accent ink token').toBe(
-      'rgb(18, 32, 27)',
+      'rgb(19, 32, 27)',
     );
     const social = section.querySelector<HTMLElement>('.contact-social');
     if (!social) {
@@ -608,7 +608,7 @@ export const Dark = {
       '0px',
     );
     expect(socialStyle.color, 'contact social links use the dark text token').toBe(
-      'rgb(230, 235, 232)',
+      'rgb(236, 231, 220)',
     );
     const arrow = social.querySelector<HTMLElement>('.contact-social-arrow');
     if (!arrow) {

@@ -107,7 +107,7 @@ export const Dark = {
     const { inner } = expectFooterLayout();
 
     expect(getComputedStyle(inner).color, 'footer uses the dark muted token').toBe(
-      'rgb(147, 160, 155)',
+      'rgb(169, 161, 147)',
     );
   },
 };

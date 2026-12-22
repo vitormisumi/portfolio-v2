@@ -3,6 +3,15 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
+  image: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'directus.vitormisumi.com',
+        pathname: '/assets/**',
+      },
+    ],
+  },
   fonts: [
     {
       provider: fontProviders.google(),
