@@ -794,7 +794,7 @@ button {
 
 .hero {
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
   gap: clamp(2rem, 5vw, 4.5rem);
   align-items: center;
   min-height: 85vh;
@@ -973,11 +973,17 @@ button {
   display: none;
 }
 
+.terminal-form:focus-within {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
 .terminal-input {
   flex: 1;
   min-width: 0;
   padding: 0;
   border: 0;
+  outline: none;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -988,6 +994,11 @@ button {
 .terminal-input::placeholder {
   color: var(--muted);
   opacity: 1;
+}
+
+.terminal-input:focus,
+.terminal-input:focus-visible {
+  outline: none;
 }
 
 @media (max-width: 959.98px), (pointer: coarse) {

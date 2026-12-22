@@ -93,7 +93,7 @@ function assertStaticFallback(lang: Lang, otherLang: Lang) {
   expect(input).toHaveAttribute('autocorrect', 'off');
   expect(input).toHaveAttribute('spellcheck', 'false');
   expect(input).toHaveAttribute('enterkeyhint', 'send');
-  expect(input).not.toHaveAttribute('autofocus');
+  expect(input).toHaveAttribute('autofocus');
 
   const label = form!.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`);
   expect(label).not.toBeNull();

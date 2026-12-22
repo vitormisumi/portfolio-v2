@@ -970,13 +970,46 @@ export const KeyboardFocus = {
     expect(input).toHaveAttribute('autocorrect', 'off');
     expect(input).toHaveAttribute('spellcheck', 'false');
     expect(input).toHaveAttribute('enterkeyhint', 'send');
-    expect(input).not.toHaveAttribute('autofocus');
+    expect(input).toHaveAttribute('autofocus');
     const label = terminal.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`);
     expect(label, 'input has a matching label').not.toBeNull();
     expect(label).toHaveClass('visually-hidden');
     expect(label).toHaveTextContent(t.terminal.inputLabel);
 
+    const form = terminal.querySelector<HTMLFormElement>('[data-terminal-form]');
+    if (!form) {
+      throw new Error('Terminal is missing its form');
+    }
+    const transparent = 'rgba(0, 0, 0, 0)';
+    const expectBorderlessInput = () => {
+      const style = getComputedStyle(input);
+      for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+        expect(
+          Number.parseFloat(style[`border${side}Width`]),
+          `input ${side.toLowerCase()} border has zero width`,
+        ).toBe(0);
+      }
+      expect(style.outlineStyle, 'input has no focus outline').toBe('none');
+    };
+    const expectFocusTint = () => {
+      const background = getComputedStyle(form).backgroundColor;
+      expect(background, 'focused terminal form row shows an accent tint').not.toBe(transparent);
+      expect(background, 'focused terminal form row has a background').not.toBe('');
+    };
+
+    expect(document.activeElement, 'autofocused terminal input is the initial active element').toBe(
+      input,
+    );
+    expectBorderlessInput();
+    expectFocusTint();
+
     input.blur();
+    expect(document.activeElement).not.toBe(input);
+    expect(
+      getComputedStyle(form).backgroundColor,
+      'terminal form row tint disappears when focus leaves',
+    ).toBe(transparent);
+
     let tabs = 0;
     while (document.activeElement !== input && tabs < 4) {
       await userEvent.tab();
@@ -984,12 +1017,8 @@ export const KeyboardFocus = {
     }
     expect(document.activeElement, 'tab reaches the terminal input').toBe(input);
     expect(input.matches(':focus-visible'), 'input matches :focus-visible').toBe(true);
-    const focusStyle = getComputedStyle(input);
-    expect(focusStyle.outlineStyle, 'input keeps the global focus outline').not.toBe('none');
-    expect(
-      Number.parseFloat(focusStyle.outlineWidth),
-      'input focus outline has a visible width',
-    ).toBeGreaterThan(0);
+    expectBorderlessInput();
+    expectFocusTint();
 
     const output = history.querySelector<HTMLElement>('.terminal-output');
     if (!output) {
@@ -999,6 +1028,8 @@ export const KeyboardFocus = {
     expect(document.activeElement).not.toBe(input);
     await userEvent.click(output);
     expect(document.activeElement, 'clicking terminal history focuses the input').toBe(input);
+    expectBorderlessInput();
+    expectFocusTint();
 
     const selection = window.getSelection();
     const range = document.createRange();
@@ -1013,6 +1044,10 @@ export const KeyboardFocus = {
         document.activeElement,
         'clicking with selected text does not steal focus into the input',
       ).not.toBe(input);
+      expect(
+        getComputedStyle(form).backgroundColor,
+        'terminal form row tint disappears after selection click',
+      ).toBe(transparent);
     } finally {
       selection?.removeAllRanges();
     }
@@ -1025,8 +1060,7 @@ export const KeyboardFocus = {
     }
     expect(document.activeElement).toBe(input);
     expect(input.matches(':focus-visible')).toBe(true);
-    const focusStyleAgain = getComputedStyle(input);
-    expect(focusStyleAgain.outlineStyle).not.toBe('none');
-    expect(Number.parseFloat(focusStyleAgain.outlineWidth)).toBeGreaterThan(0);
+    expectBorderlessInput();
+    expectFocusTint();
   },
 };

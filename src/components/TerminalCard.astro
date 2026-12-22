@@ -79,6 +79,7 @@ const inputId = `terminal-input-${lang}-${Math.random().toString(36).slice(2, 8)
         autocorrect="off"
         spellcheck="false"
         enterkeyhint="send"
+        autofocus
       />
     </form>
   </div>
@@ -413,6 +414,9 @@ const inputId = `terminal-input-${lang}-${Math.random().toString(36).slice(2, 8)
     });
 
     form.hidden = false;
+    if (document.activeElement === document.body || document.activeElement === null) {
+      input.focus({ preventScroll: true });
+    }
   }
 
   const initTerminals = () => {

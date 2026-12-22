@@ -34,6 +34,7 @@ export const English = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    expectTerminalWiderThanCopy('en');
     expectEqualCtaWidths('en');
     expectNoHorizontalOverflow();
   },
@@ -44,6 +45,7 @@ export const Portuguese = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    expectTerminalWiderThanCopy('pt');
     expectEqualCtaWidths('pt');
     expectNoHorizontalOverflow();
   },
@@ -78,6 +80,18 @@ function expectEqualCtaWidths(lang: Lang = 'en') {
     Math.abs(primaryWidth - secondaryWidth),
     'hero CTA buttons have equal rendered width',
   ).toBeLessThanOrEqual(1);
+}
+
+function expectTerminalWiderThanCopy(lang: Lang = 'en') {
+  const { hero, copy, terminal } = heroParts(lang);
+  expectGridColumns(hero, 2);
+  const copyWidth = copy.getBoundingClientRect().width;
+  const terminalWidth = terminal.getBoundingClientRect().width;
+  expect(copyWidth, 'hero copy column has a rendered width').toBeGreaterThan(0);
+  expect(
+    terminalWidth,
+    'desktop terminal column is wider than the hero copy column',
+  ).toBeGreaterThan(copyWidth);
 }
 
 function expectStackedHero(lang: Lang = 'en') {
@@ -162,6 +176,7 @@ export const Dark = {
     const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts('en');
 
     expectGridColumns(hero, 2);
+    expectTerminalWiderThanCopy('en');
     expectVisibleInViewport(hero);
     expectVisibleInViewport(copy);
     expectVisibleInViewport(heading);
