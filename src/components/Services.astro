@@ -5,14 +5,35 @@ interface Props {
   lang: Lang;
 }
 
+type ServiceIcon = 'websites' | 'web-apps' | 'care' | 'fallback';
+
 const { lang } = Astro.props;
 const t = content[lang].services;
+const firstService = t.items[0];
+const lastService = t.items[t.items.length - 1];
+const range = firstService && lastService ? `${firstService.id} — ${lastService.id}` : '';
+
+function serviceIcon(id: string): ServiceIcon {
+  switch (id) {
+    case 'S.01':
+      return 'websites';
+    case 'S.02':
+      return 'web-apps';
+    case 'S.03':
+      return 'care';
+    default:
+      return 'fallback';
+  }
+}
 ---
 
 <section class="section services-section" id="services" aria-labelledby="services-title">
   <div class="container">
     <header class="section-head">
-      <p class="section-label">{t.label}</p>
+      <div class="section-head-row">
+        <p class="section-label">{t.label}</p>
+        <span class="section-range">{range}</span>
+      </div>
       <h2 class="section-title" id="services-title">
         {t.title}
       </h2>
@@ -20,18 +41,141 @@ const t = content[lang].services;
     </header>
 
     <div class="services-grid">
-      {t.items.map((service) => (
-        <article class="service-card">
-          <p class="service-id">{service.id}</p>
-          <h3 class="service-title">{service.title}</h3>
-          <p class="service-summary">{service.summary}</p>
-          <ul class="service-items">
-            {service.items.map((item) => (
-              <li>{item}</li>
-            ))}
-          </ul>
-        </article>
-      ))}
+      {t.items.map((service) => {
+        const icon = serviceIcon(service.id);
+        return (
+          <article class="service-card">
+            <div class="service-top">
+              <span class="service-icon" aria-hidden="true">
+                {icon === 'websites' && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <path d="M3 9h18"></path>
+                    <circle
+                      class="icon-dot icon-dot--1"
+                      cx="6.8"
+                      cy="6.5"
+                      r="0.65"
+                      fill="currentColor"
+                      stroke="none"
+                    ></circle>
+                    <circle
+                      class="icon-dot icon-dot--2"
+                      cx="9.8"
+                      cy="6.5"
+                      r="0.65"
+                      fill="currentColor"
+                      stroke="none"
+                    ></circle>
+                    <circle
+                      class="icon-dot icon-dot--3"
+                      cx="12.8"
+                      cy="6.5"
+                      r="0.65"
+                      fill="currentColor"
+                      stroke="none"
+                    ></circle>
+                  </svg>
+                )}
+                {icon === 'web-apps' && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect
+                      class="icon-tile icon-tile--long icon-tile--top"
+                      x="3"
+                      y="3"
+                      width="7"
+                      height="9"
+                      rx="1"
+                    ></rect>
+                    <rect
+                      class="icon-tile icon-tile--short icon-tile--top"
+                      x="14"
+                      y="3"
+                      width="7"
+                      height="5"
+                      rx="1"
+                    ></rect>
+                    <rect
+                      class="icon-tile icon-tile--long icon-tile--bottom"
+                      x="14"
+                      y="12"
+                      width="7"
+                      height="9"
+                      rx="1"
+                    ></rect>
+                    <rect
+                      class="icon-tile icon-tile--short icon-tile--bottom"
+                      x="3"
+                      y="16"
+                      width="7"
+                      height="5"
+                      rx="1"
+                    ></rect>
+                  </svg>
+                )}
+                {icon === 'care' && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <g class="icon-refresh">
+                      <path d="M23 4v6h-6"></path>
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </g>
+                  </svg>
+                )}
+                {icon === 'fallback' && (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                    <path d="M8 12h8"></path>
+                  </svg>
+                )}
+              </span>
+              <p class="service-id">{service.id}</p>
+            </div>
+            <h3 class="service-title">{service.title}</h3>
+            <p class="service-summary">{service.summary}</p>
+            <ul class="service-items">
+              {service.items.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+            <a class="service-link" href="#contact">
+              <span>
+                {t.cta} <span class="visually-hidden">— {service.title}</span>
+              </span>
+              <span class="service-link-arrow" aria-hidden="true">
+                →
+              </span>
+            </a>
+          </article>
+        );
+      })}
     </div>
   </div>
 </section>
