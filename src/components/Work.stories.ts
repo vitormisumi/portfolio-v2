@@ -6,7 +6,7 @@ import {
 } from '../content/directus';
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen, userEvent, waitFor } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import Work from './Work.astro';
 import {
   darkGlobals,
@@ -15,6 +15,7 @@ import {
   expectGridColumns,
   expectNoHorizontalOverflow,
   expectViewport,
+  expectVisible,
   expectVisibleInViewport,
   mobileGlobals,
   settleLayout,
@@ -233,6 +234,17 @@ const singleImageProjects: WorkProject[] = [
     imagesFrame: 'desktop',
   },
 ];
+const unloadedImageProjects: WorkProject[] = enProjects.map((project, index) =>
+  index === 1
+    ? {
+        ...project,
+        images: [
+          { id: '00000000-0000-0000-0000-000000000000', width: 4096, height: 2304 },
+          { id: '00000000-0000-0000-0000-000000000001', width: 4096, height: 2304 },
+        ],
+      }
+    : project,
+);
 
 const noCategoryProjects: WorkProject[] = [
   {
@@ -326,26 +338,132 @@ async function waitForComponentScripts(): Promise<void> {
   await Promise.all(scripts.map((script) => trackComponentScript(script)));
 }
 
-function galleryParts(project: WorkProject, lang: Lang = 'en') {
-  const section = screen.getByRole('region', { name: content[lang].work.title });
-  const trigger = section.querySelector<HTMLButtonElement>(
-    `[data-project-gallery-trigger="${project.id}"]`,
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function reducedMotionTransitionRules(): string[] {
+  const rules: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let sheetRules: CSSRuleList;
+    try {
+      sheetRules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(sheetRules)) {
+      if (!(rule instanceof CSSMediaRule)) continue;
+      if (!rule.conditionText.includes('prefers-reduced-motion')) continue;
+      if (!rule.conditionText.includes('reduce')) continue;
+      for (const inner of Array.from(rule.cssRules)) {
+        if (!(inner instanceof CSSStyleRule)) continue;
+        const selector = inner.selectorText;
+        const targetsGallery =
+          selector.includes('.work-gallery-collapse') || selector.includes('.gallery-expand-hint');
+        const disablesTransition =
+          inner.style.transition === 'none' ||
+          inner.style.transitionProperty === 'none' ||
+          inner.style.getPropertyValue('transition') === 'none' ||
+          /transition:\s*none/.test(inner.cssText);
+        if (targetsGallery && disablesTransition) {
+          rules.push(inner.cssText);
+        }
+      }
+    }
+  }
+  return rules;
+}
+
+async function waitForTransitionEnd(section: HTMLElement): Promise<void> {
+  await waitFor(
+    () => {
+      expect(section).not.toHaveAttribute('data-transitioning');
+    },
+    { timeout: 2500 },
   );
-  const dialog = section.querySelector<HTMLDialogElement>(`#project-gallery-${project.id}`);
-  if (!trigger || !dialog) {
-    throw new Error(`Work is missing the gallery trigger or dialog for project ${project.id}`);
+}
+
+function inlineGallery(project: WorkProject, lang: Lang = 'en') {
+  const data = content[lang];
+  const section = screen.getByRole('region', { name: data.work.title });
+  const row = section.querySelector<HTMLButtonElement>(
+    `button[data-project-select="${project.id}"]`,
+  );
+  const panel = section.querySelector<HTMLElement>(`[data-project-panel="${project.id}"]`);
+  if (!row || !panel) {
+    throw new Error(`Work is missing the inline gallery for project ${project.id}`);
   }
-  const close = dialog.querySelector<HTMLButtonElement>('.gallery-close');
-  const prev = dialog.querySelector<HTMLButtonElement>('.gallery-prev');
-  const next = dialog.querySelector<HTMLButtonElement>('.gallery-next');
-  const image = dialog.querySelector<HTMLImageElement>('.gallery-image');
-  const counter = dialog.querySelector<HTMLElement>('.gallery-counter');
-  const thumbs = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-gallery-thumb]'));
-  const visit = dialog.querySelector<HTMLAnchorElement>('.gallery-visit');
-  if (!close || !image || !counter) {
-    throw new Error(`Gallery dialog for project ${project.id} is missing its core controls`);
+  const region = panel.querySelector<HTMLElement>('.embedded-gallery');
+  const title = panel.querySelector<HTMLElement>('.gallery-title');
+  const expand = panel.querySelector<HTMLButtonElement>('.gallery-expand');
+  const image = panel.querySelector<HTMLImageElement>('.gallery-image');
+  const counter = panel.querySelector<HTMLElement>('.gallery-counter');
+  const prev = panel.querySelector<HTMLButtonElement>('.gallery-prev');
+  const next = panel.querySelector<HTMLButtonElement>('.gallery-next');
+  const hint = panel.querySelector<HTMLElement>('.gallery-expand-hint');
+  const thumbs = Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-gallery-thumb]'));
+  const visit = panel.querySelector<HTMLAnchorElement>('.gallery-visit');
+  if (!region || !title || !expand || !image || !counter || !hint) {
+    throw new Error(`Inline gallery for project ${project.id} is missing its core controls`);
   }
-  return { section, trigger, dialog, close, prev, next, image, counter, thumbs, visit };
+  return {
+    section,
+    row,
+    panel,
+    region,
+    title,
+    expand,
+    image,
+    counter,
+    prev,
+    next,
+    hint,
+    thumbs,
+    visit,
+  };
+}
+
+function lightboxParts(lang: Lang = 'en') {
+  const data = content[lang];
+  const section = screen.getByRole('region', { name: data.work.title });
+  const dialog = section.querySelector<HTMLDialogElement>('dialog.work-lightbox');
+  if (!dialog) {
+    throw new Error('Work is missing the lightbox dialog');
+  }
+  const kicker = dialog.querySelector<HTMLElement>('.lightbox-kicker');
+  const title = dialog.querySelector<HTMLElement>('.lightbox-title');
+  const visit = dialog.querySelector<HTMLAnchorElement>('.lightbox-visit');
+  const close = dialog.querySelector<HTMLButtonElement>('.lightbox-close');
+  const prev = dialog.querySelector<HTMLButtonElement>('.lightbox-prev');
+  const next = dialog.querySelector<HTMLButtonElement>('.lightbox-next');
+  const image = dialog.querySelector<HTMLImageElement>('.lightbox-image');
+  const counter = dialog.querySelector<HTMLElement>('.lightbox-counter');
+  const thumbs = dialog.querySelector<HTMLElement>('.lightbox-thumbs');
+  if (!kicker || !title || !visit || !close || !prev || !next || !image || !counter || !thumbs) {
+    throw new Error('Lightbox dialog is missing its core controls');
+  }
+  return { section, dialog, kicker, title, visit, close, prev, next, image, counter, thumbs };
+}
+
+async function switchProject(project: WorkProject, lang: Lang = 'en') {
+  const parts = inlineGallery(project, lang);
+  parts.row.scrollIntoView({ block: 'center', behavior: 'instant' });
+  await settleLayout();
+  await userEvent.click(parts.row);
+  await waitFor(() => {
+    expect(parts.row).toHaveAttribute('aria-expanded', 'true');
+    expect(parts.panel).toHaveClass('is-open');
+  });
+  await waitForTransitionEnd(parts.section);
+  return parts;
 }
 
 const meta = {
@@ -530,17 +648,21 @@ function expectWorkRows(
 export const RowFocus = {
   args: { lang: 'en' as Lang, projects: enProjects },
   play: async () => {
+    await waitForComponentScripts();
     const { rows } = workParts(enProjects);
     const buttons = rows.filter((row) => row.matches('button.work-row--button'));
-    expect(buttons, 'all work rows with images are buttons').toHaveLength(enProjects.length);
+    expect(buttons, 'all work rows with images are selector buttons').toHaveLength(
+      enProjects.length,
+    );
     const firstButton = buttons[0];
     if (!firstButton) {
       throw new Error('Work is missing its gallery row buttons');
     }
     const firstProject = enProjects[0]!;
     expect(firstButton).toHaveAttribute('type', 'button');
-    expect(firstButton).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(firstButton).toHaveAttribute('aria-expanded', 'true');
     expect(firstButton).toHaveAttribute('aria-controls', `project-gallery-${firstProject.id}`);
+    expect(firstButton).not.toHaveAttribute('aria-haspopup');
     expect(firstButton.textContent, 'first row is the ERP Climatizar project').toContain(
       firstProject.title,
     );
@@ -557,147 +679,580 @@ export const RowFocus = {
     expect(style.backgroundColor, 'focused work row accent background').toBe('rgb(31, 74, 58)');
     expect(style.color, 'focused work row accent ink').toBe('rgb(248, 246, 238)');
 
+    const panel = document.getElementById(`project-gallery-${firstProject.id}`);
+    expect(panel, 'first row controls the inline gallery panel').not.toBeNull();
     await userEvent.tab();
-    expect(document.activeElement, 'second tab moves to the next work row button').toBe(buttons[1]);
+    expect(
+      panel!.contains(document.activeElement),
+      'second tab moves into the inline gallery controls, not another dialog',
+    ).toBe(true);
+    expect(screen.queryByRole('dialog'), 'focus moves without opening a dialog').toBeNull();
+    expect(document.documentElement).not.toHaveClass('lightbox-open');
 
     expectNoHorizontalOverflow();
   },
 };
 
-export const Gallery = {
+export const InlineGallery = {
   args: { lang: 'en' as Lang, projects: enProjects },
   play: async () => {
     await waitForComponentScripts();
-    const data = content.en;
-    const t = data.work;
+    const t = content.en.work;
+    const g = t.gallery;
     const project = enProjects[0]!;
-    const section = screen.getByRole('region', { name: t.title });
-    const trigger = section.querySelector<HTMLButtonElement>(
-      `[data-project-gallery-trigger="${project.id}"]`,
-    );
-    const dialog = section.querySelector<HTMLDialogElement>(`#project-gallery-${project.id}`);
-    if (!trigger || !dialog) {
-      throw new Error('Work is missing the first gallery trigger or dialog');
-    }
+    const { row, panel, region, expand, image, counter, prev, next, hint, thumbs, visit, title } =
+      inlineGallery(project);
 
-    expect(dialog.open, 'gallery dialog starts closed').toBe(false);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveClass('featured');
+    expect(row.querySelector('.work-arrow')).toHaveTextContent('▾');
+    expect(panel).toHaveClass('is-open');
+    expect(panel).not.toHaveAttribute('inert');
+    expect(panel).not.toHaveAttribute('aria-hidden');
+    expect(region).toHaveAttribute('role', 'region');
+    expect(region).toHaveAttribute('aria-labelledby', title.id);
+    expect(title).toHaveTextContent(project.title);
+    expect(screen.getByRole('region', { name: project.title })).toBe(region);
 
-    await userEvent.click(trigger);
-    expect(dialog.open, 'trigger opens the gallery dialog').toBe(true);
-    expect(document.documentElement).toHaveClass('gallery-open');
-    expect(
-      getComputedStyle(document.documentElement).overflow,
-      'gallery scroll lock applies overflow hidden to the root',
-    ).toBe('hidden');
-    expect(screen.getByRole('dialog', { name: project.title }), 'accessible dialog name').toBe(
-      dialog,
-    );
-    expect(dialog).toHaveAttribute('aria-labelledby', `project-gallery-title-${project.id}`);
-    expectVisibleInViewport(dialog);
-    for (const other of screen.getAllByRole('dialog')) {
-      expect(other, 'only the selected gallery dialog opens').toBe(dialog);
-    }
-    for (const other of section.querySelectorAll<HTMLDialogElement>('dialog.project-gallery')) {
-      if (other !== dialog) {
-        expect(other.open, 'unselected gallery dialogs stay closed').toBe(false);
-      }
-    }
+    expect(screen.queryByRole('dialog'), 'inline gallery is not a dialog').toBeNull();
+    expect(panel.querySelector('.gallery-close'), 'inline gallery has no close button').toBeNull();
+    expect(within(panel).queryByRole('button', { name: g.closeImage })).toBeNull();
+    expect(document.documentElement).not.toHaveClass('lightbox-open');
+    expect(getComputedStyle(document.documentElement).overflow).not.toBe('hidden');
 
-    const close = dialog.querySelector<HTMLButtonElement>('.gallery-close');
-    const prev = dialog.querySelector<HTMLButtonElement>('.gallery-prev');
-    const next = dialog.querySelector<HTMLButtonElement>('.gallery-next');
-    const image = dialog.querySelector<HTMLImageElement>('.gallery-image');
-    const counter = dialog.querySelector<HTMLElement>('.gallery-counter');
-    const thumbs = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-gallery-thumb]'));
-    if (!close || !prev || !next || !image || !counter) {
-      throw new Error('Gallery dialog is missing its controls');
-    }
-    expect(document.activeElement, 'close button receives focus').toBe(close);
+    expect(expand).toHaveAttribute('type', 'button');
+    expect(expand).toHaveAttribute('aria-label', `${g.enlargeLabel} ${project.title}`);
+    expect(screen.getByRole('button', { name: `${g.enlargeLabel} ${project.title}` })).toBe(expand);
+    expect(hint).toHaveTextContent(`${g.enlarge} ⤢`);
+    expect(hint).toHaveAttribute('aria-hidden', 'true');
+    expect(visit, 'unlinked project has no inline visit link').toBeNull();
 
-    const [firstImage, secondImage] = project.images;
+    expand.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(panel, 'Escape does not close the inline gallery').toHaveClass('is-open');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    const [firstImage, secondImage, thirdImage] = project.images;
     expect(project.images.length).toBeGreaterThan(1);
-    expect(thumbs).toHaveLength(project.images.length);
-    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
-    expect(image.getAttribute('src')).toBe(directusAssetUrl(firstImage!.id, { width: 1600 }));
-    expect(image.getAttribute('width')).toBe(String(firstImage!.width));
-    expect(image.getAttribute('height')).toBe(String(firstImage!.height));
-    expect(image.getAttribute('alt')).toBe(`${t.gallery.screenshotAlt} ${project.title}`);
-    expect(screen.getByRole('img', { name: `${t.gallery.screenshotAlt} ${project.title}` })).toBe(
-      image,
-    );
-    expect(screen.getByRole('group', { name: t.gallery.imagesLabel })).toBe(
-      dialog.querySelector('.gallery-thumbs'),
-    );
+    expect(counter).toHaveTextContent(`1 / ${project.images.length}`);
+    expect(image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: 1600 }));
+    expect(image).toHaveAttribute('width', String(firstImage!.width));
+    expect(image).toHaveAttribute('height', String(firstImage!.height));
+    expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[1]).not.toHaveAttribute('aria-current');
+    expect(within(panel).getByRole('group', { name: g.imagesLabel })).toBe(
+      panel.querySelector('.gallery-thumbs'),
+    );
+    expect(thumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
+      project.images.map((_, index) => `${g.imageLabel} ${index + 1}`),
+    );
 
-    await userEvent.click(next);
-    expect(counter.textContent).toBe(`2 / ${project.images.length}`);
-    expect(image.getAttribute('src')).toBe(directusAssetUrl(secondImage!.id, { width: 1600 }));
-    expect(image.getAttribute('width')).toBe(String(secondImage!.width));
-    expect(image.getAttribute('height')).toBe(String(secondImage!.height));
-    expect(image.getAttribute('alt')).toBe(`${t.gallery.screenshotAlt} ${project.title}`);
-    expect(thumbs[0]).not.toHaveAttribute('aria-current');
+    await userEvent.click(next!);
+    expect(counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expect(image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(image).toHaveAttribute('width', String(secondImage!.width));
+    expect(image).toHaveAttribute('height', String(secondImage!.height));
+    expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
+    expect(thumbs[0]).not.toHaveAttribute('aria-current');
 
-    await userEvent.click(prev);
-    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
+    await userEvent.click(prev!);
+    expect(counter).toHaveTextContent(`1 / ${project.images.length}`);
 
-    await userEvent.click(prev);
-    const lastIndex = project.images.length - 1;
-    const lastImage = project.images[lastIndex]!;
-    expect(counter.textContent, 'prev from the first image wraps to the last').toBe(
+    await userEvent.click(prev!);
+    expect(counter, 'prev from the first image wraps to the last').toHaveTextContent(
       `${project.images.length} / ${project.images.length}`,
     );
-    expect(image.getAttribute('src')).toBe(directusAssetUrl(lastImage.id, { width: 1600 }));
-    expect(thumbs[lastIndex]).toHaveAttribute('aria-current', 'true');
-    expect(thumbs[0]).not.toHaveAttribute('aria-current');
-
-    await userEvent.click(next);
-    expect(counter.textContent, 'next from the last image wraps to the first').toBe(
-      `1 / ${project.images.length}`,
-    );
-    expect(image.getAttribute('src')).toBe(directusAssetUrl(firstImage!.id, { width: 1600 }));
-    expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
-
-    await userEvent.keyboard('a');
-    expect(counter.textContent, 'unrelated keys do not navigate the gallery').toBe(
-      `1 / ${project.images.length}`,
-    );
-
-    await userEvent.keyboard('{ArrowRight}');
-    expect(counter.textContent).toBe(`2 / ${project.images.length}`);
-
-    await userEvent.keyboard('{ArrowLeft}');
-    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
-
-    await userEvent.click(thumbs[2]!);
-    expect(counter.textContent).toBe(`3 / ${project.images.length}`);
-    expect(image.getAttribute('src')).toBe(
-      directusAssetUrl(project.images[2]!.id, { width: 1600 }),
-    );
+    expect(image).toHaveAttribute('src', directusAssetUrl(thirdImage!.id, { width: 1600 }));
     expect(thumbs[2]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
 
-    await userEvent.click(close);
-    await waitFor(() => {
-      expect(dialog.open, 'close button closes the gallery dialog').toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
-      expect(document.activeElement, 'focus returns to the trigger').toBe(trigger);
-    });
-
-    await userEvent.click(trigger);
-    expect(dialog.open, 'trigger reopens the gallery dialog').toBe(true);
-    expect(counter.textContent, 'reopening resets the gallery to the first image').toBe(
+    await userEvent.click(next!);
+    expect(counter, 'next from the last image wraps to the first').toHaveTextContent(
       `1 / ${project.images.length}`,
     );
+    expect(image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: 1600 }));
+    expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
 
-    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await userEvent.click(thumbs[1]!);
+    expect(counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expect(image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
+    expect(thumbs[0]).not.toHaveAttribute('aria-current');
+
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const RowSwitch = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const firstProject = enProjects[0]!;
+    const secondProject = enProjects[1]!;
+    const thirdProject = enProjects[2]!;
+    const first = inlineGallery(firstProject);
+    const second = inlineGallery(secondProject);
+    const third = inlineGallery(thirdProject);
+    const section = first.section;
+
+    second.row.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await settleLayout();
+
+    expect(second.panel).not.toHaveClass('is-open');
+    expect(second.panel).toHaveAttribute('inert');
+    expect(second.panel).toHaveAttribute('aria-hidden', 'true');
+    expect(second.row).toHaveAttribute('aria-expanded', 'false');
+    expect(second.row.querySelector('.work-arrow')).toHaveTextContent('▸');
+
+    await userEvent.click(first.thumbs[2]!);
+    expect(first.counter).toHaveTextContent(`3 / ${firstProject.images.length}`);
+
+    const firstHeight = first.panel.getBoundingClientRect().height;
+    expect(firstHeight).toBeGreaterThan(0);
+
+    await userEvent.click(second.row);
+
+    expect(second.row, 'clicked row becomes active').toHaveAttribute('aria-expanded', 'true');
+    expect(second.row).toHaveClass('featured');
+    expect(second.row.querySelector('.work-arrow')).toHaveTextContent('▾');
+    expect(first.row, 'previous row becomes inactive').toHaveAttribute('aria-expanded', 'false');
+    expect(first.row).not.toHaveClass('featured');
+    expect(first.row.querySelector('.work-arrow')).toHaveTextContent('▸');
+    expect(second.panel).toHaveClass('is-open');
+    expect(second.panel).not.toHaveAttribute('inert');
+    expect(second.panel).not.toHaveAttribute('aria-hidden');
+    expect(first.panel).not.toHaveClass('is-open');
+    expect(first.panel).toHaveAttribute('inert');
+    expect(first.panel).toHaveAttribute('aria-hidden', 'true');
+    expect(second.counter, 'row switch resets the image to 1').toHaveTextContent(
+      `1 / ${secondProject.images.length}`,
+    );
+    expect(second.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(secondProject.images[0]!.id, { width: 1600 }),
+    );
+    expect(second.thumbs[0]).toHaveAttribute('aria-current', 'true');
+    expect(section, 'transition marks the section busy').toHaveAttribute(
+      'data-transitioning',
+      'true',
+    );
+
+    for (const panel of [first.panel, second.panel]) {
+      const style = getComputedStyle(panel);
+      expect(style.transitionProperty).toContain('grid-template-rows');
+      expect(style.transitionDuration).toContain('0.52s');
+      expect(style.transitionTimingFunction).toMatch(/cubic-bezier\(0\.22,\s*0\.8,\s*0\.25,\s*1\)/);
+    }
+
+    third.row.click();
+    expect(second.row, 'rapid click during transition is ignored').toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(third.row).toHaveAttribute('aria-expanded', 'false');
+    expect(third.panel).not.toHaveClass('is-open');
+
+    await nextFrame();
+    await delay(120);
+    const firstDuring = first.panel.getBoundingClientRect().height;
+    const secondDuring = second.panel.getBoundingClientRect().height;
+    expect(firstDuring, 'old panel collapses during the transition').toBeGreaterThan(0);
+    expect(firstDuring).toBeLessThan(firstHeight);
+    expect(secondDuring, 'new panel opens during the transition').toBeGreaterThan(0);
+
+    await waitForTransitionEnd(section);
+    const secondHeight = second.panel.getBoundingClientRect().height;
+    expect(first.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+    expect(secondHeight).toBeGreaterThan(0);
+    expect(secondDuring).toBeLessThan(secondHeight);
+    expect(second.row).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.click(second.thumbs[1]!);
+    expect(second.counter).toHaveTextContent(`2 / ${secondProject.images.length}`);
+    first.row.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await settleLayout();
+    await userEvent.click(first.row);
+    expect(first.row).toHaveAttribute('aria-expanded', 'true');
+    expect(first.panel).toHaveClass('is-open');
+    expect(first.counter, 'switching back resets to image 1').toHaveTextContent(
+      `1 / ${firstProject.images.length}`,
+    );
+    expect(first.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(firstProject.images[0]!.id, { width: 1600 }),
+    );
+    expect(first.thumbs[0]).toHaveAttribute('aria-current', 'true');
+    expect(section).toHaveAttribute('data-transitioning', 'true');
+    await waitForTransitionEnd(section);
+    expect(second.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const RowSwitchScrollStable = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: mobileGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('mobile');
+    const first = inlineGallery(enProjects[0]!);
+    const targetProject = enProjects[1]!;
+    const target = inlineGallery(targetProject);
+    target.row.scrollIntoView({ block: 'start', behavior: 'instant' });
+    await settleLayout();
+    const scrollBefore = window.scrollY;
+    expect(scrollBefore, 'page scrolls before switching rows').toBeGreaterThan(200);
+    expect(first.panel).toHaveClass('is-open');
+
+    await userEvent.click(target.row);
+    expect(target.section).toHaveAttribute('data-transitioning', 'true');
+    await waitForTransitionEnd(target.section);
+    await settleLayout();
+
+    expect(
+      window.scrollY,
+      'row switch leaves the page scroll position untouched',
+    ).toBeGreaterThanOrEqual(scrollBefore - 1);
+    expect(window.scrollY).toBeLessThanOrEqual(scrollBefore + 1);
+    expect(target.row).toHaveAttribute('aria-expanded', 'true');
+    expect(target.panel).toHaveClass('is-open');
+    expect(first.panel).not.toHaveClass('is-open');
+    expect(target.counter).toHaveTextContent(`1 / ${targetProject.images.length}`);
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const RowSwitchScrollStableWithFollowingSections = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    const first = inlineGallery(enProjects[0]!);
+    const lastProject = enProjects[enProjects.length - 1]!;
+    const last = inlineGallery(lastProject);
+    const following = document.createElement('section');
+    following.dataset.scrollProbe = 'true';
+    following.setAttribute('aria-label', 'Following page sections');
+    const followingSpacer = document.createElement('div');
+    followingSpacer.setAttribute('style', 'min-height: 1000px');
+    following.append(followingSpacer);
+    first.section.insertAdjacentElement('afterend', following);
+    try {
+      await settleLayout();
+      last.row.scrollIntoView({ block: 'start', behavior: 'instant' });
+      await settleLayout();
+      const scrollBefore = window.scrollY;
+      expect(scrollBefore, 'page scrolls before switching to the last work row').toBeGreaterThan(0);
+      const followingRect = following.getBoundingClientRect();
+      expect(
+        followingRect.top,
+        'following page section is visible below the last work row',
+      ).toBeLessThan(window.innerHeight);
+      expect(followingRect.bottom).toBeGreaterThan(0);
+      expect(first.panel).toHaveClass('is-open');
+
+      await userEvent.click(last.row);
+      expect(last.section).toHaveAttribute('data-transitioning', 'true');
+      await waitForTransitionEnd(last.section);
+      await settleLayout();
+
+      expect(
+        window.scrollY,
+        'switching to the last row leaves the page scroll position untouched',
+      ).toBeGreaterThanOrEqual(scrollBefore - 1);
+      expect(window.scrollY).toBeLessThanOrEqual(scrollBefore + 1);
+      expect(last.row).toHaveAttribute('aria-expanded', 'true');
+      expect(last.panel).toHaveClass('is-open');
+      expect(first.panel).not.toHaveClass('is-open');
+      expect(last.counter).toHaveTextContent(`1 / ${lastProject.images.length}`);
+    } finally {
+      following.remove();
+    }
+  },
+};
+
+export const ReducedMotion = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const firstProject = enProjects[0]!;
+    const secondProject = enProjects[1]!;
+    const first = inlineGallery(firstProject);
+    const second = inlineGallery(secondProject);
+    const reducedRuleText = reducedMotionTransitionRules().join('\n');
+    expect(
+      reducedRuleText,
+      'stylesheet defines reduced-motion transition rules for the inline panel',
+    ).toContain('.work-gallery-collapse');
+    expect(
+      reducedRuleText,
+      'stylesheet defines reduced-motion transition rules for the enlarge hint',
+    ).toContain('.gallery-expand-hint');
+
+    // Vitest browser CDP/media emulation is disabled in this repository's config,
+    // so apply the stylesheet's own reduced-motion rules to verify their computed effect.
+    const probe = document.createElement('style');
+    probe.dataset.reducedMotionProbe = 'true';
+    probe.textContent = reducedRuleText;
+    document.head.append(probe);
+    const originalMatchMedia = window.matchMedia;
+    try {
+      void first.panel.offsetHeight;
+      expect(
+        getComputedStyle(first.panel).transitionDuration,
+        'reduced-motion rules compute no inline panel transition',
+      ).toBe('0s');
+      expect(
+        getComputedStyle(second.panel).transitionDuration,
+        'incoming panel also computes no transition duration under reduced motion',
+      ).toBe('0s');
+      expect(
+        getComputedStyle(first.hint).transitionDuration,
+        'reduced-motion rules compute no enlarge hint transition',
+      ).toBe('0s');
+
+      window.matchMedia = ((query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList) as typeof window.matchMedia;
+      window.scrollTo({ top: 100, behavior: 'instant' });
+      await settleLayout();
+      const rowRect = second.row.getBoundingClientRect();
+      expect(rowRect.bottom, 'target row is scrolled into view').toBeGreaterThan(0);
+      expect(rowRect.top).toBeLessThan(window.innerHeight);
+      const scrollBefore = window.scrollY;
+      expect(scrollBefore, 'page scrolls before the reduced-motion switch').toBeGreaterThan(0);
+      await userEvent.click(second.row);
+      expect(second.row).toHaveAttribute('aria-expanded', 'true');
+      expect(second.panel).toHaveClass('is-open');
+      expect(first.panel).not.toHaveClass('is-open');
+      expect(first.panel).toHaveAttribute('inert');
+      expect(
+        second.section,
+        'reduced motion switches without starting the busy transition',
+      ).not.toHaveAttribute('data-transitioning');
+      expect(second.counter).toHaveTextContent(`1 / ${secondProject.images.length}`);
+      await nextFrame();
+      expect(first.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+      expect(second.panel.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(
+        window.scrollY,
+        'reduced-motion row switch leaves the page scroll position untouched',
+      ).toBeGreaterThanOrEqual(scrollBefore - 1);
+      expect(window.scrollY).toBeLessThanOrEqual(scrollBefore + 1);
+    } finally {
+      probe.remove();
+      window.matchMedia = originalMatchMedia;
+    }
+  },
+};
+
+export const RowSwitchUnloadedImage = {
+  args: { lang: 'en' as Lang, projects: unloadedImageProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const first = inlineGallery(unloadedImageProjects[0]!);
+    const targetProject = unloadedImageProjects[1]!;
+    const target = inlineGallery(targetProject);
+    target.row.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await settleLayout();
+    const firstHeight = first.panel.getBoundingClientRect().height;
+    expect(firstHeight).toBeGreaterThan(0);
+    expect(target.image.naturalWidth, 'target image is not loaded before the row switch').toBe(0);
+    expect(target.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(targetProject.images[0]!.id, { width: 1600 }),
+    );
+
+    await userEvent.click(target.row);
+    expect(target.section).toHaveAttribute('data-transitioning', 'true');
+    expect(target.panel).toHaveClass('is-open');
+    await nextFrame();
+    await delay(120);
+    const targetDuring = target.panel.getBoundingClientRect().height;
+    expect(targetDuring).toBeGreaterThan(0);
+
+    await waitForTransitionEnd(target.section);
+    await settleLayout();
+    expect(
+      target.image.naturalWidth,
+      'target image is still not loaded when the transition completes',
+    ).toBe(0);
+    const panelRect = target.panel.getBoundingClientRect();
+    const regionRect = target.region.getBoundingClientRect();
+    const inner = target.panel.querySelector<HTMLElement>('.work-gallery-collapse-inner');
+    expect(inner, 'inline panel has a collapsible inner wrapper').not.toBeNull();
+    const innerHeight = inner!.getBoundingClientRect().height;
+    expect(
+      Math.abs(innerHeight - inner!.scrollHeight),
+      'expanded panel height matches its full content height instead of a truncated box',
+    ).toBeLessThanOrEqual(2);
+    expect(regionRect.top).toBeGreaterThanOrEqual(panelRect.top - 1);
+    expect(
+      regionRect.bottom,
+      'unloaded image panel content is not clipped at the bottom',
+    ).toBeLessThanOrEqual(panelRect.bottom + 1);
+    const imageRect = target.image.getBoundingClientRect();
+    expect(
+      imageRect.height,
+      'unloaded image still reserves its aspect-ratio height',
+    ).toBeGreaterThan(100);
+    expect(imageRect.bottom).toBeLessThanOrEqual(regionRect.bottom + 1);
+    expect(panelRect.height).toBeGreaterThan(targetDuring);
+    expect(first.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+    expect(target.image.naturalWidth).toBe(0);
+  },
+};
+
+export const Lightbox = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const t = content.en.work;
+    const g = t.gallery;
+    const project = enProjects[0]!;
+    const inline = inlineGallery(project);
+    const lb = lightboxParts('en');
+
+    expect(lb.dialog.open, 'lightbox starts closed').toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await userEvent.click(inline.expand);
+    expect(lb.dialog.open, 'inline image opens the lightbox').toBe(true);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
+    expect(lb.dialog).toHaveAttribute('aria-labelledby', 'work-lightbox-title');
+    expect(lb.title).toHaveTextContent(project.title);
+    expect(lb.title).toHaveAttribute('id', 'work-lightbox-title');
+    expect(lb.kicker).toHaveTextContent(`${t.label} · 01`);
+    expect(document.documentElement).toHaveClass('lightbox-open');
+    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
+    expect(document.activeElement, 'close button receives focus').toBe(lb.close);
+    expect(lb.close).toHaveAttribute('aria-label', g.closeImage);
+    expect(within(lb.dialog).getByRole('button', { name: g.closeImage })).toBe(lb.close);
+    expect(lb.visit.hidden, 'unlinked project has no lightbox visit link').toBe(true);
+    expect(within(lb.dialog).queryByRole('link', { name: new RegExp(g.visit) })).toBeNull();
+
+    const rect = lb.dialog.getBoundingClientRect();
+    expect(Math.abs(rect.width - (window.innerWidth - 32))).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.height - (window.innerHeight - 32))).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.left - 16)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.top - 16)).toBeLessThanOrEqual(1);
+
+    const [firstImage, secondImage, thirdImage] = project.images;
+    expect(lb.image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: 1600 }));
+    expect(lb.image).toHaveAttribute('width', String(firstImage!.width));
+    expect(lb.image).toHaveAttribute('height', String(firstImage!.height));
+    expect(lb.image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
+    const imageStyle = getComputedStyle(lb.image);
+    expect(imageStyle.objectFit).toBe('contain');
+    expect(imageStyle.maxHeight).toBe('100%');
+    const imageRect = lb.image.getBoundingClientRect();
+    const stageRect = lb.dialog.querySelector('.lightbox-stage')!.getBoundingClientRect();
+    expect(imageRect.width).toBeGreaterThan(0);
+    expect(imageRect.height).toBeGreaterThan(0);
+    expect(imageRect.top).toBeGreaterThanOrEqual(stageRect.top - 1);
+    expect(imageRect.bottom).toBeLessThanOrEqual(stageRect.bottom + 1);
+    expect(imageRect.left).toBeGreaterThanOrEqual(stageRect.left - 1);
+    expect(imageRect.right).toBeLessThanOrEqual(stageRect.right + 1);
+
+    expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
+    expect(lb.thumbs).toHaveAttribute('role', 'group');
+    expect(lb.thumbs).toHaveAttribute('aria-label', g.imagesLabel);
+    expect(lb.thumbs.hidden).toBe(false);
+    const lbThumbs = Array.from(
+      lb.thumbs.querySelectorAll<HTMLButtonElement>('[data-lightbox-thumb]'),
+    );
+    expect(lbThumbs).toHaveLength(project.images.length);
+    expect(lbThumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
+      project.images.map((_, index) => `${g.imageLabel} ${index + 1}`),
+    );
+    expect(lbThumbs[0]).toHaveAttribute('aria-current', 'true');
+    expect(lbThumbs[1]).not.toHaveAttribute('aria-current');
+    expect(lb.prev.hidden).toBe(false);
+    expect(lb.next.hidden).toBe(false);
+    expect(lb.prev).toHaveAttribute('aria-label', g.previous);
+    expect(lb.next).toHaveAttribute('aria-label', g.next);
+    expect(within(lb.dialog).getByRole('button', { name: g.previous })).toBe(lb.prev);
+    expect(within(lb.dialog).getByRole('button', { name: g.next })).toBe(lb.next);
+
+    await userEvent.click(lb.next);
+    expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expect(lb.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(lbThumbs[1]).toHaveAttribute('aria-current', 'true');
+    expect(lbThumbs[0]).not.toHaveAttribute('aria-current');
+    expect(inline.counter, 'inline gallery counter follows the lightbox').toHaveTextContent(
+      `2 / ${project.images.length}`,
+    );
+    expect(inline.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(lb.counter).toHaveTextContent(`3 / ${project.images.length}`);
+    expect(lb.image).toHaveAttribute('src', directusAssetUrl(thirdImage!.id, { width: 1600 }));
+    expect(inline.image).toHaveAttribute('src', directusAssetUrl(thirdImage!.id, { width: 1600 }));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(lb.counter, 'arrow right wraps to the first image').toHaveTextContent(
+      `1 / ${project.images.length}`,
+    );
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(lb.counter, 'arrow left wraps to the last image').toHaveTextContent(
+      `${project.images.length} / ${project.images.length}`,
+    );
+    await userEvent.keyboard('a');
+    expect(lb.counter, 'unrelated keys do not navigate').toHaveTextContent(
+      `${project.images.length} / ${project.images.length}`,
+    );
+
+    await userEvent.click(lbThumbs[1]!);
+    expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expect(lb.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(inline.counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expect(inline.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(lbThumbs[1]).toHaveAttribute('aria-current', 'true');
+
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(dialog.open, 'clicking the dialog backdrop closes the gallery').toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
-      expect(document.activeElement, 'focus returns to the trigger after backdrop close').toBe(
-        trigger,
+      expect(lb.dialog.open, 'close button closes the lightbox').toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(getComputedStyle(document.documentElement).overflow).not.toBe('hidden');
+      expect(document.activeElement, 'focus returns to the inline image button').toBe(
+        inline.expand,
+      );
+    });
+    expect(inline.counter, 'inline gallery stays on the inspected image').toHaveTextContent(
+      `2 / ${project.images.length}`,
+    );
+    expect(inline.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+
+    await userEvent.click(inline.expand);
+    expect(lb.dialog.open, 'lightbox reopens from the inline image').toBe(true);
+    expect(lb.counter, 'reopening keeps the synced image').toHaveTextContent(
+      `2 / ${project.images.length}`,
+    );
+    expect(lb.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(document.activeElement).toBe(lb.close);
+
+    await userEvent.click(lb.title);
+    expect(lb.dialog.open, 'clicking inside the lightbox keeps it open').toBe(true);
+
+    lb.dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await waitFor(() => {
+      expect(lb.dialog.open, 'backdrop click closes the lightbox').toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement, 'focus returns to the inline image after backdrop close').toBe(
+        inline.expand,
       );
     });
 
@@ -709,46 +1264,60 @@ export const SingleImage = {
   args: { lang: 'en' as Lang, projects: singleImageProjects },
   play: async () => {
     await waitForComponentScripts();
+    const g = content.en.work.gallery;
     const project = singleImageProjects[0]!;
-    const section = screen.getByRole('region', { name: content.en.work.title });
-    const trigger = section.querySelector<HTMLButtonElement>(
-      `[data-project-gallery-trigger="${project.id}"]`,
-    );
-    const dialog = section.querySelector<HTMLDialogElement>(`#project-gallery-${project.id}`);
-    if (!trigger || !dialog) {
-      throw new Error('Work is missing the single-image gallery trigger or dialog');
-    }
+    const inline = inlineGallery(project);
 
-    const counter = dialog.querySelector<HTMLElement>('.gallery-counter');
-    const image = dialog.querySelector<HTMLImageElement>('.gallery-image');
-    const close = dialog.querySelector<HTMLButtonElement>('.gallery-close');
-    if (!counter || !image || !close) {
-      throw new Error('Single-image gallery is missing its image, counter or close button');
-    }
-    expect(dialog.querySelector('.gallery-nav'), 'single image has no nav buttons').toBeNull();
-    expect(dialog.querySelector('.gallery-thumbs'), 'single image has no thumbnails').toBeNull();
-    expect(counter.textContent).toBe('1 / 1');
-
-    await userEvent.click(trigger);
-    expect(dialog.open, 'single-image gallery opens').toBe(true);
-    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
-    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(close);
-    expect(image.getAttribute('src')).toBe(
+    expect(inline.row).toHaveAttribute('aria-expanded', 'true');
+    expect(inline.panel).toHaveClass('is-open');
+    expect(inline.panel.querySelector('.gallery-nav'), 'single image has no inline nav').toBeNull();
+    expect(
+      inline.panel.querySelector('.gallery-thumbs'),
+      'single image has no inline thumbnails',
+    ).toBeNull();
+    expect(inline.prev).toBeNull();
+    expect(inline.next).toBeNull();
+    expect(inline.thumbs).toHaveLength(0);
+    expect(inline.counter).toHaveTextContent('1 / 1');
+    expect(inline.image).toHaveAttribute(
+      'src',
       directusAssetUrl(project.images[0]!.id, { width: 1600 }),
     );
-    expect(image.getAttribute('alt')).toBe(`Screenshot of ${project.title}`);
-    const srcBefore = image.getAttribute('src');
+    expect(inline.expand).toHaveAttribute('aria-label', `${g.enlargeLabel} ${project.title}`);
+    expect(screen.getByRole('button', { name: `${g.enlargeLabel} ${project.title}` })).toBe(
+      inline.expand,
+    );
+
+    await userEvent.click(inline.expand);
+    const lb = lightboxParts('en');
+    expect(lb.dialog.open, 'single-image lightbox opens').toBe(true);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
+    expect(lb.prev.hidden, 'single image has no lightbox prev button').toBe(true);
+    expect(lb.next.hidden, 'single image has no lightbox next button').toBe(true);
+    expect(lb.thumbs.hidden, 'single image has no lightbox thumbnails').toBe(true);
+    expect(lb.thumbs.querySelectorAll('[data-lightbox-thumb]')).toHaveLength(0);
+    expect(within(lb.dialog).queryByRole('button', { name: g.previous })).toBeNull();
+    expect(within(lb.dialog).queryByRole('button', { name: g.next })).toBeNull();
+    expect(within(lb.dialog).queryByRole('group', { name: g.imagesLabel })).toBeNull();
+    expect(lb.counter).toHaveTextContent('1 / 1');
+    expect(lb.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(project.images[0]!.id, { width: 1600 }),
+    );
+    expect(lb.image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
+    const srcBefore = lb.image.getAttribute('src');
 
     await userEvent.keyboard('{ArrowRight}');
     await userEvent.keyboard('{ArrowLeft}');
-    expect(counter.textContent, 'arrow keys keep the single image in place').toBe('1 / 1');
-    expect(image.getAttribute('src'), 'single image src is unchanged').toBe(srcBefore);
+    expect(lb.counter, 'arrow keys keep the single image in place').toHaveTextContent('1 / 1');
+    expect(lb.image).toHaveAttribute('src', srcBefore!);
+    expect(inline.image).toHaveAttribute('src', srcBefore!);
 
-    await userEvent.click(close);
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
-      expect(document.activeElement, 'focus returns to the trigger').toBe(trigger);
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(inline.expand);
     });
   },
 };
@@ -761,47 +1330,64 @@ export const GalleryMobile = {
     await settleLayout();
     expectViewport('mobile');
     const project = enProjects[0]!;
-    const section = screen.getByRole('region', { name: content.en.work.title });
-    const trigger = section.querySelector<HTMLButtonElement>(
-      `[data-project-gallery-trigger="${project.id}"]`,
-    );
-    const dialog = section.querySelector<HTMLDialogElement>(`#project-gallery-${project.id}`);
-    if (!trigger || !dialog) {
-      throw new Error('Work is missing the mobile gallery trigger or dialog');
-    }
+    const g = content.en.work.gallery;
+    const inline = inlineGallery(project);
 
-    await userEvent.click(trigger);
-    expect(dialog.open, 'trigger opens the gallery dialog on mobile').toBe(true);
-    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
-    expect(
-      getComputedStyle(document.documentElement).overflow,
-      'mobile gallery applies the scroll lock',
-    ).toBe('hidden');
-    await settleLayout();
-
-    expectVisibleInViewport(dialog);
-    const controls = dialog.querySelectorAll<HTMLElement>(
-      '.gallery-close, .gallery-prev, .gallery-next, .gallery-image, .gallery-counter',
-    );
-    expect(controls.length, 'mobile gallery renders its controls').toBe(5);
-    for (const control of controls) {
-      expectVisibleInViewport(control);
-    }
-    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(
-      dialog.querySelector('.gallery-close'),
-    );
-    expect(screen.getByRole('button', { name: content.en.work.gallery.previous })).toBe(
-      dialog.querySelector('.gallery-prev'),
-    );
-    expect(screen.getByRole('button', { name: content.en.work.gallery.next })).toBe(
-      dialog.querySelector('.gallery-next'),
-    );
+    expect(inline.panel).toHaveClass('is-open');
+    expectVisibleInViewport(inline.panel);
+    expectVisibleInViewport(inline.region);
+    expectVisibleInViewport(inline.expand);
+    expectVisibleInViewport(inline.image);
+    expectVisibleInViewport(inline.prev!);
+    expectVisibleInViewport(inline.next!);
+    expectVisibleInViewport(inline.counter);
+    const hintStyle = getComputedStyle(inline.hint);
+    expect(hintStyle.opacity, 'enlarge hint is visible on small screens').toBe('1');
+    expect(inline.hint).toHaveTextContent(`${g.enlarge} ⤢`);
+    expectVisible(inline.hint);
+    expect(inline.counter).toHaveTextContent(`1 / ${project.images.length}`);
     expectNoHorizontalOverflow();
 
-    const close = dialog.querySelector<HTMLButtonElement>('.gallery-close');
-    await userEvent.click(close!);
+    await userEvent.click(inline.expand);
+    const lb = lightboxParts('en');
+    expect(lb.dialog.open, 'inline image opens the lightbox on mobile').toBe(true);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
+    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
+    await settleLayout();
+
+    const rect = lb.dialog.getBoundingClientRect();
+    expect(Math.abs(rect.width - (window.innerWidth - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.height - (window.innerHeight - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.left - 8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.top - 8)).toBeLessThanOrEqual(1);
+    const mobileImageStyle = getComputedStyle(lb.image);
+    expect(mobileImageStyle.maxHeight, 'mobile lightbox image is not capped below its stage').toBe(
+      '100%',
+    );
+    expect(mobileImageStyle.objectFit).toBe('contain');
+    const mobileImageRect = lb.image.getBoundingClientRect();
+    const mobileStage = lb.dialog.querySelector<HTMLElement>('.lightbox-stage');
+    expect(mobileStage, 'mobile lightbox has a stage').not.toBeNull();
+    const mobileStageRect = mobileStage!.getBoundingClientRect();
+    expect(mobileImageRect.width).toBeGreaterThan(0);
+    expect(mobileImageRect.height).toBeGreaterThan(0);
+    expect(mobileImageRect.top).toBeGreaterThanOrEqual(mobileStageRect.top - 1);
+    expect(mobileImageRect.bottom).toBeLessThanOrEqual(mobileStageRect.bottom + 1);
+    expect(mobileImageRect.left).toBeGreaterThanOrEqual(mobileStageRect.left - 1);
+    expect(mobileImageRect.right).toBeLessThanOrEqual(mobileStageRect.right + 1);
+    for (const control of [lb.close, lb.prev, lb.next, lb.image, lb.counter, lb.thumbs]) {
+      expectVisibleInViewport(control);
+    }
+    expect(within(lb.dialog).getByRole('button', { name: g.closeImage })).toBe(lb.close);
+    expect(within(lb.dialog).getByRole('button', { name: g.previous })).toBe(lb.prev);
+    expect(within(lb.dialog).getByRole('button', { name: g.next })).toBe(lb.next);
+    expectNoHorizontalOverflow();
+
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(dialog.open).toBe(false);
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(inline.expand);
     });
   },
 };
@@ -873,17 +1459,18 @@ export const Dark = {
   },
 };
 
-export const GalleryEscape = {
+export const LightboxEscape = {
   args: { lang: 'en' as Lang, projects: enProjects },
   play: async () => {
     await waitForComponentScripts();
     const project = enProjects[0]!;
-    const { trigger, dialog, close } = galleryParts(project);
+    const inline = inlineGallery(project);
+    const lb = lightboxParts('en');
 
-    await userEvent.click(trigger);
-    expect(dialog.open, 'trigger opens the gallery before Escape').toBe(true);
-    expect(document.activeElement, 'close button receives focus before Escape').toBe(close);
-    expect(document.documentElement).toHaveClass('gallery-open');
+    await userEvent.click(inline.expand);
+    expect(lb.dialog.open, 'inline image opens the lightbox before Escape').toBe(true);
+    expect(document.activeElement, 'close button receives focus before Escape').toBe(lb.close);
+    expect(document.documentElement).toHaveClass('lightbox-open');
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
 
     // Synthetic keydown events do not run native <dialog> Escape default actions,
@@ -893,11 +1480,11 @@ export const GalleryEscape = {
       bubbles: true,
       cancelable: true,
     });
-    dialog.dispatchEvent(escape);
-    expect(escape.defaultPrevented, 'gallery keydown handler does not prevent Escape').toBe(false);
+    lb.dialog.dispatchEvent(escape);
+    expect(escape.defaultPrevented, 'lightbox keydown handler does not prevent Escape').toBe(false);
 
     let cancelFired = false;
-    dialog.addEventListener(
+    lb.dialog.addEventListener(
       'cancel',
       (event) => {
         cancelFired = true;
@@ -905,13 +1492,15 @@ export const GalleryEscape = {
       },
       { once: true },
     );
-    dialog.requestClose();
+    lb.dialog.requestClose();
     expect(cancelFired, 'native close request fires a cancel event').toBe(true);
     await waitFor(() => {
-      expect(dialog.open, 'native cancel closes the gallery dialog').toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(lb.dialog.open, 'native cancel closes the lightbox dialog').toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
       expect(getComputedStyle(document.documentElement).overflow).not.toBe('hidden');
-      expect(document.activeElement, 'focus returns to the trigger after Escape').toBe(trigger);
+      expect(document.activeElement, 'focus returns to the inline image after Escape').toBe(
+        inline.expand,
+      );
     });
   },
 };
@@ -928,39 +1517,67 @@ export const GalleryLinks = {
       'https://maria-bonita.it/',
     );
 
-    const linkedParts = galleryParts(linked);
-    await userEvent.click(linkedParts.trigger);
-    expect(linkedParts.dialog.open, 'linked project gallery opens').toBe(true);
-    expect(screen.getByRole('dialog', { name: linked.title })).toBe(linkedParts.dialog);
-    const visit = linkedParts.dialog.querySelector<HTMLAnchorElement>('.gallery-visit');
-    expect(visit, 'linked project gallery renders a visit link').not.toBeNull();
-    expect(visit).toHaveAttribute('href', 'https://maria-bonita.it/');
-    expect(visit).toHaveAttribute('target', '_blank');
-    expect(visit).toHaveAttribute('rel', 'noopener');
-    expect(visit).toHaveTextContent(t.gallery.visit);
-    expect(screen.getByRole('link', { name: new RegExp(t.gallery.visit) })).toBe(visit);
-
-    await userEvent.click(linkedParts.close);
+    const unlinkedInline = inlineGallery(unlinked);
+    expect(unlinkedInline.visit, 'unlinked inline gallery has no visit link').toBeNull();
+    expect(
+      within(unlinkedInline.panel).queryByRole('link', { name: new RegExp(t.gallery.visit) }),
+    ).toBeNull();
+    await userEvent.click(unlinkedInline.expand);
+    let lb = lightboxParts('en');
+    expect(lb.dialog.open, 'unlinked lightbox opens').toBe(true);
+    expect(lb.visit.hidden, 'unlinked lightbox has no visible visit link').toBe(true);
+    expect(lb.visit).not.toHaveAttribute('href');
+    expect(within(lb.dialog).queryByRole('link', { name: new RegExp(t.gallery.visit) })).toBeNull();
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(linkedParts.dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
     });
 
-    const unlinkedParts = galleryParts(unlinked);
+    const linkedInline = inlineGallery(linked);
+    expect(linkedInline.row.querySelectorAll('a, [href]')).toHaveLength(0);
+    await switchProject(linked);
+    expect(linkedInline.visit, 'linked inline gallery renders a visit link').not.toBeNull();
+    expect(linkedInline.visit).toHaveAttribute('href', 'https://maria-bonita.it/');
+    expect(linkedInline.visit).toHaveAttribute('target', '_blank');
+    expect(linkedInline.visit).toHaveAttribute('rel', 'noopener');
+    expect(linkedInline.visit).toHaveTextContent(t.gallery.visit);
     expect(
-      unlinkedParts.dialog.querySelector('.gallery-visit'),
-      'unlinked project dialog has no visit link',
-    ).toBeNull();
-    await userEvent.click(unlinkedParts.trigger);
-    expect(unlinkedParts.dialog.open, 'unlinked project gallery opens').toBe(true);
-    expect(screen.getByRole('dialog', { name: unlinked.title })).toBe(unlinkedParts.dialog);
-    expect(unlinkedParts.dialog.querySelector('.gallery-visit')).toBeNull();
-    expect(screen.queryByRole('link', { name: new RegExp(t.gallery.visit) })).toBeNull();
+      within(linkedInline.panel).getByRole('link', { name: new RegExp(t.gallery.visit) }),
+    ).toBe(linkedInline.visit);
 
-    await userEvent.click(unlinkedParts.close);
+    await userEvent.click(linkedInline.expand);
+    lb = lightboxParts('en');
+    expect(lb.dialog.open, 'linked lightbox opens').toBe(true);
+    expect(lb.visit.hidden, 'linked lightbox shows its visit link').toBe(false);
+    expect(lb.visit).toHaveAttribute('href', 'https://maria-bonita.it/');
+    expect(lb.visit).toHaveAttribute('target', '_blank');
+    expect(lb.visit).toHaveAttribute('rel', 'noopener');
+    expect(lb.visit).toHaveTextContent(t.gallery.visit);
+    expect(within(lb.dialog).getByRole('link', { name: new RegExp(t.gallery.visit) })).toBe(
+      lb.visit,
+    );
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(unlinkedParts.dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+    });
+
+    const unlinkedAgain = inlineGallery(unlinked);
+    await switchProject(unlinked);
+    expect(
+      unlinkedAgain.visit,
+      'switching back to an unlinked project removes the link',
+    ).toBeNull();
+    await userEvent.click(unlinkedAgain.expand);
+    lb = lightboxParts('en');
+    expect(lb.dialog.open).toBe(true);
+    expect(lb.visit.hidden).toBe(true);
+    expect(within(lb.dialog).queryByRole('link', { name: new RegExp(t.gallery.visit) })).toBeNull();
+    await userEvent.click(lb.close);
+    await waitFor(() => {
+      expect(lb.dialog.open).toBe(false);
+      expect(document.activeElement).toBe(unlinkedAgain.expand);
     });
   },
 };
@@ -970,93 +1587,136 @@ export const GalleryPortuguese = {
   play: async () => {
     await waitForComponentScripts();
     const project = ptProjects.find((entry) => entry.id === 4)!;
-    expect(project.title).toBe('Website Planenrac');
-    const { trigger, dialog, close, prev, next, image, counter, thumbs, visit } = galleryParts(
-      project,
-      'pt',
-    );
+    expect(project.title, 'Planenrac Website fixture').toBe('Website Planenrac');
+    const linkedInline = inlineGallery(project, 'pt');
 
-    await userEvent.click(trigger);
-    expect(dialog.open, 'Portuguese gallery dialog opens').toBe(true);
-    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
-    expect(document.activeElement, 'Portuguese close button receives focus').toBe(close);
-    expect(close).toHaveAttribute('aria-label', 'Fechar apresentação do projeto');
-    expect(prev).toHaveAttribute('aria-label', 'Imagem anterior');
-    expect(next).toHaveAttribute('aria-label', 'Próxima imagem');
-    expect(screen.getByRole('button', { name: 'Fechar apresentação do projeto' })).toBe(close);
-    expect(screen.getByRole('button', { name: 'Imagem anterior' })).toBe(prev);
-    expect(screen.getByRole('button', { name: 'Próxima imagem' })).toBe(next);
-    expect(image.getAttribute('alt')).toBe('Captura de tela de Website Planenrac');
-    expect(screen.getByRole('img', { name: 'Captura de tela de Website Planenrac' })).toBe(image);
-    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
-    expect(visit).toHaveAttribute('href', 'https://www.planenrac.com.br');
-    expect(visit).toHaveTextContent('Visitar site');
-    expect(screen.getByRole('link', { name: /Visitar site/ })).toBe(visit);
-    expect(screen.getByRole('group', { name: 'Imagens do projeto' })).toBe(
-      dialog.querySelector('.gallery-thumbs'),
+    await switchProject(project, 'pt');
+    expect(linkedInline.counter).toHaveTextContent(`1 / ${project.images.length}`);
+    expect(linkedInline.image).toHaveAttribute('alt', 'Captura de tela de Website Planenrac');
+    expect(linkedInline.expand).toHaveAttribute(
+      'aria-label',
+      'Ampliar captura de Website Planenrac',
     );
-    expect(thumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
+    expect(linkedInline.hint).toHaveTextContent('Ampliar ⤢');
+    expect(linkedInline.prev).toHaveAttribute('aria-label', 'Imagem anterior');
+    expect(linkedInline.next).toHaveAttribute('aria-label', 'Próxima imagem');
+    expect(linkedInline.visit).toHaveAttribute('href', 'https://www.planenrac.com.br');
+    expect(linkedInline.visit).toHaveTextContent('Visitar site');
+    expect(within(linkedInline.panel).getByRole('group', { name: 'Imagens do projeto' })).toBe(
+      linkedInline.panel.querySelector('.gallery-thumbs'),
+    );
+    expect(linkedInline.thumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
       project.images.map((_, index) => `Imagem ${index + 1}`),
     );
-    expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
+    expect(linkedInline.thumbs[0]).toHaveAttribute('aria-current', 'true');
 
-    await userEvent.click(next!);
-    expect(counter.textContent).toBe(`2 / ${project.images.length}`);
-    expect(image.getAttribute('alt')).toBe('Captura de tela de Website Planenrac');
-    expect(thumbs[0]).not.toHaveAttribute('aria-current');
-    expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(linkedInline.expand);
+    const lb = lightboxParts('pt');
+    expect(lb.dialog.open, 'Portuguese lightbox opens').toBe(true);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
+    expect(document.activeElement, 'Portuguese close button receives focus').toBe(lb.close);
+    expect(lb.close).toHaveAttribute('aria-label', 'Fechar imagem ampliada');
+    expect(lb.title).toHaveTextContent(project.title);
+    expect(lb.kicker).toHaveTextContent('/trabalhos · 06');
+    expect(lb.prev).toHaveAttribute('aria-label', 'Imagem anterior');
+    expect(lb.next).toHaveAttribute('aria-label', 'Próxima imagem');
+    expect(within(lb.dialog).getByRole('button', { name: 'Fechar imagem ampliada' })).toBe(
+      lb.close,
+    );
+    expect(within(lb.dialog).getByRole('button', { name: 'Imagem anterior' })).toBe(lb.prev);
+    expect(within(lb.dialog).getByRole('button', { name: 'Próxima imagem' })).toBe(lb.next);
+    expect(lb.image).toHaveAttribute('alt', 'Captura de tela de Website Planenrac');
+    expect(lb.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(project.images[0]!.id, { width: 1600 }),
+    );
+    expect(
+      within(lb.dialog).getByRole('img', { name: 'Captura de tela de Website Planenrac' }),
+    ).toBe(lb.image);
+    expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
+    expect(lb.visit).toHaveAttribute('href', 'https://www.planenrac.com.br');
+    expect(lb.visit).toHaveTextContent('Visitar site');
+    expect(within(lb.dialog).getByRole('link', { name: /Visitar site/ })).toBe(lb.visit);
+    expect(lb.thumbs).toHaveAttribute('aria-label', 'Imagens do projeto');
+    const lbThumbs = Array.from(
+      lb.thumbs.querySelectorAll<HTMLButtonElement>('[data-lightbox-thumb]'),
+    );
+    expect(lbThumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
+      project.images.map((_, index) => `Imagem ${index + 1}`),
+    );
+    expect(lbThumbs[0]).toHaveAttribute('aria-current', 'true');
 
-    await userEvent.click(close);
+    await userEvent.click(lb.next);
+    expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expect(lb.image).toHaveAttribute('alt', 'Captura de tela de Website Planenrac');
+    expect(lbThumbs[0]).not.toHaveAttribute('aria-current');
+    expect(lbThumbs[1]).toHaveAttribute('aria-current', 'true');
+    expect(linkedInline.counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expect(linkedInline.image).toHaveAttribute('alt', 'Captura de tela de Website Planenrac');
+
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
-      expect(document.activeElement).toBe(trigger);
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(linkedInline.expand);
     });
+    expect(linkedInline.counter).toHaveTextContent(`2 / ${project.images.length}`);
   },
 };
 
 export const GalleryMobileFrame = {
   args: { lang: 'en' as Lang, projects: enProjects },
-  globals: mobileGlobals,
   play: async () => {
     await waitForComponentScripts();
-    await settleLayout();
-    expectViewport('mobile');
     const project = enProjects.find((entry) => entry.id === 3)!;
     expect(project.imagesFrame, 'Alexandre Martins uses mobile screenshots').toBe('mobile');
-    const { trigger, dialog, close, image, counter } = galleryParts(project);
     const first = project.images[0]!;
+    const linkedInline = inlineGallery(project);
 
-    await userEvent.click(trigger);
-    expect(dialog.open, 'mobile-frame gallery opens').toBe(true);
+    await switchProject(project);
+    expect(linkedInline.panel).toHaveClass('is-open');
+    expect(linkedInline.image).toHaveAttribute('src', directusAssetUrl(first.id, { width: 720 }));
+    expect(linkedInline.image).toHaveAttribute('width', String(first.width));
+    expect(linkedInline.image).toHaveAttribute('height', String(first.height));
+    expect(linkedInline.image).toHaveAttribute('alt', `Screenshot of ${project.title}`);
+    expect(
+      linkedInline.image.classList.contains('gallery-image--mobile'),
+      'mobile frame class applies in the inline gallery',
+    ).toBe(true);
+    expect(linkedInline.counter).toHaveTextContent(`1 / ${project.images.length}`);
+    const inlineRect = linkedInline.image.getBoundingClientRect();
+    expect(inlineRect.height).toBeGreaterThan(inlineRect.width);
+    expect(
+      Math.abs(inlineRect.height / inlineRect.width - first.height / first.width),
+    ).toBeLessThan(0.2);
+
+    await userEvent.click(linkedInline.expand);
+    const lb = lightboxParts('en');
+    expect(lb.dialog.open, 'mobile-frame lightbox opens').toBe(true);
     await settleLayout();
-
-    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
-    expectVisibleInViewport(dialog);
-    const controls = dialog.querySelectorAll<HTMLElement>(
-      '.gallery-close, .gallery-prev, .gallery-next, .gallery-image, .gallery-counter',
-    );
-    expect(controls.length, 'mobile-frame gallery renders its controls').toBe(5);
-    for (const control of controls) {
-      expectVisibleInViewport(control);
-    }
-    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(close);
-    expect(image.getAttribute('src')).toBe(directusAssetUrl(first.id, { width: 720 }));
-    expect(image.getAttribute('width')).toBe(String(first.width));
-    expect(image.getAttribute('height')).toBe(String(first.height));
-    expect(image.getAttribute('alt')).toBe(`Screenshot of ${project.title}`);
-    expect(image.classList.contains('gallery-image--mobile'), 'mobile frame image class').toBe(
-      true,
-    );
-    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
+    expect(lb.image).toHaveAttribute('src', directusAssetUrl(first.id, { width: 720 }));
+    expect(lb.image).toHaveAttribute('width', String(first.width));
+    expect(lb.image).toHaveAttribute('height', String(first.height));
+    expect(lb.image).toHaveAttribute('alt', `Screenshot of ${project.title}`);
+    expect(
+      lb.image.classList.contains('lightbox-image--mobile'),
+      'mobile frame class applies in the lightbox',
+    ).toBe(true);
+    expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
+    const lightboxRect = lb.image.getBoundingClientRect();
+    expect(lightboxRect.height).toBeGreaterThan(lightboxRect.width);
+    expect(
+      Math.abs(lightboxRect.height / lightboxRect.width - first.height / first.width),
+    ).toBeLessThan(0.2);
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expectNoHorizontalOverflow();
 
-    await userEvent.click(close);
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
-      expect(document.activeElement).toBe(trigger);
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(linkedInline.expand);
     });
   },
 };
@@ -1069,24 +1729,34 @@ export const GalleryTablet = {
     await settleLayout();
     expectViewport('tablet');
     const project = enProjects[0]!;
-    const { trigger, dialog, close } = galleryParts(project);
+    const inline = inlineGallery(project);
 
-    await userEvent.click(trigger);
-    expect(dialog.open, 'tablet gallery dialog opens').toBe(true);
+    expectVisibleInViewport(inline.panel);
+    expectVisibleInViewport(inline.row);
+    expectVisibleInViewport(inline.expand);
+    expectNoHorizontalOverflow();
+
+    await userEvent.click(inline.expand);
+    const lb = lightboxParts('en');
+    expect(lb.dialog.open, 'tablet lightbox opens').toBe(true);
     await settleLayout();
 
-    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
-    expectVisibleInViewport(dialog);
-    expectVisibleInViewport(close);
-    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(close);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
+    expectVisibleInViewport(lb.close);
+    expectVisibleInViewport(lb.prev);
+    expectVisibleInViewport(lb.next);
+    expectVisibleInViewport(lb.image);
+    const rect = lb.dialog.getBoundingClientRect();
+    expect(Math.abs(rect.width - (window.innerWidth - 32))).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.height - (window.innerHeight - 32))).toBeLessThanOrEqual(1);
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expectNoHorizontalOverflow();
 
-    await userEvent.click(close);
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
-      expect(document.activeElement).toBe(trigger);
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(inline.expand);
     });
   },
 };
@@ -1100,35 +1770,52 @@ export const GalleryDark = {
     expectViewport('desktop');
     expectDarkTheme();
     const project = enProjects[0]!;
-    const { trigger, dialog, close, image, counter } = galleryParts(project);
+    const inline = inlineGallery(project);
 
-    await userEvent.click(trigger);
-    expect(dialog.open, 'dark-theme gallery dialog opens').toBe(true);
-    await settleLayout();
-
-    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
-    expectVisibleInViewport(dialog);
-    const dialogStyle = getComputedStyle(dialog);
-    expect(dialogStyle.backgroundColor, 'dark gallery uses the --term-bg token').toBe(
+    expectVisibleInViewport(inline.panel);
+    const inlineStyle = getComputedStyle(inline.region);
+    expect(inlineStyle.backgroundColor, 'dark inline gallery uses --term-bg').toBe(
       'rgb(20, 18, 15)',
     );
-    expect(dialogStyle.color, 'dark gallery uses the dark text token').toBe('rgb(236, 231, 220)');
-    expect(getComputedStyle(close).color, 'dark gallery close control uses dark ink').toBe(
+    expect(inlineStyle.color, 'dark inline gallery uses the dark text token').toBe(
       'rgb(236, 231, 220)',
     );
-    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
-    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
-    expect(image.getAttribute('src')).toBe(
+    expect(
+      getComputedStyle(inline.row).backgroundColor,
+      'active row uses the dark accent token',
+    ).toBe('rgb(143, 192, 169)');
+    expect(getComputedStyle(inline.row).color, 'active row uses the dark accent ink token').toBe(
+      'rgb(19, 32, 27)',
+    );
+
+    await userEvent.click(inline.expand);
+    const lb = lightboxParts('en');
+    expect(lb.dialog.open, 'dark-theme lightbox opens').toBe(true);
+    await settleLayout();
+
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
+    const dialogStyle = getComputedStyle(lb.dialog);
+    expect(dialogStyle.backgroundColor, 'dark lightbox uses the --term-bg token').toBe(
+      'rgb(20, 18, 15)',
+    );
+    expect(dialogStyle.color, 'dark lightbox uses the dark text token').toBe('rgb(236, 231, 220)');
+    expect(getComputedStyle(lb.close).color, 'dark lightbox close control uses dark ink').toBe(
+      'rgb(236, 231, 220)',
+    );
+    expect(lb.counter).toHaveTextContent(`1 / ${project.images.length}`);
+    expect(lb.image).toHaveAttribute(
+      'src',
       directusAssetUrl(project.images[0]!.id, { width: 1600 }),
     );
-    expectVisibleInViewport(close);
+    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
+    expectVisibleInViewport(lb.close);
     expectNoHorizontalOverflow();
 
-    await userEvent.click(close);
+    await userEvent.click(lb.close);
     await waitFor(() => {
-      expect(dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('gallery-open');
-      expect(document.activeElement).toBe(trigger);
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(inline.expand);
     });
   },
 };

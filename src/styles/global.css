@@ -1198,18 +1198,40 @@ button {
   }
 }
 
-/* Project gallery -------------------------------------------------------- */
+/* Work gallery ----------------------------------------------------------- */
 
-html.gallery-open {
+.work-gallery-collapse.is-open + .work-row {
+  border-top: 1px solid var(--line);
+}
+
+.work-gallery-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-0.5rem);
+  transition:
+    grid-template-rows 520ms cubic-bezier(0.22, 0.8, 0.25, 1),
+    opacity 340ms ease,
+    transform 520ms cubic-bezier(0.22, 0.8, 0.25, 1);
+}
+
+.work-gallery-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.work-gallery-collapse-inner {
+  min-height: 0;
   overflow: hidden;
 }
 
-.project-gallery {
-  width: min(72rem, calc(100vw - 2rem));
-  max-width: none;
-  max-height: calc(100dvh - 2rem);
-  margin: auto;
-  padding: 0;
+.work-gallery-body {
+  padding: 0.7rem 0 1.15rem;
+}
+
+.embedded-gallery {
+  overflow: hidden;
   background: var(--term-bg);
   border: 1px solid var(--term-border);
   border-radius: 2px;
@@ -1217,30 +1239,12 @@ html.gallery-open {
      `--panel-shadow: none` token can never invalidate the ring. */
   box-shadow: 0 0 0 4px var(--term-glow);
   color: var(--text);
-  overflow: hidden;
 }
 
-:root:not([data-theme='dark']) .project-gallery {
+:root:not([data-theme='dark']) .embedded-gallery {
   box-shadow:
     0 0 0 4px var(--term-glow),
     var(--panel-shadow);
-}
-
-.project-gallery[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-.project-gallery::backdrop {
-  background: var(--backdrop);
-  backdrop-filter: blur(2px);
-}
-
-.gallery-shell {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  max-height: calc(100dvh - 2rem);
 }
 
 .gallery-head {
@@ -1248,7 +1252,7 @@ html.gallery-open {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 1.25rem;
+  padding: 0.85rem 1.1rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1258,16 +1262,16 @@ html.gallery-open {
 
 .gallery-kicker {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   letter-spacing: 0.1em;
   color: var(--accent);
 }
 
 .gallery-title {
-  margin-top: 0.35rem;
+  margin-top: 0.3rem;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
   line-height: 1.15;
   overflow-wrap: break-word;
 }
@@ -1276,7 +1280,7 @@ html.gallery-open {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
 }
 
 .gallery-visit,
@@ -1294,15 +1298,15 @@ html.gallery-open {
 
 .gallery-visit {
   gap: 0.4rem;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.78rem;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.72rem;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .gallery-close {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.2rem;
+  height: 2.2rem;
   padding: 0;
   font-size: 1.1rem;
   line-height: 1;
@@ -1324,16 +1328,57 @@ html.gallery-open {
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
+  min-width: 0;
   min-height: 0;
-  padding: 1rem 1.25rem;
-  overflow: auto;
+  padding: 0.85rem 1.1rem;
 }
 
 .gallery-frame {
   display: flex;
   flex: 1;
+  align-items: center;
   justify-content: center;
   min-width: 0;
+}
+
+.gallery-expand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+.gallery-expand-hint {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  padding: 0.32rem 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.gallery-expand:hover .gallery-expand-hint,
+.gallery-expand:focus-visible .gallery-expand-hint {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .gallery-image {
@@ -1341,7 +1386,7 @@ html.gallery-open {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: min(64vh, 40rem);
+  max-height: min(31rem, 60vh);
   padding: 0.25rem;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1349,16 +1394,16 @@ html.gallery-open {
 }
 
 .gallery-image--mobile {
-  max-width: min(100%, 22rem);
-  max-height: min(58vh, 34rem);
+  max-width: min(100%, 15rem);
+  max-height: min(29rem, 56vh);
 }
 
 .gallery-nav {
   flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.1rem;
+  height: 2.1rem;
   padding: 0;
-  font-size: 1rem;
+  font-size: 0.95rem;
   line-height: 1;
 }
 
@@ -1367,31 +1412,31 @@ html.gallery-open {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
-  padding: 0.75rem 1.25rem;
+  gap: 0.65rem 1rem;
+  padding: 0.65rem 1.1rem;
   border-top: 1px solid var(--line);
 }
 
 .gallery-counter {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: var(--muted);
 }
 
 .gallery-thumbs {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   min-width: 0;
   max-width: 100%;
-  padding-bottom: 0.15rem;
+  padding-bottom: 0.1rem;
   overflow-x: auto;
 }
 
 .gallery-thumb {
   flex: 0 0 auto;
-  width: 4.25rem;
-  height: 2.75rem;
+  width: 4rem;
+  height: 2.55rem;
   padding: 0;
   overflow: hidden;
   background: var(--panel);
@@ -1412,36 +1457,170 @@ html.gallery-open {
   object-fit: cover;
 }
 
-@media (max-width: 759.98px) {
-  .project-gallery {
-    width: calc(100vw - 1.5rem);
-    max-height: calc(100dvh - 1.5rem);
-  }
+/* Lightbox dialog -------------------------------------------------------- */
 
-  .gallery-shell {
-    max-height: calc(100dvh - 1.5rem);
+html.lightbox-open {
+  overflow: hidden;
+}
+
+.work-lightbox {
+  width: calc(100vw - 2rem);
+  height: calc(100dvh - 2rem);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  background: var(--term-bg);
+  border: 1px solid var(--term-border);
+  border-radius: 2px;
+  /* Ring only; the light-only drop shadow is layered in below so the dark
+     `--panel-shadow: none` token can never invalidate the ring. */
+  box-shadow: 0 0 0 4px var(--term-glow);
+  color: var(--text);
+}
+
+:root:not([data-theme='dark']) .work-lightbox {
+  box-shadow:
+    0 0 0 4px var(--term-glow),
+    var(--panel-shadow);
+}
+
+.work-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.work-lightbox::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(2px);
+}
+
+.work-lightbox [hidden] {
+  display: none !important;
+}
+
+.lightbox-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.lightbox-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.lightbox-heading {
+  min-width: 0;
+}
+
+.lightbox-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.lightbox-stage {
+  flex: 1;
+  overflow: hidden;
+  padding: 1rem 1.15rem;
+}
+
+.lightbox-frame {
+  height: 100%;
+  min-height: 0;
+}
+
+.lightbox-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.lightbox-image--mobile {
+  max-width: min(100%, 22rem);
+}
+
+.lightbox-nav {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+
+.lightbox-foot {
+  flex-shrink: 0;
+  padding: 0.65rem 1.15rem;
+}
+
+@media (max-width: 759.98px) {
+  .work-gallery-body {
+    padding: 0.6rem 0 0.9rem;
   }
 
   .gallery-head {
     flex-wrap: wrap;
-    padding: 0.85rem 1rem;
+    padding: 0.72rem 0.85rem;
   }
 
   .gallery-stage {
-    gap: 0.5rem;
-    padding: 0.75rem;
+    gap: 0.45rem;
+    padding: 0.65rem;
   }
 
-  .gallery-image {
-    max-height: min(58vh, 32rem);
+  .embedded-gallery .gallery-image {
+    max-height: min(30rem, 56vh);
   }
 
-  .gallery-image--mobile {
-    max-height: min(52vh, 28rem);
+  .embedded-gallery .gallery-image--mobile {
+    max-width: min(100%, 13rem);
+    max-height: min(26rem, 50vh);
+  }
+
+  .gallery-nav {
+    width: 1.85rem;
+    height: 1.85rem;
   }
 
   .gallery-foot {
-    padding: 0.75rem 1rem;
+    padding: 0.62rem 0.85rem;
+  }
+
+  .gallery-expand-hint {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .work-lightbox {
+    width: calc(100vw - 1rem);
+    height: calc(100dvh - 1rem);
+  }
+
+  .lightbox-head {
+    flex-wrap: wrap;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .lightbox-stage {
+    gap: 0.45rem;
+    padding: 0.65rem;
+  }
+
+  .lightbox-nav {
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+
+  .lightbox-foot {
+    padding: 0.62rem 0.85rem;
   }
 }
 
@@ -2032,6 +2211,11 @@ textarea.form-input {
   .brand-cursor,
   .ticker-track {
     animation: none;
+  }
+
+  .work-gallery-collapse,
+  .gallery-expand-hint {
+    transition: none;
   }
 
   .grid-glow {
