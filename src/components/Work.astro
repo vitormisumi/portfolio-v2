@@ -67,6 +67,7 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
           const frame = project.imagesFrame;
           const frameWidth = frame === 'mobile' ? 720 : 1600;
           const first = project.images[0]!;
+          const ratio = first.width > 0 && first.height > 0 ? first.width / first.height : 16 / 9;
 
           return (
             <>
@@ -144,6 +145,7 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
                               alt={`${t.gallery.screenshotAlt} ${project.title}`}
                               width={first.width}
                               height={first.height}
+                              style={`--gallery-ratio: ${ratio}`}
                               loading="lazy"
                               decoding="async"
                             />
@@ -481,6 +483,8 @@ const featuredIndex = hasGalleries ? firstGalleryIndex : 0;
       if (item.height > 0) {
         gallery.image.setAttribute('height', String(item.height));
       }
+      const ratio = item.width > 0 && item.height > 0 ? item.width / item.height : 16 / 9;
+      gallery.image.style.setProperty('--gallery-ratio', String(ratio));
       const alt = `${gallery.altPrefix} ${gallery.title}`.trim();
       if (alt) {
         gallery.image.setAttribute('alt', alt);

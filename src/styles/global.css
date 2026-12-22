@@ -1382,11 +1382,17 @@ button {
 }
 
 .gallery-image {
+  --gallery-max-width: 100%;
+  --gallery-max-height: min(31rem, 60vh);
   display: block;
-  width: auto;
+  width: min(
+    var(--gallery-max-width),
+    calc(var(--gallery-max-height) * var(--gallery-ratio, 16 / 9))
+  );
   height: auto;
-  max-width: 100%;
-  max-height: min(31rem, 60vh);
+  aspect-ratio: var(--gallery-ratio, 16 / 9);
+  max-width: var(--gallery-max-width);
+  max-height: var(--gallery-max-height);
   padding: 0.25rem;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1394,8 +1400,8 @@ button {
 }
 
 .gallery-image--mobile {
-  max-width: min(100%, 15rem);
-  max-height: min(29rem, 56vh);
+  --gallery-max-width: min(100%, 15rem);
+  --gallery-max-height: min(29rem, 56vh);
 }
 
 .gallery-nav {
@@ -1542,6 +1548,9 @@ html.lightbox-open {
 }
 
 .lightbox-image {
+  width: auto;
+  height: auto;
+  aspect-ratio: auto;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -1577,12 +1586,12 @@ html.lightbox-open {
   }
 
   .embedded-gallery .gallery-image {
-    max-height: min(30rem, 56vh);
+    --gallery-max-height: min(30rem, 56vh);
   }
 
   .embedded-gallery .gallery-image--mobile {
-    max-width: min(100%, 13rem);
-    max-height: min(26rem, 50vh);
+    --gallery-max-width: min(100%, 13rem);
+    --gallery-max-height: min(26rem, 50vh);
   }
 
   .gallery-nav {
