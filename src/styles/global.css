@@ -24,9 +24,9 @@
   --status-ok: var(--accent);
   --error: #b3402f;
 
-  --font-display: 'Space Grotesk', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: var(--font-space-grotesk, 'Space Grotesk', system-ui, sans-serif);
+  --font-body: var(--font-share-tech-mono, 'Share Tech Mono', ui-monospace, monospace);
+  --font-mono: var(--font-share-tech-mono, 'Share Tech Mono', ui-monospace, monospace);
 }
 
 :root[data-theme='dark'] {
@@ -48,36 +48,6 @@
   --panel-shadow: none;
   --status-ok: var(--accent);
   --error: #e08a72;
-}
-
-/* Font mockups ----------------------------------------------------------- */
-
-[data-font-mockup] {
-  font-synthesis: none;
-}
-
-[data-font-mockup='iosevka-charon-mono'] {
-  --font-display: 'Iosevka Charon Mono', ui-monospace, monospace;
-  --font-body: 'Iosevka Charon Mono', ui-monospace, monospace;
-  --font-mono: 'Iosevka Charon Mono', ui-monospace, monospace;
-}
-
-[data-font-mockup='oxygen-mono'] {
-  --font-display: 'Oxygen Mono', ui-monospace, monospace;
-  --font-body: 'Oxygen Mono', ui-monospace, monospace;
-  --font-mono: 'Oxygen Mono', ui-monospace, monospace;
-}
-
-[data-font-mockup='space-mono'] {
-  --font-display: 'Space Mono', ui-monospace, monospace;
-  --font-body: 'Space Mono', ui-monospace, monospace;
-  --font-mono: 'Space Mono', ui-monospace, monospace;
-}
-
-[data-font-mockup='share-tech-mono'] {
-  --font-display: 'Share Tech Mono', ui-monospace, monospace;
-  --font-body: 'Share Tech Mono', ui-monospace, monospace;
-  --font-mono: 'Share Tech Mono', ui-monospace, monospace;
 }
 
 /* Reset ------------------------------------------------------------------ */
@@ -120,7 +90,7 @@ body {
   color: var(--text);
   font-family: var(--font-body);
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -258,9 +228,9 @@ button {
   padding: 0.85rem 1.3rem;
   border: 1px solid transparent;
   border-radius: 2px;
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
@@ -313,7 +283,7 @@ button {
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: 1.1rem;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
@@ -516,7 +486,7 @@ button {
 }
 
 .footer-brand {
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -568,7 +538,7 @@ button {
   margin-top: 1.5rem;
   font-family: var(--font-body);
   font-size: clamp(1rem, 1.4vw, 1.15rem);
-  line-height: 1.55;
+  line-height: 1.65;
   color: var(--muted);
 }
 
@@ -776,7 +746,7 @@ button {
   margin-top: 0.75rem;
   font-family: var(--font-body);
   font-size: 0.98rem;
-  line-height: 1.6;
+  line-height: 1.7;
   color: var(--muted);
 }
 
@@ -845,7 +815,7 @@ button {
   overflow: hidden;
   font-family: var(--font-body);
   font-size: 0.85rem;
-  line-height: 1.45;
+  line-height: 1.55;
   color: var(--muted);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1198,7 +1168,7 @@ html.gallery-open {
 .service-summary {
   font-family: var(--font-body);
   font-size: 0.92rem;
-  line-height: 1.55;
+  line-height: 1.65;
   color: var(--muted);
 }
 
@@ -1334,7 +1304,7 @@ html.gallery-open {
   color: var(--text);
   font-family: var(--font-body);
   font-size: 0.95rem;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .form-input::placeholder {
@@ -1369,7 +1339,7 @@ textarea.form-input {
 .contact-note {
   font-family: var(--font-body);
   font-size: 0.95rem;
-  line-height: 1.6;
+  line-height: 1.7;
   color: var(--muted);
 }
 
@@ -1392,7 +1362,7 @@ textarea.form-input {
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.82rem;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
   line-height: 1.2;
   text-decoration: none;
@@ -1468,14 +1438,14 @@ textarea.form-input {
   margin-bottom: 1.5rem;
   font-family: var(--font-mono);
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text);
 }
 
 .not-found-code {
   font-family: var(--font-mono);
   font-size: clamp(4rem, 16vw, 7rem);
-  font-weight: 700;
+  font-weight: 400;
   line-height: 0.9;
   letter-spacing: -0.04em;
   color: var(--accent);
@@ -1501,7 +1471,7 @@ textarea.form-input {
   margin: 1rem auto 0;
   font-family: var(--font-body);
   font-size: 0.95rem;
-  line-height: 1.6;
+  line-height: 1.7;
   color: var(--muted);
 }
 
