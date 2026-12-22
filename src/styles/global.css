@@ -1334,37 +1334,47 @@ textarea.form-input {
 
 .contact-socials {
   display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 1.4rem;
 }
 
 .contact-social {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 1rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 2px;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.2;
   text-decoration: none;
+  transition: color 140ms ease;
 }
 
 .contact-social:hover,
 .contact-social:focus-visible {
-  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.contact-social:hover .contact-social-label,
+.contact-social:focus-visible .contact-social-label {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.38em;
 }
 
 .contact-social-arrow {
-  color: var(--muted);
-}
-
-.contact-social:hover .contact-social-arrow,
-.contact-social:focus-visible .contact-social-arrow {
   color: var(--accent);
+  font-size: 0.9em;
+  text-decoration: none;
 }
 
 .contact-status {
@@ -1488,6 +1498,10 @@ textarea.form-input {
     background-image: none;
     -webkit-text-fill-color: currentColor;
     color: var(--text);
+  }
+
+  .contact-social {
+    transition: none;
   }
 }
 
