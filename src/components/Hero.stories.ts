@@ -8,12 +8,23 @@ import {
   expectDarkTheme,
   expectGridColumns,
   expectNoHorizontalOverflow,
+  expectNoOverlaps,
   expectViewport,
   expectVisibleInViewport,
   mobileGlobals,
   settleLayout,
   tabletGlobals,
 } from './story-helpers';
+
+const edgeDesktopViewport = {
+  name: 'Desktop edge (960px)',
+  styles: { width: '960px', height: '1024px' },
+  type: 'desktop',
+};
+
+const edgeDesktopGlobals = {
+  viewport: { value: 'edgeDesktop', isRotated: false },
+};
 
 const meta = {
   title: 'Components/Hero',
@@ -47,6 +58,32 @@ export const Portuguese = {
     expectViewport('desktop');
     expectTerminalWiderThanCopy('pt');
     expectEqualCtaWidths('pt');
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const EdgeDesktop = {
+  args: { lang: 'en' as Lang },
+  globals: edgeDesktopGlobals,
+  parameters: {
+    viewport: {
+      options: { edgeDesktop: edgeDesktopViewport },
+    },
+  },
+  play: async () => {
+    await settleLayout();
+    expect(window.innerWidth, 'edge desktop viewport width').toBe(960);
+
+    const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts('en');
+    expectGridColumns(hero, 2);
+    expectTerminalWiderThanCopy('en');
+    expectVisibleInViewport(hero);
+    expectVisibleInViewport(copy);
+    expectVisibleInViewport(heading);
+    expectVisibleInViewport(terminal);
+    expectVisibleInViewport(ctaPrimary);
+    expectVisibleInViewport(ctaSecondary);
+    expectNoOverlaps([copy, terminal], 'hero copy and terminal');
     expectNoHorizontalOverflow();
   },
 };

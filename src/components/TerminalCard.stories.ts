@@ -102,6 +102,47 @@ export const Portuguese = {
   args: { lang: 'pt' as Lang },
 };
 
+export const AutofocusRespectsExistingFocus = {
+  args: { lang: 'en' as Lang },
+  beforeEach: () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Existing focus';
+    button.dataset.autofocusGuard = '';
+    document.body.append(button);
+    button.focus();
+    expect(document.activeElement, 'pre-init focus target holds focus').toBe(button);
+    return () => button.remove();
+  },
+  play: async () => {
+    const guard = document.querySelector<HTMLButtonElement>('[data-autofocus-guard]');
+    if (!guard) {
+      throw new Error('Autofocus guard button is missing');
+    }
+    try {
+      const { terminal } = await readyTerminal();
+      const input = terminalInput(terminal);
+      const form = terminal.querySelector<HTMLFormElement>('[data-terminal-form]');
+      if (!form) {
+        throw new Error('Terminal is missing its form');
+      }
+
+      expect(
+        document.activeElement,
+        'terminal init preserves focus on an already-focused element',
+      ).toBe(guard);
+      expect(document.activeElement, 'terminal input does not steal focus').not.toBe(input);
+      expect(input.matches(':focus'), 'terminal input is not focused').toBe(false);
+      expect(
+        getComputedStyle(form).backgroundColor,
+        'unfocused terminal form row has no focus tint',
+      ).toBe('rgba(0, 0, 0, 0)');
+    } finally {
+      guard.remove();
+    }
+  },
+};
+
 function terminalParts(lang: Lang = 'en') {
   const t = content[lang];
   const terminal = screen.getByRole('complementary', { name: 'Terminal' });
