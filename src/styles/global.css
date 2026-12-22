@@ -823,12 +823,14 @@ button {
 }
 
 .work-category {
+  grid-column: 3;
   font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--muted);
 }
 
 .work-year {
+  grid-column: 4;
   font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--muted);
@@ -836,6 +838,7 @@ button {
 }
 
 .work-arrow {
+  grid-column: 5;
   font-family: var(--font-mono);
   font-size: 1rem;
   text-align: right;
@@ -873,6 +876,14 @@ button {
 
   .work-category {
     display: none;
+  }
+
+  .work-year {
+    grid-column: 3;
+  }
+
+  .work-arrow {
+    grid-column: 4;
   }
 }
 
