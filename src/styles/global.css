@@ -1254,11 +1254,11 @@ html.lightbox-open {
     padding: 0.65rem;
   }
 
-  .gallery-image {
+  .embedded-gallery .gallery-image {
     max-height: min(30rem, 56vh);
   }
 
-  .gallery-image--mobile {
+  .embedded-gallery .gallery-image--mobile {
     max-width: min(100%, 13rem);
     max-height: min(26rem, 50vh);
   }

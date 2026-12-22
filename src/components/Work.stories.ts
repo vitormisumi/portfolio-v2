@@ -106,6 +106,17 @@ const singleImageProjects: WorkProject[] = [
     imagesFrame: 'desktop',
   },
 ];
+const unloadedImageProjects: WorkProject[] = buildProjects('en').map((project, index) =>
+  index === 1
+    ? {
+        ...project,
+        images: [
+          { id: '00000000-0000-0000-0000-000000000000', width: 4096, height: 2304 },
+          { id: '00000000-0000-0000-0000-000000000001', width: 4096, height: 2304 },
+        ],
+      }
+    : project,
+);
 
 const scriptWaits = new WeakMap<HTMLScriptElement, Promise<void>>();
 let scriptObserver: MutationObserver | undefined;
@@ -174,6 +185,38 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+function reducedMotionTransitionRules(): string[] {
+  const rules: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let sheetRules: CSSRuleList;
+    try {
+      sheetRules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(sheetRules)) {
+      if (!(rule instanceof CSSMediaRule)) continue;
+      if (!rule.conditionText.includes('prefers-reduced-motion')) continue;
+      if (!rule.conditionText.includes('reduce')) continue;
+      for (const inner of Array.from(rule.cssRules)) {
+        if (!(inner instanceof CSSStyleRule)) continue;
+        const selector = inner.selectorText;
+        const targetsGallery =
+          selector.includes('.work-gallery-collapse') || selector.includes('.gallery-expand-hint');
+        const disablesTransition =
+          inner.style.transition === 'none' ||
+          inner.style.transitionProperty === 'none' ||
+          inner.style.getPropertyValue('transition') === 'none' ||
+          /transition:\s*none/.test(inner.cssText);
+        if (targetsGallery && disablesTransition) {
+          rules.push(inner.cssText);
+        }
+      }
+    }
+  }
+  return rules;
 }
 
 async function waitForTransitionEnd(section: HTMLElement): Promise<void> {
@@ -614,19 +657,49 @@ export const ReducedMotion = {
     const secondProject = enProjects[1]!;
     const first = inlineGallery(firstProject);
     const second = inlineGallery(secondProject);
+    const reducedRuleText = reducedMotionTransitionRules().join('\n');
+    expect(
+      reducedRuleText,
+      'stylesheet defines reduced-motion transition rules for the inline panel',
+    ).toContain('.work-gallery-collapse');
+    expect(
+      reducedRuleText,
+      'stylesheet defines reduced-motion transition rules for the enlarge hint',
+    ).toContain('.gallery-expand-hint');
+
+    // Vitest browser CDP/media emulation is disabled in this repository's config,
+    // so apply the stylesheet's own reduced-motion rules to verify their computed effect.
+    const probe = document.createElement('style');
+    probe.dataset.reducedMotionProbe = 'true';
+    probe.textContent = reducedRuleText;
+    document.head.append(probe);
     const originalMatchMedia = window.matchMedia;
-    window.matchMedia = ((query: string) =>
-      ({
-        matches: query === '(prefers-reduced-motion: reduce)',
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }) as MediaQueryList) as typeof window.matchMedia;
     try {
+      void first.panel.offsetHeight;
+      expect(
+        getComputedStyle(first.panel).transitionDuration,
+        'reduced-motion rules compute no inline panel transition',
+      ).toBe('0s');
+      expect(
+        getComputedStyle(second.panel).transitionDuration,
+        'incoming panel also computes no transition duration under reduced motion',
+      ).toBe('0s');
+      expect(
+        getComputedStyle(first.hint).transitionDuration,
+        'reduced-motion rules compute no enlarge hint transition',
+      ).toBe('0s');
+
+      window.matchMedia = ((query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList) as typeof window.matchMedia;
       await userEvent.click(second.row);
       expect(second.row).toHaveAttribute('aria-expanded', 'true');
       expect(second.panel).toHaveClass('is-open');
@@ -637,16 +710,70 @@ export const ReducedMotion = {
         'reduced motion switches without starting the busy transition',
       ).not.toHaveAttribute('data-transitioning');
       expect(second.counter).toHaveTextContent(`1 / ${secondProject.images.length}`);
-      await waitFor(
-        () => {
-          expect(first.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
-          expect(second.panel.getBoundingClientRect().height).toBeGreaterThan(0);
-        },
-        { timeout: 2000 },
-      );
+      await nextFrame();
+      expect(first.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+      expect(second.panel.getBoundingClientRect().height).toBeGreaterThan(0);
     } finally {
+      probe.remove();
       window.matchMedia = originalMatchMedia;
     }
+  },
+};
+
+export const RowSwitchUnloadedImage = {
+  args: { lang: 'en' as Lang, projects: unloadedImageProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const first = inlineGallery(unloadedImageProjects[0]!);
+    const targetProject = unloadedImageProjects[1]!;
+    const target = inlineGallery(targetProject);
+    target.row.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await settleLayout();
+    const firstHeight = first.panel.getBoundingClientRect().height;
+    expect(firstHeight).toBeGreaterThan(0);
+    expect(target.image.naturalWidth, 'target image is not loaded before the row switch').toBe(0);
+    expect(target.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(targetProject.images[0]!.id, { width: 1600 }),
+    );
+
+    await userEvent.click(target.row);
+    expect(target.section).toHaveAttribute('data-transitioning', 'true');
+    expect(target.panel).toHaveClass('is-open');
+    await nextFrame();
+    await delay(120);
+    const targetDuring = target.panel.getBoundingClientRect().height;
+    expect(targetDuring).toBeGreaterThan(0);
+
+    await waitForTransitionEnd(target.section);
+    await settleLayout();
+    expect(
+      target.image.naturalWidth,
+      'target image is still not loaded when the transition completes',
+    ).toBe(0);
+    const panelRect = target.panel.getBoundingClientRect();
+    const regionRect = target.region.getBoundingClientRect();
+    const inner = target.panel.querySelector<HTMLElement>('.work-gallery-collapse-inner');
+    expect(inner, 'inline panel has a collapsible inner wrapper').not.toBeNull();
+    const innerHeight = inner!.getBoundingClientRect().height;
+    expect(
+      Math.abs(innerHeight - inner!.scrollHeight),
+      'expanded panel height matches its full content height instead of a truncated box',
+    ).toBeLessThanOrEqual(2);
+    expect(regionRect.top).toBeGreaterThanOrEqual(panelRect.top - 1);
+    expect(
+      regionRect.bottom,
+      'unloaded image panel content is not clipped at the bottom',
+    ).toBeLessThanOrEqual(panelRect.bottom + 1);
+    const imageRect = target.image.getBoundingClientRect();
+    expect(
+      imageRect.height,
+      'unloaded image still reserves its aspect-ratio height',
+    ).toBeGreaterThan(100);
+    expect(imageRect.bottom).toBeLessThanOrEqual(regionRect.bottom + 1);
+    expect(panelRect.height).toBeGreaterThan(targetDuring);
+    expect(first.panel.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+    expect(target.image.naturalWidth).toBe(0);
   },
 };
 
@@ -894,6 +1021,21 @@ export const GalleryMobile = {
     expect(Math.abs(rect.height - (window.innerHeight - 16))).toBeLessThanOrEqual(1);
     expect(Math.abs(rect.left - 8)).toBeLessThanOrEqual(1);
     expect(Math.abs(rect.top - 8)).toBeLessThanOrEqual(1);
+    const mobileImageStyle = getComputedStyle(lb.image);
+    expect(mobileImageStyle.maxHeight, 'mobile lightbox image is not capped below its stage').toBe(
+      '100%',
+    );
+    expect(mobileImageStyle.objectFit).toBe('contain');
+    const mobileImageRect = lb.image.getBoundingClientRect();
+    const mobileStage = lb.dialog.querySelector<HTMLElement>('.lightbox-stage');
+    expect(mobileStage, 'mobile lightbox has a stage').not.toBeNull();
+    const mobileStageRect = mobileStage!.getBoundingClientRect();
+    expect(mobileImageRect.width).toBeGreaterThan(0);
+    expect(mobileImageRect.height).toBeGreaterThan(0);
+    expect(mobileImageRect.top).toBeGreaterThanOrEqual(mobileStageRect.top - 1);
+    expect(mobileImageRect.bottom).toBeLessThanOrEqual(mobileStageRect.bottom + 1);
+    expect(mobileImageRect.left).toBeGreaterThanOrEqual(mobileStageRect.left - 1);
+    expect(mobileImageRect.right).toBeLessThanOrEqual(mobileStageRect.right + 1);
     for (const control of [lb.close, lb.prev, lb.next, lb.image, lb.counter, lb.thumbs]) {
       expectVisibleInViewport(control);
     }
