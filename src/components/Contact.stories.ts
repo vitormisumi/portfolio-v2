@@ -413,7 +413,7 @@ export const SocialLinks = {
       ).toBe('none');
     }
     expect(restStyle.color, 'resting social links use the text token').toBe('rgb(31, 30, 24)');
-    expect(restStyle.fontWeight, 'social links use medium weight').toBe('500');
+    expect(restStyle.fontWeight, 'social links use regular weight').toBe('400');
     expect(restStyle.textDecorationLine, 'resting social links have no underline').toBe('none');
     for (const social of socials) {
       expect(
