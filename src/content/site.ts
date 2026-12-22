@@ -71,6 +71,7 @@ export interface SiteContent {
     label: string;
     title: string;
     intro: string;
+    cta: string;
     items: Service[];
   };
   about: {
@@ -305,6 +306,7 @@ export const content: Record<Lang, SiteContent> = {
       title: 'What I can build for your business',
       intro:
         'Straightforward help, from a simple website to a custom tool that runs your day-to-day.',
+      cta: 'Start a project',
       items: [
         {
           id: 'S.01',
@@ -429,6 +431,7 @@ export const content: Record<Lang, SiteContent> = {
       title: 'O que posso construir para o seu negócio',
       intro:
         'Ajuda direta, de um site simples a uma ferramenta personalizada que roda o seu dia a dia.',
+      cta: 'Iniciar um projeto',
       items: [
         {
           id: 'S.01',
