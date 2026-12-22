@@ -41,11 +41,11 @@ This also serves as a portfolio selling point by demonstrating token architectur
 
 `document.documentElement` carries three data attributes:
 
-| Attribute | Values | Meaning |
-| --- | --- | --- |
-| `data-mode` | `light`, `dark`, `system` | Visitor's selected mode preference |
-| `data-theme` | `light`, `dark` | Effective appearance used by CSS selectors |
-| `data-palette` | `sage`, `bone`, `blueprint`, `copper` | Selected color scheme |
+| Attribute      | Values                                | Meaning                                    |
+| -------------- | ------------------------------------- | ------------------------------------------ |
+| `data-mode`    | `light`, `dark`, `system`             | Visitor's selected mode preference         |
+| `data-theme`   | `light`, `dark`                       | Effective appearance used by CSS selectors |
+| `data-palette` | `sage`, `bone`, `blueprint`, `copper` | Selected color scheme                      |
 
 CSS continues to key light/dark tokens off `data-theme`; `data-mode` exists for the UI state and system-change handling. When `data-mode="system"`, `data-theme` resolves from `matchMedia('(prefers-color-scheme: dark)')`.
 
@@ -94,104 +94,104 @@ Every dark block defines every color token. `.project-gallery::backdrop` uses `v
 
 **Sage & Graphite — default**
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--bg` | `#eff3f1` | `#151a18` |
-| `--panel` | `#f8faf9` | `#1a211e` |
-| `--line` | `#d3dbd7` | `#2f3834` |
-| `--grid` | `rgba(23, 33, 29, 0.045)` | `rgba(229, 236, 232, 0.03)` |
-| `--grid-glow-rgb` | `31 81 63` | `142 199 174` |
-| `--grid-lit-alpha` | `0.27` | `0.27` |
-| `--text` | `#17211d` | `#e5ece8` |
-| `--muted` | `#55655d` | `#95a69d` |
-| `--accent` | `#1f513f` | `#8ec7ae` |
-| `--accent-ink` | `#f7faf8` | `#0f1f18` |
-| `--term-bg` | `#f8faf9` | `#101513` |
-| `--term-border` | `rgba(31, 81, 63, 0.32)` | `rgba(142, 199, 174, 0.3)` |
-| `--term-glow` | `rgba(31, 81, 63, 0.04)` | `rgba(142, 199, 174, 0.045)` |
-| `--panel-shadow` | `0 0.5rem 1.75rem rgba(21, 26, 24, 0.07)` | `none` |
-| `--status-ok` | `var(--accent)` | `var(--accent)` |
-| `--error` | `#b3402f` | `#e08a72` |
-| `--backdrop` | `rgba(8, 12, 11, 0.78)` | `rgba(8, 12, 11, 0.78)` |
+| Token              | Light                                     | Dark                         |
+| ------------------ | ----------------------------------------- | ---------------------------- |
+| `--bg`             | `#eff3f1`                                 | `#151a18`                    |
+| `--panel`          | `#f8faf9`                                 | `#1a211e`                    |
+| `--line`           | `#d3dbd7`                                 | `#2f3834`                    |
+| `--grid`           | `rgba(23, 33, 29, 0.045)`                 | `rgba(229, 236, 232, 0.03)`  |
+| `--grid-glow-rgb`  | `31 81 63`                                | `142 199 174`                |
+| `--grid-lit-alpha` | `0.27`                                    | `0.27`                       |
+| `--text`           | `#17211d`                                 | `#e5ece8`                    |
+| `--muted`          | `#55655d`                                 | `#95a69d`                    |
+| `--accent`         | `#1f513f`                                 | `#8ec7ae`                    |
+| `--accent-ink`     | `#f7faf8`                                 | `#0f1f18`                    |
+| `--term-bg`        | `#f8faf9`                                 | `#101513`                    |
+| `--term-border`    | `rgba(31, 81, 63, 0.32)`                  | `rgba(142, 199, 174, 0.3)`   |
+| `--term-glow`      | `rgba(31, 81, 63, 0.04)`                  | `rgba(142, 199, 174, 0.045)` |
+| `--panel-shadow`   | `0 0.5rem 1.75rem rgba(21, 26, 24, 0.07)` | `none`                       |
+| `--status-ok`      | `var(--accent)`                           | `var(--accent)`              |
+| `--error`          | `#b3402f`                                 | `#e08a72`                    |
+| `--backdrop`       | `rgba(8, 12, 11, 0.78)`                   | `rgba(8, 12, 11, 0.78)`      |
 
 **Bone & Forest**
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--bg` | `#f3f1e8` | `#1b1916` |
-| `--panel` | `#fbfaf5` | `#231f1b` |
-| `--line` | `#d9d5c7` | `#3a3530` |
-| `--grid` | `rgba(34, 29, 20, 0.045)` | `rgba(243, 237, 224, 0.03)` |
-| `--grid-glow-rgb` | `31 74 58` | `143 192 169` |
-| `--grid-lit-alpha` | `0.27` | `0.27` |
-| `--text` | `#1f1e18` | `#ece7dc` |
-| `--muted` | `#5f5c50` | `#a9a193` |
-| `--accent` | `#1f4a3a` | `#8fc0a9` |
-| `--accent-ink` | `#f8f6ee` | `#13201b` |
-| `--term-bg` | `#fbfaf5` | `#14120f` |
-| `--term-border` | `rgba(31, 74, 58, 0.32)` | `rgba(143, 192, 169, 0.3)` |
-| `--term-glow` | `rgba(31, 74, 58, 0.04)` | `rgba(143, 192, 169, 0.045)` |
-| `--panel-shadow` | `0 0.5rem 1.75rem rgba(31, 28, 20, 0.07)` | `none` |
-| `--status-ok` | `var(--accent)` | `var(--accent)` |
-| `--error` | `#b3402f` | `#e08a72` |
-| `--backdrop` | `rgba(20, 16, 11, 0.78)` | `rgba(20, 16, 11, 0.78)` |
+| Token              | Light                                     | Dark                         |
+| ------------------ | ----------------------------------------- | ---------------------------- |
+| `--bg`             | `#f3f1e8`                                 | `#1b1916`                    |
+| `--panel`          | `#fbfaf5`                                 | `#231f1b`                    |
+| `--line`           | `#d9d5c7`                                 | `#3a3530`                    |
+| `--grid`           | `rgba(34, 29, 20, 0.045)`                 | `rgba(243, 237, 224, 0.03)`  |
+| `--grid-glow-rgb`  | `31 74 58`                                | `143 192 169`                |
+| `--grid-lit-alpha` | `0.27`                                    | `0.27`                       |
+| `--text`           | `#1f1e18`                                 | `#ece7dc`                    |
+| `--muted`          | `#5f5c50`                                 | `#a9a193`                    |
+| `--accent`         | `#1f4a3a`                                 | `#8fc0a9`                    |
+| `--accent-ink`     | `#f8f6ee`                                 | `#13201b`                    |
+| `--term-bg`        | `#fbfaf5`                                 | `#14120f`                    |
+| `--term-border`    | `rgba(31, 74, 58, 0.32)`                  | `rgba(143, 192, 169, 0.3)`   |
+| `--term-glow`      | `rgba(31, 74, 58, 0.04)`                  | `rgba(143, 192, 169, 0.045)` |
+| `--panel-shadow`   | `0 0.5rem 1.75rem rgba(31, 28, 20, 0.07)` | `none`                       |
+| `--status-ok`      | `var(--accent)`                           | `var(--accent)`              |
+| `--error`          | `#b3402f`                                 | `#e08a72`                    |
+| `--backdrop`       | `rgba(20, 16, 11, 0.78)`                  | `rgba(20, 16, 11, 0.78)`     |
 
 **Blueprint**
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--bg` | `#eef1f4` | `#12171d` |
-| `--panel` | `#f8fafc` | `#191f27` |
-| `--line` | `#d3dae1` | `#2c3642` |
-| `--grid` | `rgba(23, 35, 48, 0.045)` | `rgba(230, 238, 246, 0.03)` |
-| `--grid-glow-rgb` | `31 79 128` | `140 184 224` |
-| `--grid-lit-alpha` | `0.27` | `0.27` |
-| `--text` | `#15202b` | `#e6edf3` |
-| `--muted` | `#52616f` | `#97a6b4` |
-| `--accent` | `#1f4f80` | `#8cb8e0` |
-| `--accent-ink` | `#f5f9fd` | `#0f1c29` |
-| `--term-bg` | `#f8fafc` | `#0d1217` |
-| `--term-border` | `rgba(31, 79, 128, 0.32)` | `rgba(140, 184, 224, 0.3)` |
-| `--term-glow` | `rgba(31, 79, 128, 0.04)` | `rgba(140, 184, 224, 0.045)` |
-| `--panel-shadow` | `0 0.5rem 1.75rem rgba(20, 30, 42, 0.07)` | `none` |
-| `--status-ok` | `var(--accent)` | `var(--accent)` |
-| `--error` | `#b3402f` | `#e08a72` |
-| `--backdrop` | `rgba(9, 15, 22, 0.78)` | `rgba(9, 15, 22, 0.78)` |
+| Token              | Light                                     | Dark                         |
+| ------------------ | ----------------------------------------- | ---------------------------- |
+| `--bg`             | `#eef1f4`                                 | `#12171d`                    |
+| `--panel`          | `#f8fafc`                                 | `#191f27`                    |
+| `--line`           | `#d3dae1`                                 | `#2c3642`                    |
+| `--grid`           | `rgba(23, 35, 48, 0.045)`                 | `rgba(230, 238, 246, 0.03)`  |
+| `--grid-glow-rgb`  | `31 79 128`                               | `140 184 224`                |
+| `--grid-lit-alpha` | `0.27`                                    | `0.27`                       |
+| `--text`           | `#15202b`                                 | `#e6edf3`                    |
+| `--muted`          | `#52616f`                                 | `#97a6b4`                    |
+| `--accent`         | `#1f4f80`                                 | `#8cb8e0`                    |
+| `--accent-ink`     | `#f5f9fd`                                 | `#0f1c29`                    |
+| `--term-bg`        | `#f8fafc`                                 | `#0d1217`                    |
+| `--term-border`    | `rgba(31, 79, 128, 0.32)`                 | `rgba(140, 184, 224, 0.3)`   |
+| `--term-glow`      | `rgba(31, 79, 128, 0.04)`                 | `rgba(140, 184, 224, 0.045)` |
+| `--panel-shadow`   | `0 0.5rem 1.75rem rgba(20, 30, 42, 0.07)` | `none`                       |
+| `--status-ok`      | `var(--accent)`                           | `var(--accent)`              |
+| `--error`          | `#b3402f`                                 | `#e08a72`                    |
+| `--backdrop`       | `rgba(9, 15, 22, 0.78)`                   | `rgba(9, 15, 22, 0.78)`      |
 
 **Ink & Copper**
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--bg` | `#f3f0ea` | `#171513` |
-| `--panel` | `#fbf9f5` | `#201d19` |
-| `--line` | `#dbd5cb` | `#37322b` |
-| `--grid` | `rgba(36, 30, 22, 0.045)` | `rgba(245, 238, 228, 0.03)` |
-| `--grid-glow-rgb` | `145 67 30` | `224 162 115` |
-| `--grid-lit-alpha` | `0.27` | `0.27` |
-| `--text` | `#241f19` | `#ebe6de` |
-| `--muted` | `#665e54` | `#a69d91` |
-| `--accent` | `#91431e` | `#e0a273` |
-| `--accent-ink` | `#fbf6ef` | `#21150c` |
-| `--term-bg` | `#fbf9f5` | `#110f0d` |
-| `--term-border` | `rgba(145, 67, 30, 0.32)` | `rgba(224, 162, 115, 0.3)` |
-| `--term-glow` | `rgba(145, 67, 30, 0.04)` | `rgba(224, 162, 115, 0.045)` |
-| `--panel-shadow` | `0 0.5rem 1.75rem rgba(36, 28, 20, 0.07)` | `none` |
-| `--status-ok` | `var(--accent)` | `var(--accent)` |
-| `--error` | `#b3402f` | `#e58a72` |
-| `--backdrop` | `rgba(16, 12, 9, 0.78)` | `rgba(16, 12, 9, 0.78)` |
+| Token              | Light                                     | Dark                         |
+| ------------------ | ----------------------------------------- | ---------------------------- |
+| `--bg`             | `#f3f0ea`                                 | `#171513`                    |
+| `--panel`          | `#fbf9f5`                                 | `#201d19`                    |
+| `--line`           | `#dbd5cb`                                 | `#37322b`                    |
+| `--grid`           | `rgba(36, 30, 22, 0.045)`                 | `rgba(245, 238, 228, 0.03)`  |
+| `--grid-glow-rgb`  | `145 67 30`                               | `224 162 115`                |
+| `--grid-lit-alpha` | `0.27`                                    | `0.27`                       |
+| `--text`           | `#241f19`                                 | `#ebe6de`                    |
+| `--muted`          | `#665e54`                                 | `#a69d91`                    |
+| `--accent`         | `#91431e`                                 | `#e0a273`                    |
+| `--accent-ink`     | `#fbf6ef`                                 | `#21150c`                    |
+| `--term-bg`        | `#fbf9f5`                                 | `#110f0d`                    |
+| `--term-border`    | `rgba(145, 67, 30, 0.32)`                 | `rgba(224, 162, 115, 0.3)`   |
+| `--term-glow`      | `rgba(145, 67, 30, 0.04)`                 | `rgba(224, 162, 115, 0.045)` |
+| `--panel-shadow`   | `0 0.5rem 1.75rem rgba(36, 28, 20, 0.07)` | `none`                       |
+| `--status-ok`      | `var(--accent)`                           | `var(--accent)`              |
+| `--error`          | `#b3402f`                                 | `#e58a72`                    |
+| `--backdrop`       | `rgba(16, 12, 9, 0.78)`                   | `rgba(16, 12, 9, 0.78)`      |
 
 Contrast checks on `--bg` (WCAG AA minimum 4.5:1, measured):
 
-| Scheme | Mode | text | muted | accent | accent-ink on accent | error |
-| --- | --- | --- | --- | --- | --- | --- |
-| Sage | Light | 14.75 | 5.51 | 8.13 | 8.66 | 5.08 |
-| Sage | Dark | 14.67 | 6.89 | 9.16 | 8.89 | 6.75 |
-| Bone | Light | 14.76 | 5.92 | 8.84 | 9.25 | 5.03 |
-| Bone | Dark | 14.22 | 6.85 | 8.59 | 8.22 | 6.72 |
-| Blueprint | Light | 14.55 | 5.62 | 7.44 | 7.98 | 5.02 |
-| Blueprint | Dark | 15.24 | 7.23 | 8.62 | 8.25 | 6.90 |
-| Copper | Light | 14.37 | 5.60 | 6.10 | 6.46 | 5.00 |
-| Copper | Dark | 14.66 | 6.81 | 8.31 | 8.14 | 7.12 |
+| Scheme    | Mode  | text  | muted | accent | accent-ink on accent | error |
+| --------- | ----- | ----- | ----- | ------ | -------------------- | ----- |
+| Sage      | Light | 14.75 | 5.51  | 8.13   | 8.66                 | 5.08  |
+| Sage      | Dark  | 14.67 | 6.89  | 9.16   | 8.89                 | 6.75  |
+| Bone      | Light | 14.76 | 5.92  | 8.84   | 9.25                 | 5.03  |
+| Bone      | Dark  | 14.22 | 6.85  | 8.59   | 8.22                 | 6.72  |
+| Blueprint | Light | 14.55 | 5.62  | 7.44   | 7.98                 | 5.02  |
+| Blueprint | Dark  | 15.24 | 7.23  | 8.62   | 8.25                 | 6.90  |
+| Copper    | Light | 14.37 | 5.60  | 6.10   | 6.46                 | 5.00  |
+| Copper    | Dark  | 14.66 | 6.81  | 8.31   | 8.14                 | 7.12  |
 
 ### Content copy — `src/content/site.ts`
 
@@ -202,10 +202,14 @@ theme: {
   label: string;
   panelLabel: string;
   modeLabel: string;
-  modes: { light: string; dark: string; system: string };
+  modes: {
+    light: string;
+    dark: string;
+    system: string;
+  }
   schemeLabel: string;
   schemes: Record<ThemePalette, string>;
-};
+}
 ```
 
 Exact EN values:
@@ -249,15 +253,15 @@ Markup inside `.site-tools`, after the language switch:
   <button
     class="theme-trigger"
     type="button"
-    aria-label={t.theme.label}
-    title={t.theme.label}
+    aria-label="{t.theme.label}"
+    title="{t.theme.label}"
     aria-haspopup="dialog"
     aria-expanded="false"
-    aria-controls={panelId}
+    aria-controls="{panelId}"
   >
     <!-- 14px inline SVG palette icon, stroke currentColor, aria-hidden, focusable="false" -->
   </button>
-  <div class="theme-panel" id={panelId} role="dialog" aria-label={t.theme.panelLabel} hidden>
+  <div class="theme-panel" id="{panelId}" role="dialog" aria-label="{t.theme.panelLabel}" hidden>
     <fieldset class="theme-group">
       <legend>{t.theme.modeLabel}</legend>
       <div class="theme-mode-options">
@@ -348,13 +352,13 @@ copper: { light: '#f3f0ea', dark: '#171513' };
 
 ## Behavior inventory (replacing the current theme toggle)
 
-| Old behavior | New behavior |
-| --- | --- |
+| Old behavior                                                                                                         | New behavior                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | One sun/moon pill toggles light/dark; `vm-theme` stores `light` or `dark`; system preference only used when no value | One Theme pill opens a popover with Mode (Light/Dark/System) and Color scheme (4 options); `vm-theme` stores `light`, `dark`, or `system`; new `vm-palette` stores the scheme; System mode follows live OS changes |
-| Head script duplicated in BaseLayout and 404 resolves only light/dark | Both import shared `themeInitScript`; sets `data-mode`, `data-theme`, `data-palette` before paint |
-| CSS has two token sets (Bone light, Graphite dark) | CSS has 8 token sets (4 schemes × light/dark), default Sage light/dark; `--backdrop` token replaces hardcoded gallery backdrop |
-| Storybook only has Light/Dark theme toolbar; color assertions use B4/B2 values | Storybook adds Palette toolbar (4 schemes); beforeEach sets dataset and clears both storage keys; color assertions use Sage defaults plus all-scheme assertions |
-| Header test expects toggle button attributes and icons | Header test expects Theme trigger + hidden dialog, localized legends, 3 mode radios, 4 scheme radios |
+| Head script duplicated in BaseLayout and 404 resolves only light/dark                                                | Both import shared `themeInitScript`; sets `data-mode`, `data-theme`, `data-palette` before paint                                                                                                                  |
+| CSS has two token sets (Bone light, Graphite dark)                                                                   | CSS has 8 token sets (4 schemes × light/dark), default Sage light/dark; `--backdrop` token replaces hardcoded gallery backdrop                                                                                     |
+| Storybook only has Light/Dark theme toolbar; color assertions use B4/B2 values                                       | Storybook adds Palette toolbar (4 schemes); beforeEach sets dataset and clears both storage keys; color assertions use Sage defaults plus all-scheme assertions                                                    |
+| Header test expects toggle button attributes and icons                                                               | Header test expects Theme trigger + hidden dialog, localized legends, 3 mode radios, 4 scheme radios                                                                                                               |
 
 ## File changes
 
