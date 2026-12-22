@@ -1,4 +1,9 @@
-import type { ImagesFrame, ProjectImage, WorkProject } from '../content/directus';
+import {
+  directusAssetUrl,
+  type ImagesFrame,
+  type ProjectImage,
+  type WorkProject,
+} from '../content/directus';
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
 import { expect, screen, userEvent, waitFor } from 'storybook/test';
@@ -158,6 +163,28 @@ async function waitForComponentScripts(): Promise<void> {
   await Promise.all(scripts.map((script) => trackComponentScript(script)));
 }
 
+function galleryParts(project: WorkProject, lang: Lang = 'en') {
+  const section = screen.getByRole('region', { name: content[lang].work.title });
+  const trigger = section.querySelector<HTMLButtonElement>(
+    `[data-project-gallery-trigger="${project.id}"]`,
+  );
+  const dialog = section.querySelector<HTMLDialogElement>(`#project-gallery-${project.id}`);
+  if (!trigger || !dialog) {
+    throw new Error(`Work is missing the gallery trigger or dialog for project ${project.id}`);
+  }
+  const close = dialog.querySelector<HTMLButtonElement>('.gallery-close');
+  const prev = dialog.querySelector<HTMLButtonElement>('.gallery-prev');
+  const next = dialog.querySelector<HTMLButtonElement>('.gallery-next');
+  const image = dialog.querySelector<HTMLImageElement>('.gallery-image');
+  const counter = dialog.querySelector<HTMLElement>('.gallery-counter');
+  const thumbs = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-gallery-thumb]'));
+  const visit = dialog.querySelector<HTMLAnchorElement>('.gallery-visit');
+  if (!close || !image || !counter) {
+    throw new Error(`Gallery dialog for project ${project.id} is missing its core controls`);
+  }
+  return { section, trigger, dialog, close, prev, next, image, counter, thumbs, visit };
+}
+
 const meta = {
   title: 'Components/Work',
   component: Work,
@@ -285,6 +312,23 @@ export const Gallery = {
     await userEvent.click(trigger);
     expect(dialog.open, 'trigger opens the gallery dialog').toBe(true);
     expect(document.documentElement).toHaveClass('gallery-open');
+    expect(
+      getComputedStyle(document.documentElement).overflow,
+      'gallery scroll lock applies overflow hidden to the root',
+    ).toBe('hidden');
+    expect(screen.getByRole('dialog', { name: project.title }), 'accessible dialog name').toBe(
+      dialog,
+    );
+    expect(dialog).toHaveAttribute('aria-labelledby', `project-gallery-title-${project.id}`);
+    expectVisibleInViewport(dialog);
+    for (const other of screen.getAllByRole('dialog')) {
+      expect(other, 'only the selected gallery dialog opens').toBe(dialog);
+    }
+    for (const other of section.querySelectorAll<HTMLDialogElement>('dialog.project-gallery')) {
+      if (other !== dialog) {
+        expect(other.open, 'unselected gallery dialogs stay closed').toBe(false);
+      }
+    }
 
     const close = dialog.querySelector<HTMLButtonElement>('.gallery-close');
     const prev = dialog.querySelector<HTMLButtonElement>('.gallery-prev');
@@ -301,13 +345,22 @@ export const Gallery = {
     expect(project.images.length).toBeGreaterThan(1);
     expect(thumbs).toHaveLength(project.images.length);
     expect(counter.textContent).toBe(`1 / ${project.images.length}`);
-    expect(image.getAttribute('src')).toContain(`/assets/${encodeURIComponent(firstImage!.id)}?`);
+    expect(image.getAttribute('src')).toBe(directusAssetUrl(firstImage!.id, { width: 1600 }));
+    expect(image.getAttribute('width')).toBe(String(firstImage!.width));
+    expect(image.getAttribute('height')).toBe(String(firstImage!.height));
+    expect(image.getAttribute('alt')).toBe(`${t.gallery.screenshotAlt} ${project.title}`);
+    expect(screen.getByRole('img', { name: `${t.gallery.screenshotAlt} ${project.title}` })).toBe(
+      image,
+    );
+    expect(screen.getByRole('group', { name: t.gallery.imagesLabel })).toBe(
+      dialog.querySelector('.gallery-thumbs'),
+    );
     expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[1]).not.toHaveAttribute('aria-current');
 
     await userEvent.click(next);
     expect(counter.textContent).toBe(`2 / ${project.images.length}`);
-    expect(image.getAttribute('src')).toContain(`/assets/${encodeURIComponent(secondImage!.id)}?`);
+    expect(image.getAttribute('src')).toBe(directusAssetUrl(secondImage!.id, { width: 1600 }));
     expect(image.getAttribute('width')).toBe(String(secondImage!.width));
     expect(image.getAttribute('height')).toBe(String(secondImage!.height));
     expect(image.getAttribute('alt')).toBe(`${t.gallery.screenshotAlt} ${project.title}`);
@@ -317,6 +370,28 @@ export const Gallery = {
     await userEvent.click(prev);
     expect(counter.textContent).toBe(`1 / ${project.images.length}`);
 
+    await userEvent.click(prev);
+    const lastIndex = project.images.length - 1;
+    const lastImage = project.images[lastIndex]!;
+    expect(counter.textContent, 'prev from the first image wraps to the last').toBe(
+      `${project.images.length} / ${project.images.length}`,
+    );
+    expect(image.getAttribute('src')).toBe(directusAssetUrl(lastImage.id, { width: 1600 }));
+    expect(thumbs[lastIndex]).toHaveAttribute('aria-current', 'true');
+    expect(thumbs[0]).not.toHaveAttribute('aria-current');
+
+    await userEvent.click(next);
+    expect(counter.textContent, 'next from the last image wraps to the first').toBe(
+      `1 / ${project.images.length}`,
+    );
+    expect(image.getAttribute('src')).toBe(directusAssetUrl(firstImage!.id, { width: 1600 }));
+    expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
+
+    await userEvent.keyboard('a');
+    expect(counter.textContent, 'unrelated keys do not navigate the gallery').toBe(
+      `1 / ${project.images.length}`,
+    );
+
     await userEvent.keyboard('{ArrowRight}');
     expect(counter.textContent).toBe(`2 / ${project.images.length}`);
 
@@ -325,9 +400,11 @@ export const Gallery = {
 
     await userEvent.click(thumbs[2]!);
     expect(counter.textContent).toBe(`3 / ${project.images.length}`);
-    expect(image.getAttribute('src')).toContain(
-      `/assets/${encodeURIComponent(project.images[2]!.id)}?`,
+    expect(image.getAttribute('src')).toBe(
+      directusAssetUrl(project.images[2]!.id, { width: 1600 }),
     );
+    expect(thumbs[2]).toHaveAttribute('aria-current', 'true');
+    expect(thumbs[0]).not.toHaveAttribute('aria-current');
 
     await userEvent.click(close);
     await waitFor(() => {
@@ -381,6 +458,12 @@ export const SingleImage = {
 
     await userEvent.click(trigger);
     expect(dialog.open, 'single-image gallery opens').toBe(true);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
+    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(close);
+    expect(image.getAttribute('src')).toBe(
+      directusAssetUrl(project.images[0]!.id, { width: 1600 }),
+    );
+    expect(image.getAttribute('alt')).toBe(`Screenshot of ${project.title}`);
     const srcBefore = image.getAttribute('src');
 
     await userEvent.keyboard('{ArrowRight}');
@@ -392,6 +475,7 @@ export const SingleImage = {
     await waitFor(() => {
       expect(dialog.open).toBe(false);
       expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(document.activeElement, 'focus returns to the trigger').toBe(trigger);
     });
   },
 };
@@ -415,6 +499,11 @@ export const GalleryMobile = {
 
     await userEvent.click(trigger);
     expect(dialog.open, 'trigger opens the gallery dialog on mobile').toBe(true);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
+    expect(
+      getComputedStyle(document.documentElement).overflow,
+      'mobile gallery applies the scroll lock',
+    ).toBe('hidden');
     await settleLayout();
 
     expectVisibleInViewport(dialog);
@@ -425,6 +514,15 @@ export const GalleryMobile = {
     for (const control of controls) {
       expectVisibleInViewport(control);
     }
+    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(
+      dialog.querySelector('.gallery-close'),
+    );
+    expect(screen.getByRole('button', { name: content.en.work.gallery.previous })).toBe(
+      dialog.querySelector('.gallery-prev'),
+    );
+    expect(screen.getByRole('button', { name: content.en.work.gallery.next })).toBe(
+      dialog.querySelector('.gallery-next'),
+    );
     expectNoHorizontalOverflow();
 
     const close = dialog.querySelector<HTMLButtonElement>('.gallery-close');
@@ -499,5 +597,265 @@ export const Dark = {
     );
 
     expectNoHorizontalOverflow();
+  },
+};
+
+export const GalleryEscape = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const project = enProjects[0]!;
+    const { trigger, dialog, close } = galleryParts(project);
+
+    await userEvent.click(trigger);
+    expect(dialog.open, 'trigger opens the gallery before Escape').toBe(true);
+    expect(document.activeElement, 'close button receives focus before Escape').toBe(close);
+    expect(document.documentElement).toHaveClass('gallery-open');
+    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
+
+    // Synthetic keydown events do not run native <dialog> Escape default actions,
+    // so exercise the same close-request path via requestClose().
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    dialog.dispatchEvent(escape);
+    expect(escape.defaultPrevented, 'gallery keydown handler does not prevent Escape').toBe(false);
+
+    let cancelFired = false;
+    dialog.addEventListener(
+      'cancel',
+      (event) => {
+        cancelFired = true;
+        expect(event.cancelable, 'native cancel event is cancelable').toBe(true);
+      },
+      { once: true },
+    );
+    dialog.requestClose();
+    expect(cancelFired, 'native close request fires a cancel event').toBe(true);
+    await waitFor(() => {
+      expect(dialog.open, 'native cancel closes the gallery dialog').toBe(false);
+      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(getComputedStyle(document.documentElement).overflow).not.toBe('hidden');
+      expect(document.activeElement, 'focus returns to the trigger after Escape').toBe(trigger);
+    });
+  },
+};
+
+export const GalleryLinks = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const t = content.en.work;
+    const linked = enProjects.find((project) => project.id === 7)!;
+    const unlinked = enProjects.find((project) => project.id === 9)!;
+    expect(unlinked.link, 'ERP Climatizar fixture has no external link').toBeUndefined();
+    expect(linked.link, 'Maria Bonita fixture has an external link').toBe(
+      'https://maria-bonita.it/',
+    );
+
+    const linkedParts = galleryParts(linked);
+    await userEvent.click(linkedParts.trigger);
+    expect(linkedParts.dialog.open, 'linked project gallery opens').toBe(true);
+    expect(screen.getByRole('dialog', { name: linked.title })).toBe(linkedParts.dialog);
+    const visit = linkedParts.dialog.querySelector<HTMLAnchorElement>('.gallery-visit');
+    expect(visit, 'linked project gallery renders a visit link').not.toBeNull();
+    expect(visit).toHaveAttribute('href', 'https://maria-bonita.it/');
+    expect(visit).toHaveAttribute('target', '_blank');
+    expect(visit).toHaveAttribute('rel', 'noopener');
+    expect(visit).toHaveTextContent(t.gallery.visit);
+    expect(screen.getByRole('link', { name: new RegExp(t.gallery.visit) })).toBe(visit);
+
+    await userEvent.click(linkedParts.close);
+    await waitFor(() => {
+      expect(linkedParts.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('gallery-open');
+    });
+
+    const unlinkedParts = galleryParts(unlinked);
+    expect(
+      unlinkedParts.dialog.querySelector('.gallery-visit'),
+      'unlinked project dialog has no visit link',
+    ).toBeNull();
+    await userEvent.click(unlinkedParts.trigger);
+    expect(unlinkedParts.dialog.open, 'unlinked project gallery opens').toBe(true);
+    expect(screen.getByRole('dialog', { name: unlinked.title })).toBe(unlinkedParts.dialog);
+    expect(unlinkedParts.dialog.querySelector('.gallery-visit')).toBeNull();
+    expect(screen.queryByRole('link', { name: new RegExp(t.gallery.visit) })).toBeNull();
+
+    await userEvent.click(unlinkedParts.close);
+    await waitFor(() => {
+      expect(unlinkedParts.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('gallery-open');
+    });
+  },
+};
+
+export const GalleryPortuguese = {
+  args: { lang: 'pt' as Lang, projects: ptProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    const project = ptProjects.find((entry) => entry.id === 4)!;
+    expect(project.title).toBe('Website Planenrac');
+    const { trigger, dialog, close, prev, next, image, counter, thumbs, visit } = galleryParts(
+      project,
+      'pt',
+    );
+
+    await userEvent.click(trigger);
+    expect(dialog.open, 'Portuguese gallery dialog opens').toBe(true);
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
+    expect(document.activeElement, 'Portuguese close button receives focus').toBe(close);
+    expect(close).toHaveAttribute('aria-label', 'Fechar apresentação do projeto');
+    expect(prev).toHaveAttribute('aria-label', 'Imagem anterior');
+    expect(next).toHaveAttribute('aria-label', 'Próxima imagem');
+    expect(screen.getByRole('button', { name: 'Fechar apresentação do projeto' })).toBe(close);
+    expect(screen.getByRole('button', { name: 'Imagem anterior' })).toBe(prev);
+    expect(screen.getByRole('button', { name: 'Próxima imagem' })).toBe(next);
+    expect(image.getAttribute('alt')).toBe('Captura de tela de Website Planenrac');
+    expect(screen.getByRole('img', { name: 'Captura de tela de Website Planenrac' })).toBe(image);
+    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
+    expect(visit).toHaveAttribute('href', 'https://www.planenrac.com.br');
+    expect(visit).toHaveTextContent('Visitar site');
+    expect(screen.getByRole('link', { name: /Visitar site/ })).toBe(visit);
+    expect(screen.getByRole('group', { name: 'Imagens do projeto' })).toBe(
+      dialog.querySelector('.gallery-thumbs'),
+    );
+    expect(thumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
+      project.images.map((_, index) => `Imagem ${index + 1}`),
+    );
+    expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
+
+    await userEvent.click(next!);
+    expect(counter.textContent).toBe(`2 / ${project.images.length}`);
+    expect(image.getAttribute('alt')).toBe('Captura de tela de Website Planenrac');
+    expect(thumbs[0]).not.toHaveAttribute('aria-current');
+    expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
+
+    await userEvent.click(close);
+    await waitFor(() => {
+      expect(dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(document.activeElement).toBe(trigger);
+    });
+  },
+};
+
+export const GalleryMobileFrame = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: mobileGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('mobile');
+    const project = enProjects.find((entry) => entry.id === 3)!;
+    expect(project.imagesFrame, 'Alexandre Martins uses mobile screenshots').toBe('mobile');
+    const { trigger, dialog, close, image, counter } = galleryParts(project);
+    const first = project.images[0]!;
+
+    await userEvent.click(trigger);
+    expect(dialog.open, 'mobile-frame gallery opens').toBe(true);
+    await settleLayout();
+
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
+    expectVisibleInViewport(dialog);
+    const controls = dialog.querySelectorAll<HTMLElement>(
+      '.gallery-close, .gallery-prev, .gallery-next, .gallery-image, .gallery-counter',
+    );
+    expect(controls.length, 'mobile-frame gallery renders its controls').toBe(5);
+    for (const control of controls) {
+      expectVisibleInViewport(control);
+    }
+    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(close);
+    expect(image.getAttribute('src')).toBe(directusAssetUrl(first.id, { width: 720 }));
+    expect(image.getAttribute('width')).toBe(String(first.width));
+    expect(image.getAttribute('height')).toBe(String(first.height));
+    expect(image.getAttribute('alt')).toBe(`Screenshot of ${project.title}`);
+    expect(image.classList.contains('gallery-image--mobile'), 'mobile frame image class').toBe(
+      true,
+    );
+    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
+    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
+    expectNoHorizontalOverflow();
+
+    await userEvent.click(close);
+    await waitFor(() => {
+      expect(dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(document.activeElement).toBe(trigger);
+    });
+  },
+};
+
+export const GalleryTablet = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: tabletGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('tablet');
+    const project = enProjects[0]!;
+    const { trigger, dialog, close } = galleryParts(project);
+
+    await userEvent.click(trigger);
+    expect(dialog.open, 'tablet gallery dialog opens').toBe(true);
+    await settleLayout();
+
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
+    expectVisibleInViewport(dialog);
+    expectVisibleInViewport(close);
+    expect(screen.getByRole('button', { name: content.en.work.gallery.close })).toBe(close);
+    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
+    expectNoHorizontalOverflow();
+
+    await userEvent.click(close);
+    await waitFor(() => {
+      expect(dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(document.activeElement).toBe(trigger);
+    });
+  },
+};
+
+export const GalleryDark = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: darkGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('desktop');
+    expectDarkTheme();
+    const project = enProjects[0]!;
+    const { trigger, dialog, close, image, counter } = galleryParts(project);
+
+    await userEvent.click(trigger);
+    expect(dialog.open, 'dark-theme gallery dialog opens').toBe(true);
+    await settleLayout();
+
+    expect(screen.getByRole('dialog', { name: project.title })).toBe(dialog);
+    expectVisibleInViewport(dialog);
+    const dialogStyle = getComputedStyle(dialog);
+    expect(dialogStyle.backgroundColor, 'dark gallery uses the --term-bg token').toBe(
+      'rgb(18, 22, 23)',
+    );
+    expect(dialogStyle.color, 'dark gallery uses the dark text token').toBe('rgb(230, 235, 232)');
+    expect(getComputedStyle(close).color, 'dark gallery close control uses dark ink').toBe(
+      'rgb(230, 235, 232)',
+    );
+    expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
+    expect(counter.textContent).toBe(`1 / ${project.images.length}`);
+    expect(image.getAttribute('src')).toBe(
+      directusAssetUrl(project.images[0]!.id, { width: 1600 }),
+    );
+    expectVisibleInViewport(close);
+    expectNoHorizontalOverflow();
+
+    await userEvent.click(close);
+    await waitFor(() => {
+      expect(dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('gallery-open');
+      expect(document.activeElement).toBe(trigger);
+    });
   },
 };
