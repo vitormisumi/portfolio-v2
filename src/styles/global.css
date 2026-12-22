@@ -765,6 +765,18 @@ button {
   border-top: 1px solid var(--line);
 }
 
+.work-row--button {
+  appearance: none;
+  width: 100%;
+  background: transparent;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .work-index {
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -823,7 +835,9 @@ button {
 
 .work-row.featured,
 .work-row--link:hover,
-.work-row--link:focus-visible {
+.work-row--link:focus-visible,
+.work-row--button:hover,
+.work-row--button:focus-visible {
   background: var(--accent);
   color: var(--accent-ink);
 }
@@ -834,7 +848,9 @@ button {
 
 .work-row.featured *,
 .work-row--link:hover *,
-.work-row--link:focus-visible * {
+.work-row--link:focus-visible *,
+.work-row--button:hover *,
+.work-row--button:focus-visible * {
   color: inherit;
 }
 
@@ -845,6 +861,253 @@ button {
 
   .work-category {
     display: none;
+  }
+}
+
+/* Project gallery -------------------------------------------------------- */
+
+html.gallery-open {
+  overflow: hidden;
+}
+
+.project-gallery {
+  width: min(72rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  background: var(--term-bg);
+  border: 1px solid var(--term-border);
+  border-radius: 2px;
+  /* Ring only; the light-only drop shadow is layered in below so the dark
+     `--panel-shadow: none` token can never invalidate the ring. */
+  box-shadow: 0 0 0 4px var(--term-glow);
+  color: var(--text);
+  overflow: hidden;
+}
+
+:root:not([data-theme='dark']) .project-gallery {
+  box-shadow:
+    0 0 0 4px var(--term-glow),
+    var(--panel-shadow);
+}
+
+.project-gallery[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.project-gallery::backdrop {
+  background: rgba(9, 12, 11, 0.78);
+  backdrop-filter: blur(2px);
+}
+
+.gallery-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 2rem);
+}
+
+.gallery-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.gallery-heading {
+  min-width: 0;
+}
+
+.gallery-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.gallery-title {
+  margin-top: 0.35rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+.gallery-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.gallery-visit,
+.gallery-close,
+.gallery-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+.gallery-visit {
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.78rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.gallery-close {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.gallery-visit:hover,
+.gallery-visit:focus-visible,
+.gallery-close:hover,
+.gallery-close:focus-visible,
+.gallery-nav:hover,
+.gallery-nav:focus-visible,
+.gallery-thumb:hover,
+.gallery-thumb:focus-visible {
+  border-color: var(--accent);
+}
+
+.gallery-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 1rem 1.25rem;
+  overflow: auto;
+}
+
+.gallery-frame {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+
+.gallery-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(64vh, 40rem);
+  padding: 0.25rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  object-fit: contain;
+}
+
+.gallery-image--mobile {
+  max-width: min(100%, 22rem);
+  max-height: min(58vh, 34rem);
+}
+
+.gallery-nav {
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.gallery-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.gallery-counter {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.gallery-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  padding-bottom: 0.15rem;
+  overflow-x: auto;
+}
+
+.gallery-thumb {
+  flex: 0 0 auto;
+  width: 4.25rem;
+  height: 2.75rem;
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  opacity: 0.65;
+}
+
+.gallery-thumb[aria-current='true'] {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.gallery-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 759.98px) {
+  .project-gallery {
+    width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+  }
+
+  .gallery-shell {
+    max-height: calc(100dvh - 1.5rem);
+  }
+
+  .gallery-head {
+    flex-wrap: wrap;
+    padding: 0.85rem 1rem;
+  }
+
+  .gallery-stage {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .gallery-image {
+    max-height: min(58vh, 32rem);
+  }
+
+  .gallery-image--mobile {
+    max-height: min(52vh, 28rem);
+  }
+
+  .gallery-foot {
+    padding: 0.75rem 1rem;
   }
 }
 

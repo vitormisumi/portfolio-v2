@@ -1,13 +1,21 @@
 ---
 import { content, type Lang } from '../content/site';
+import { directusAssetUrl, type WorkProject } from '../content/directus';
 
 interface Props {
   lang: Lang;
+  projects?: WorkProject[];
 }
 
-const { lang } = Astro.props;
+const { lang, projects: providedProjects } = Astro.props;
 const t = content[lang].work;
-const projects = content[lang].projects;
+const projects: WorkProject[] =
+  providedProjects ??
+  content[lang].projects.map((project) => ({
+    ...project,
+    images: [],
+    imagesFrame: 'desktop' as const,
+  }));
 ---
 
 <section class="section work-section" id="work" aria-labelledby="work-title">
@@ -26,7 +34,7 @@ const projects = content[lang].projects;
     <div class="work-list">
       {projects.map((project, i) => {
         const index = String(i + 1).padStart(2, '0');
-        const className = `work-row ${project.link ? 'work-row--link' : 'work-row--static'}${i === 0 ? ' featured' : ''}`;
+        const featured = i === 0 ? ' featured' : '';
         const rowContent = (
           <>
             <span class="work-index" aria-hidden="true">
@@ -38,20 +46,247 @@ const projects = content[lang].projects;
             </span>
             <span class="work-category">{project.category}</span>
             <span class="work-year">{project.year}</span>
-            <span class="work-arrow" aria-hidden="true">
-              ↗
-            </span>
           </>
         );
+
+        if (project.images.length > 0) {
+          return (
+            <button
+              type="button"
+              class={`work-row work-row--button${featured}`}
+              aria-haspopup="dialog"
+              aria-controls={`project-gallery-${project.id}`}
+              data-project-gallery-trigger={project.id}
+            >
+              {rowContent}
+              <span class="work-arrow" aria-hidden="true">
+                ▸
+              </span>
+            </button>
+          );
+        }
+
+        const className = `work-row ${project.link ? 'work-row--link' : 'work-row--static'}${featured}`;
 
         return project.link ? (
           <a class={className} href={project.link} target="_blank" rel="noopener">
             {rowContent}
+            <span class="work-arrow" aria-hidden="true">
+              ↗
+            </span>
           </a>
         ) : (
-          <article class={className}>{rowContent}</article>
+          <article class={className}>
+            {rowContent}
+            <span class="work-arrow" aria-hidden="true">
+              ↗
+            </span>
+          </article>
         );
       })}
     </div>
+
+    {projects.map((project, i) => {
+      if (project.images.length === 0) return null;
+
+      const index = String(i + 1).padStart(2, '0');
+      const frame = project.imagesFrame;
+      const frameWidth = frame === 'mobile' ? 720 : 1600;
+      const first = project.images[0]!;
+
+      return (
+        <dialog
+          class="project-gallery"
+          id={`project-gallery-${project.id}`}
+          aria-labelledby={`project-gallery-title-${project.id}`}
+          data-project-gallery
+          data-title={project.title}
+          data-alt-prefix={t.gallery.screenshotAlt}
+          data-image-label={t.gallery.imageLabel}
+        >
+          <div class="gallery-shell">
+            <div class="gallery-head">
+              <div class="gallery-heading">
+                <p class="gallery-kicker">
+                  {t.label} · {index}
+                </p>
+                <h3 class="gallery-title" id={`project-gallery-title-${project.id}`}>
+                  {project.title}
+                </h3>
+              </div>
+              <div class="gallery-actions">
+                {project.link && (
+                  <a class="gallery-visit" href={project.link} target="_blank" rel="noopener">
+                    {t.gallery.visit} <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+                <button class="gallery-close" type="button" aria-label={t.gallery.close}>
+                  ×
+                </button>
+              </div>
+            </div>
+
+            <div class="gallery-stage">
+              {project.images.length > 1 && (
+                <button
+                  class="gallery-nav gallery-prev"
+                  type="button"
+                  aria-label={t.gallery.previous}
+                >
+                  ←
+                </button>
+              )}
+              <div class="gallery-frame">
+                <img
+                  class={`gallery-image${frame === 'mobile' ? ' gallery-image--mobile' : ''}`}
+                  src={directusAssetUrl(first.id, { width: frameWidth })}
+                  alt={`${t.gallery.screenshotAlt} ${project.title}`}
+                  width={first.width}
+                  height={first.height}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              {project.images.length > 1 && (
+                <button class="gallery-nav gallery-next" type="button" aria-label={t.gallery.next}>
+                  →
+                </button>
+              )}
+            </div>
+
+            <div class="gallery-foot">
+              <p class="gallery-counter" aria-live="polite">
+                {`1 / ${project.images.length}`}
+              </p>
+              {project.images.length > 1 && (
+                <div class="gallery-thumbs" role="group" aria-label={t.gallery.imagesLabel}>
+                  {project.images.map((image, imageIndex) => (
+                    <button
+                      class="gallery-thumb"
+                      type="button"
+                      aria-label={`${t.gallery.imageLabel} ${imageIndex + 1}`}
+                      aria-current={imageIndex === 0 ? 'true' : undefined}
+                      data-gallery-thumb={imageIndex}
+                      data-full-src={directusAssetUrl(image.id, { width: frameWidth })}
+                      data-width={image.width}
+                      data-height={image.height}
+                    >
+                      <img
+                        src={directusAssetUrl(image.id, { width: 240 })}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </dialog>
+      );
+    })}
   </div>
 </section>
+
+<script>
+  const galleryDialogs = document.querySelectorAll<HTMLDialogElement>(
+    'dialog[data-project-gallery]',
+  );
+
+  for (const dialog of galleryDialogs) {
+    const trigger = document.querySelector<HTMLButtonElement>(`[aria-controls="${dialog.id}"]`);
+    const closeButton = dialog.querySelector<HTMLButtonElement>('.gallery-close');
+    const prevButton = dialog.querySelector<HTMLButtonElement>('.gallery-prev');
+    const nextButton = dialog.querySelector<HTMLButtonElement>('.gallery-next');
+    const image = dialog.querySelector<HTMLImageElement>('.gallery-image');
+    const counter = dialog.querySelector<HTMLElement>('.gallery-counter');
+    const thumbs = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-gallery-thumb]'));
+    const title = dialog.dataset.title ?? '';
+    const altPrefix = dialog.dataset.altPrefix ?? '';
+
+    let current = 0;
+    let opener: HTMLButtonElement | null = null;
+
+    const render = (index: number) => {
+      if (thumbs.length === 0) return;
+
+      const count = thumbs.length;
+      current = ((index % count) + count) % count;
+      const thumb = thumbs[current]!;
+
+      if (image) {
+        image.src = thumb.dataset.fullSrc ?? image.src;
+        image.alt = `${altPrefix} ${title}`.trim();
+        const width = Number(thumb.dataset.width);
+        const height = Number(thumb.dataset.height);
+        if (Number.isFinite(width) && width > 0) {
+          image.width = width;
+        }
+        if (Number.isFinite(height) && height > 0) {
+          image.height = height;
+        }
+      }
+
+      if (counter) {
+        counter.textContent = `${current + 1} / ${count}`;
+      }
+
+      for (const [thumbIndex, thumbButton] of thumbs.entries()) {
+        if (thumbIndex === current) {
+          thumbButton.setAttribute('aria-current', 'true');
+        } else {
+          thumbButton.removeAttribute('aria-current');
+        }
+      }
+    };
+
+    const navigate = (step: number) => {
+      if (thumbs.length <= 1) return;
+      render(current + step);
+    };
+
+    trigger?.addEventListener('click', () => {
+      opener = trigger;
+      current = 0;
+      render(0);
+      dialog.showModal();
+      closeButton?.focus();
+      document.documentElement.classList.add('gallery-open');
+    });
+
+    closeButton?.addEventListener('click', () => {
+      dialog.close();
+    });
+
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    });
+
+    prevButton?.addEventListener('click', () => navigate(-1));
+    nextButton?.addEventListener('click', () => navigate(1));
+
+    for (const [thumbIndex, thumbButton] of thumbs.entries()) {
+      thumbButton.addEventListener('click', () => render(thumbIndex));
+    }
+
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        if (thumbs.length <= 1) return;
+        event.preventDefault();
+        navigate(-1);
+      } else if (event.key === 'ArrowRight') {
+        if (thumbs.length <= 1) return;
+        event.preventDefault();
+        navigate(1);
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      document.documentElement.classList.remove('gallery-open');
+      (opener ?? trigger)?.focus();
+    });
+  }
+</script>
