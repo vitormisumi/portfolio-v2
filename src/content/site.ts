@@ -277,13 +277,13 @@ export const content: Record<Lang, SiteContent> = {
     },
     ticker,
     work: {
-      label: '01_work',
+      label: '/work',
       title: 'Selected work',
       intro: 'Recent websites, apps and internal systems built for small and medium businesses.',
       range: '2022 — 2026',
     },
     services: {
-      label: '02_services',
+      label: '/services',
       title: 'What I can build for your business',
       intro:
         'Straightforward help, from a simple website to a custom tool that runs your day-to-day.',
@@ -316,7 +316,7 @@ export const content: Record<Lang, SiteContent> = {
       ],
     },
     about: {
-      label: '03_about',
+      label: '/about',
       title: 'Modern stack, direct communication.',
       paragraphs: [
         "I'm Vitor Misumi, a freelance web developer based in Brazil. My path into tech is not the most common: after almost 15 years working in sports — including five and a half years as a performance analyst at Corinthians — I moved into programming at the end of 2022.",
@@ -330,7 +330,7 @@ export const content: Record<Lang, SiteContent> = {
       ],
     },
     contact: {
-      label: '04_contact',
+      label: '/contact',
       title: "Let's build something.",
       intro: 'Tell me a little about your business and what you have in mind.',
       note: 'Prefer a direct message? Reach out on GitHub or LinkedIn.',
@@ -392,13 +392,13 @@ export const content: Record<Lang, SiteContent> = {
     },
     ticker,
     work: {
-      label: '01_trabalhos',
+      label: '/trabalhos',
       title: 'Trabalhos selecionados',
       intro: 'Websites, aplicativos e sistemas internos recentes para pequenos e médios negócios.',
       range: '2022 — 2026',
     },
     services: {
-      label: '02_servicos',
+      label: '/servicos',
       title: 'O que posso construir para o seu negócio',
       intro:
         'Ajuda direta, de um site simples a uma ferramenta personalizada que roda o seu dia a dia.',
@@ -435,7 +435,7 @@ export const content: Record<Lang, SiteContent> = {
       ],
     },
     about: {
-      label: '03_sobre',
+      label: '/sobre',
       title: 'Tecnologia moderna, comunicação direta.',
       paragraphs: [
         'Sou Vitor Misumi, desenvolvedor web freelancer no Brasil. Meu caminho até a tecnologia não é dos mais comuns: depois de quase 15 anos trabalhando no esporte — incluindo cinco anos e meio como analista de desempenho no Corinthians — passei a me dedicar à programação no final de 2022.',
@@ -449,7 +449,7 @@ export const content: Record<Lang, SiteContent> = {
       ],
     },
     contact: {
-      label: '04_contato',
+      label: '/contato',
       title: 'Vamos construir algo?',
       intro: 'Conte um pouco sobre o seu negócio e o que você tem em mente.',
       note: 'Prefere uma mensagem direta? Fale comigo pelo GitHub ou LinkedIn.',
