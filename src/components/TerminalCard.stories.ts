@@ -302,6 +302,82 @@ function lastError(terminal: HTMLElement): HTMLElement | undefined {
   return Array.from(terminal.querySelectorAll<HTMLElement>('.terminal-error')).at(-1);
 }
 
+function expectHelpLines(terminal: HTMLElement, lang: Lang): HTMLElement[] {
+  const t = content[lang];
+  const entries = Object.values(t.terminal.commands);
+  const width = Math.max(...entries.map((entry) => entry.usage.length));
+  const helpLines = Array.from(terminal.querySelectorAll<HTMLElement>('.terminal-help'));
+  expect(helpLines, `${lang} help lines`).toHaveLength(entries.length);
+
+  const prompt = terminal.querySelector<HTMLElement>('.terminal-prompt');
+  if (!prompt) {
+    throw new Error('Terminal is missing its prompt');
+  }
+  const accentColor = getComputedStyle(prompt).color;
+
+  for (const line of helpLines) {
+    expect(line).toHaveClass('terminal-output', 'terminal-help');
+    const command = line.querySelector<HTMLElement>('.terminal-help-command');
+    const description = line.querySelector<HTMLElement>('.terminal-help-description');
+    if (!command || !description) {
+      throw new Error(`Help line is missing command or description spans: ${line.textContent}`);
+    }
+    const commandText = command.textContent ?? '';
+    const descriptionText = description.textContent ?? '';
+    const entry = entries.find((candidate) => candidate.usage.padEnd(width) === commandText);
+    expect(entry, `${lang} help command ${commandText} is a padded usage`).toBeDefined();
+    expect(commandText).toBe(entry?.usage.padEnd(width));
+    expect(descriptionText).toBe(entry?.description);
+    expect(line.textContent).toBe(`${commandText} — ${descriptionText}`);
+
+    const commandColor = getComputedStyle(command).color;
+    const descriptionColor = getComputedStyle(description).color;
+    expect(commandColor, 'help command uses the accent color').toBe(accentColor);
+    expect(descriptionColor, 'help description uses the muted output color').toBe(
+      getComputedStyle(line).color,
+    );
+    expect(commandColor, 'help command and description colors differ').not.toBe(descriptionColor);
+  }
+
+  return helpLines;
+}
+
+async function expectWrappedHelpDescription(helpLines: HTMLElement[]): Promise<void> {
+  const longest = helpLines.reduce((best, line) =>
+    (line.textContent?.length ?? 0) > (best.textContent?.length ?? 0) ? line : best,
+  );
+  const command = longest.querySelector<HTMLElement>('.terminal-help-command');
+  const description = longest.querySelector<HTMLElement>('.terminal-help-description');
+  if (!command || !description) {
+    throw new Error('Help line is missing command or description spans');
+  }
+  const previousMaxWidth = longest.style.maxWidth;
+  try {
+    longest.style.maxWidth = '24ch';
+    await settleLayout();
+    const range = document.createRange();
+    range.selectNodeContents(description);
+    const lineTops = new Set(
+      Array.from(range.getClientRects())
+        .filter((rect) => rect.width > 0 && rect.height > 0)
+        .map((rect) => Math.round(rect.top)),
+    );
+    expect(
+      lineTops.size,
+      'at least one help description wraps across lines at desktop width',
+    ).toBeGreaterThan(1);
+    const commandColor = getComputedStyle(command).color;
+    const descriptionColor = getComputedStyle(description).color;
+    expect(descriptionColor, 'wrapped description keeps the muted output color').toBe(
+      getComputedStyle(longest).color,
+    );
+    expect(descriptionColor, 'wrapped description keeps its own color').not.toBe(commandColor);
+  } finally {
+    longest.style.maxWidth = previousMaxWidth;
+    await settleLayout();
+  }
+}
+
 async function runCommand(terminal: HTMLElement, command: string, lang: Lang = 'en') {
   const input = terminalInput(terminal, lang);
   await userEvent.click(input);
@@ -414,6 +490,9 @@ export const HelpAndContentCommands = {
     expect(history.querySelectorAll('.terminal-output')).toHaveLength(
       outputsBeforeHelp + Object.keys(t.terminal.commands).length,
     );
+
+    const helpLines = expectHelpLines(terminal, 'en');
+    await expectWrappedHelpDescription(helpLines);
 
     await runCommand(terminal, 'ls');
     for (const line of [
@@ -906,6 +985,8 @@ export const PortugueseInteractive = {
       expect(helpText).toContain('lista os comandos ou mostra detalhes de um');
       expect(helpText).not.toContain(content.en.terminal.commands.help.description);
       expect(helpText).not.toContain('list commands or show details for one');
+      const helpLines = expectHelpLines(terminal, 'pt');
+      await expectWrappedHelpDescription(helpLines);
 
       await runCommand(terminal, 'status', 'pt');
       expect(lastOutput(terminal)).toHaveTextContent(

@@ -950,6 +950,14 @@ button {
   white-space: pre-wrap;
 }
 
+.terminal-help-command {
+  color: var(--accent);
+}
+
+.terminal-help-description {
+  color: var(--muted);
+}
+
 .terminal-ok {
   color: var(--accent);
 }

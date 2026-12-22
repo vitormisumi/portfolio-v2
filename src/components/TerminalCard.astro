@@ -209,6 +209,15 @@ const inputId = `terminal-input-${lang}-${Math.random().toString(36).slice(2, 8)
         prompt.setAttribute('aria-hidden', 'true');
         prompt.textContent = '$';
         element.append(prompt, document.createTextNode(` ${line.text}`));
+      } else if (line.kind === 'help') {
+        element.className = 'terminal-output terminal-help';
+        const command = document.createElement('span');
+        command.className = 'terminal-help-command';
+        command.textContent = line.text;
+        const description = document.createElement('span');
+        description.className = 'terminal-help-description';
+        description.textContent = line.detail ?? '';
+        element.append(command, document.createTextNode(' — '), description);
       } else if (line.kind === 'ok') {
         element.className = 'terminal-output terminal-status';
         const ok = document.createElement('span');

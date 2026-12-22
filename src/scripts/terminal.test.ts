@@ -142,13 +142,15 @@ describe('help', () => {
   test('lists every canonical command with usage and description', () => {
     const result = executeTerminalCommand('help', state('en'));
     const commands = content.en.terminal.commands;
+    const entries = Object.values(commands);
+    const width = Math.max(...entries.map((entry) => entry.usage.length));
 
     expect(result.effect).toBeUndefined();
-    expect(result.lines).toHaveLength(Object.keys(commands).length);
+    expect(result.lines).toHaveLength(entries.length);
     for (const line of result.lines) {
-      expect(line.kind).toBe('output');
-      const matched = Object.values(commands).some(
-        (entry) => line.text.includes(entry.usage) && line.text.includes(entry.description),
+      expect(line.kind).toBe('help');
+      const matched = entries.some(
+        (entry) => line.text === entry.usage.padEnd(width) && line.detail === entry.description,
       );
       expect(matched, `unmatched help line: ${line.text}`).toBe(true);
     }
@@ -163,21 +165,28 @@ describe('help', () => {
 
       expect(result.effect).toBeUndefined();
       expect(result.lines).toHaveLength(entries.length);
-      expect(result.lines.map((line) => line.kind)).toEqual(entries.map(() => 'output'));
+      expect(result.lines.map((line) => line.kind)).toEqual(entries.map(() => 'help'));
 
       for (const [command, entry] of entries) {
-        const text = `${entry.usage.padEnd(width)} — ${entry.description}`;
-        expect(
-          result.lines.map((line) => line.text),
-          `${lang} help includes ${command}`,
-        ).toContain(text);
+        expect(result.lines, `${lang} help includes ${command}`).toContainEqual({
+          kind: 'help',
+          text: entry.usage.padEnd(width),
+          detail: entry.description,
+        });
       }
 
+      const rendered = result.lines.map((line) => `${line.text} — ${line.detail}`);
+      expect(new Set(rendered.map((text) => text.indexOf(' — ')))).toEqual(new Set([width]));
+      expect(
+        new Set(rendered.map((text) => text.indexOf(' — ') + ' — '.length)),
+        `${lang} descriptions start at the same column`,
+      ).toEqual(new Set([width + ' — '.length]));
+      expect(new Set(result.lines.map((line) => line.detail))).toEqual(
+        new Set(entries.map(([, entry]) => entry.description)),
+      );
       for (const line of result.lines) {
-        expect(line.text.indexOf(' — ')).toBe(width);
-        expect(Object.values(commands).map((entry) => entry.description)).toContain(
-          line.text.slice(width + ' — '.length),
-        );
+        expect(line.text).toHaveLength(width);
+        expect(line.detail).toBeTypeOf('string');
       }
     }
   });
@@ -188,9 +197,12 @@ describe('help', () => {
       const width = Math.max(...Object.values(commands).map((entry) => entry.usage.length));
       const entry = commands.ls;
       expect(entry.usage.length).toBeLessThan(width);
-      expect(executeTerminalCommand('help ls', state(lang))).toEqual({
-        lines: [{ kind: 'output', text: `${entry.usage} — ${entry.description}` }],
+      const result = executeTerminalCommand('help ls', state(lang));
+      expect(result).toEqual({
+        lines: [{ kind: 'help', text: entry.usage, detail: entry.description }],
       });
+      expect(result.lines[0]?.text).toBe(entry.usage);
+      expect(result.lines[0]?.text.length).toBeLessThan(width);
     }
   });
 
@@ -205,10 +217,10 @@ describe('help', () => {
     const description = content.en.terminal.commands.open.description;
 
     expect(executeTerminalCommand('help open', state('en'))).toEqual({
-      lines: [{ kind: 'output', text: `${usage} — ${description}` }],
+      lines: [{ kind: 'help', text: usage, detail: description }],
     });
     expect(executeTerminalCommand('HELP OPEN', state('en'))).toEqual({
-      lines: [{ kind: 'output', text: `${usage} — ${description}` }],
+      lines: [{ kind: 'help', text: usage, detail: description }],
     });
   });
 
@@ -217,7 +229,7 @@ describe('help', () => {
     const description = content.pt.terminal.commands.work.description;
 
     expect(executeTerminalCommand('help work', state('pt'))).toEqual({
-      lines: [{ kind: 'output', text: `${usage} — ${description}` }],
+      lines: [{ kind: 'help', text: usage, detail: description }],
     });
     expect(executeTerminalCommand('help nope', state('en'))).toEqual({
       lines: [{ kind: 'error', text: 'help: unknown command: nope' }],
@@ -225,6 +237,14 @@ describe('help', () => {
     expect(executeTerminalCommand('help nope', state('pt'))).toEqual({
       lines: [{ kind: 'error', text: 'help: comando desconhecido: nope' }],
     });
+  });
+
+  test('non-help commands stay unchanged and carry no detail', () => {
+    const result = executeTerminalCommand('whoami', state('en'));
+    expect(result).toEqual({
+      lines: [{ kind: 'output', text: content.en.terminal.whoamiOut }],
+    });
+    expect(Object.hasOwn(result.lines[0]!, 'detail')).toBe(false);
   });
 });
 

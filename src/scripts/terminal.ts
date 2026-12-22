@@ -21,8 +21,9 @@ export interface TerminalState {
 }
 
 export interface TerminalLine {
-  kind: 'input' | 'output' | 'ok' | 'error' | 'hint';
+  kind: 'input' | 'output' | 'ok' | 'error' | 'hint' | 'help';
   text: string;
+  detail?: string;
 }
 
 export type TerminalEffect =
@@ -119,9 +120,9 @@ export function serializeTerminalData(data: { lang: Lang; projects: TerminalProj
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-function helpLine(entry: { usage: string; description: string }, width?: number): string {
-  const usage = width === undefined ? entry.usage : entry.usage.padEnd(width);
-  return `${usage} — ${entry.description}`;
+function helpLine(entry: { usage: string; description: string }, width?: number): TerminalLine {
+  const text = width === undefined ? entry.usage : entry.usage.padEnd(width);
+  return { kind: 'help', text, detail: entry.description };
 }
 
 function runHelp(args: string[], lang: Lang): TerminalResult {
@@ -130,12 +131,12 @@ function runHelp(args: string[], lang: Lang): TerminalResult {
   if (args.length === 0) {
     const width = Math.max(...COMMANDS.map((command) => terminal.commands[command].usage.length));
     return {
-      lines: COMMANDS.map((command) => line('output', helpLine(terminal.commands[command], width))),
+      lines: COMMANDS.map((command) => helpLine(terminal.commands[command], width)),
     };
   }
   const target = args[0]!.toLowerCase();
   if (isTerminalCommand(target)) {
-    return { lines: [line('output', helpLine(terminal.commands[target]))] };
+    return { lines: [helpLine(terminal.commands[target])] };
   }
   return {
     lines: [line('error', format(messages.helpUnknown, { target }))],
