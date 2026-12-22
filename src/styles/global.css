@@ -50,6 +50,36 @@
   --error: #e08a72;
 }
 
+/* Font mockups ----------------------------------------------------------- */
+
+[data-font-mockup] {
+  font-synthesis: none;
+}
+
+[data-font-mockup='iosevka-charon-mono'] {
+  --font-display: 'Iosevka Charon Mono', ui-monospace, monospace;
+  --font-body: 'Iosevka Charon Mono', ui-monospace, monospace;
+  --font-mono: 'Iosevka Charon Mono', ui-monospace, monospace;
+}
+
+[data-font-mockup='oxygen-mono'] {
+  --font-display: 'Oxygen Mono', ui-monospace, monospace;
+  --font-body: 'Oxygen Mono', ui-monospace, monospace;
+  --font-mono: 'Oxygen Mono', ui-monospace, monospace;
+}
+
+[data-font-mockup='space-mono'] {
+  --font-display: 'Space Mono', ui-monospace, monospace;
+  --font-body: 'Space Mono', ui-monospace, monospace;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+}
+
+[data-font-mockup='share-tech-mono'] {
+  --font-display: 'Share Tech Mono', ui-monospace, monospace;
+  --font-body: 'Share Tech Mono', ui-monospace, monospace;
+  --font-mono: 'Share Tech Mono', ui-monospace, monospace;
+}
+
 /* Reset ------------------------------------------------------------------ */
 
 *,
