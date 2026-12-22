@@ -1,4 +1,5 @@
 import { expect } from 'storybook/test';
+import type { ThemePalette } from '../scripts/theme';
 
 /** Story globals for built-in Storybook viewport presets. */
 export const mobileGlobals = {
@@ -139,10 +140,40 @@ export function expectNoOverlaps(elements: Element[], label = 'elements'): void 
   }
 }
 
+/** Base surface token for every scheme and appearance mode. */
+export const paletteBg: Record<ThemePalette, { light: string; dark: string }> = {
+  sage: { light: '#eff3f1', dark: '#151a18' },
+  bone: { light: '#f3f1e8', dark: '#1b1916' },
+  blueprint: { light: '#eef1f4', dark: '#12171d' },
+  copper: { light: '#f3f0ea', dark: '#171513' },
+};
+
+function hexToRgb(hex: string): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255})`;
+}
+
+/** Verify the root palette state and its base surface token for a scheme/mode pair. */
+export function expectPalette(palette: ThemePalette, mode: 'light' | 'dark'): void {
+  const root = document.documentElement;
+  const expectedBg = paletteBg[palette][mode];
+  expect(root.dataset.palette, 'root data-palette').toBe(palette);
+  expect(
+    getComputedStyle(root).getPropertyValue('--bg').trim(),
+    `${palette} ${mode} --bg token`,
+  ).toBe(expectedBg);
+  expect(
+    getComputedStyle(document.body).backgroundColor,
+    `${palette} ${mode} body background`,
+  ).toBe(hexToRgb(expectedBg));
+}
+
 /** Verify the root dark theme and its base surface token are active. */
 export function expectDarkTheme(): void {
   const root = document.documentElement;
+  expect(root.dataset.mode, 'root data-mode').toBe('dark');
   expect(root.dataset.theme, 'root data-theme').toBe('dark');
+  expect(root.dataset.palette, 'root data-palette').toBe('sage');
   expect(getComputedStyle(root).getPropertyValue('--bg').trim(), 'dark --bg token').toBe('#151a18');
   expect(getComputedStyle(document.body).backgroundColor, 'dark body background').toBe(
     'rgb(21, 26, 24)',

@@ -1,5 +1,6 @@
 import './preview.css';
 import type { Preview } from '@storybook-astro/framework';
+import { normalizePalette } from '../src/scripts/theme';
 
 const preview: Preview = {
   parameters: {
@@ -32,15 +33,36 @@ const preview: Preview = {
         dynamicTitle: true,
       },
     },
+    palette: {
+      description: 'Color scheme',
+      toolbar: {
+        title: 'Palette',
+        icon: 'paintbrush',
+        items: [
+          { value: 'sage', title: 'Sage & Graphite' },
+          { value: 'bone', title: 'Bone & Forest' },
+          { value: 'blueprint', title: 'Blueprint' },
+          { value: 'copper', title: 'Ink & Copper' },
+        ],
+        dynamicTitle: true,
+      },
+    },
   },
   initialGlobals: {
     theme: 'light',
+    palette: 'sage',
     viewport: { value: 'desktop', isRotated: false },
   },
   beforeEach({ globals }) {
-    document.documentElement.dataset.theme = globals.theme === 'dark' ? 'dark' : 'light';
+    const theme = globals.theme === 'dark' ? 'dark' : 'light';
+    const palette = normalizePalette(globals.palette);
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.mode = theme;
+    root.dataset.palette = palette;
     try {
       localStorage.removeItem('vm-theme');
+      localStorage.removeItem('vm-palette');
     } catch {
       // Storage may be unavailable; theming still applies.
     }
