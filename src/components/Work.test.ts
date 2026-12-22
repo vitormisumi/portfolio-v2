@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/dom';
 import { expect, test } from 'vitest';
 import { composeStories, renderStory } from '@storybook-astro/framework/testing';
-import { DIRECTUS_URL } from '../content/directus';
+import { DIRECTUS_URL, directusAssetUrl } from '../content/directus';
 import { content, type Lang } from '../content/site';
 import * as stories from './Work.stories';
 
@@ -37,21 +37,40 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
   expect(rows).toHaveLength(t.projects.length);
 
   const galleryProjects = projects.filter((project) => project.images.length > 0);
-  const dialogs = Array.from(section.querySelectorAll<HTMLDialogElement>('dialog.project-gallery'));
-  expect(dialogs).toHaveLength(galleryProjects.length);
+  const activeProject = galleryProjects[0];
+  const panels = Array.from(section.querySelectorAll<HTMLElement>('[data-project-panel]'));
+  expect(panels).toHaveLength(galleryProjects.length);
+  expect(section.querySelectorAll('dialog.project-gallery')).toHaveLength(0);
+
+  const dialogs = Array.from(section.querySelectorAll<HTMLDialogElement>('dialog'));
+  expect(dialogs).toHaveLength(galleryProjects.length > 0 ? 1 : 0);
+  const lightbox = dialogs[0];
+  if (galleryProjects.length > 0) {
+    expect(lightbox).toHaveClass('work-lightbox');
+    expect(lightbox).toHaveAttribute('id', 'work-lightbox');
+    expect(lightbox).toHaveAttribute('aria-labelledby', 'work-lightbox-title');
+    expect(lightbox).toHaveAttribute('data-work-lightbox');
+    expect(lightbox).toHaveAttribute('data-image-label', g.imageLabel);
+    expect(lightbox!.open).toBe(false);
+    expect(lightbox!.querySelector('h2#work-lightbox-title')).not.toBeNull();
+    expect(lightbox!.querySelector('.lightbox-close')).toHaveAttribute('aria-label', g.closeImage);
+    expect(lightbox!.querySelector('.lightbox-visit')).toHaveTextContent(g.visit);
+    expect(lightbox!.querySelector('.lightbox-prev')).toHaveAttribute('aria-label', g.previous);
+    expect(lightbox!.querySelector('.lightbox-next')).toHaveAttribute('aria-label', g.next);
+    const lightboxThumbs = lightbox!.querySelector('.lightbox-thumbs');
+    expect(lightboxThumbs).toHaveAttribute('role', 'group');
+    expect(lightboxThumbs).toHaveAttribute('aria-label', g.imagesLabel);
+    expect(lightboxThumbs).toHaveAttribute('hidden');
+    expect(lightbox!.querySelector('[data-lightbox-image]')).not.toBeNull();
+    expect(lightbox!.querySelector('[data-lightbox-counter]')).toHaveTextContent('1 / 1');
+  }
 
   projects.forEach((project, i) => {
     const row = rows[i]!;
     const index = String(i + 1).padStart(2, '0');
-
-    expect(row.tagName).toBe('BUTTON');
-    expect(row).toHaveClass('work-row', 'work-row--button');
-    expect(row).toHaveAttribute('type', 'button');
-    expect(row).not.toHaveAttribute('name');
-    expect(row).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(row).toHaveAttribute('aria-controls', `project-gallery-${project.id}`);
-    expect(row).toHaveAttribute('data-project-gallery-trigger', String(project.id));
-    expect(row.querySelectorAll('a, [href]')).toHaveLength(0);
+    const hasImages = project.images.length > 0;
+    const active = hasImages && project.id === activeProject?.id;
+    const featured = hasImages ? active : i === 0;
 
     expect(row).toHaveTextContent(index);
     expect(row).toHaveTextContent(project.title);
@@ -64,118 +83,171 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
     expect(indexEl).toHaveAttribute('aria-hidden', 'true');
 
     const arrow = row.querySelector('.work-arrow');
-    expect(arrow).toHaveTextContent('▸');
     expect(arrow).toHaveAttribute('aria-hidden', 'true');
 
-    if (i === 0) {
-      expect(row).toHaveClass('featured');
+    if (hasImages) {
+      const panelId = `project-gallery-${project.id}`;
+      expect(row.tagName).toBe('BUTTON');
+      expect(row).toHaveClass('work-row', 'work-row--button');
+      expect(row).toHaveAttribute('type', 'button');
+      expect(row).not.toHaveAttribute('name');
+      expect(row).not.toHaveAttribute('aria-haspopup');
+      expect(row).toHaveAttribute('aria-expanded', active ? 'true' : 'false');
+      expect(row).toHaveAttribute('aria-controls', panelId);
+      expect(row).toHaveAttribute('data-project-select', String(project.id));
+      expect(row.querySelectorAll('a, [href]')).toHaveLength(0);
+      expect(arrow).toHaveTextContent(active ? '▾' : '▸');
+      if (active) {
+        expect(row).toHaveClass('featured');
+      } else {
+        expect(row).not.toHaveClass('featured');
+      }
+
+      const panel = row.nextElementSibling as HTMLElement | null;
+      expect(panel, `panel follows row ${i + 1}`).not.toBeNull();
+      expect(panel!.tagName).toBe('DIV');
+      expect(panel).toHaveClass('work-gallery-collapse');
+      expect(panel).toHaveAttribute('data-project-panel', String(project.id));
+      expect(panel).toHaveAttribute('data-title', project.title);
+      expect(panel).toHaveAttribute('data-frame', project.imagesFrame);
+      expect(panel).toHaveAttribute('data-alt-prefix', g.screenshotAlt);
+      expect(panel!.classList.contains('is-open')).toBe(Boolean(active));
+      expect(panel!.hasAttribute('inert')).toBe(!active);
+      expect(panel!.getAttribute('aria-hidden')).toBe(active ? null : 'true');
+
+      const region = panel!.querySelector('.embedded-gallery');
+      expect(region).not.toBeNull();
+      expect(region).toHaveAttribute('id', panelId);
+      expect(document.getElementById(panelId)).toBe(region);
+      expect(region).toHaveAttribute('role', 'region');
+      expect(region).toHaveAttribute('aria-labelledby', `project-gallery-title-${project.id}`);
+      expect(panel!.querySelector('.gallery-close')).toBeNull();
+
+      const kicker = panel!.querySelector('.gallery-kicker');
+      expect(kicker).toHaveTextContent(`${t.work.label} · ${index}`);
+
+      const title = panel!.querySelector(`#project-gallery-title-${project.id}`);
+      expect(title).not.toBeNull();
+      expect(title!.tagName).toBe('H3');
+      expect(title).toHaveTextContent(project.title);
+
+      const visit = panel!.querySelector('a.gallery-visit');
+      if (project.link) {
+        expect(visit).not.toBeNull();
+        expect(visit).toHaveAttribute('href', project.link);
+        expect(visit).toHaveAttribute('target', '_blank');
+        expect(visit).toHaveAttribute('rel', 'noopener');
+        expect(visit).toHaveTextContent(g.visit);
+      } else {
+        expect(visit).toBeNull();
+      }
+
+      const prev = panel!.querySelector('button.gallery-prev');
+      const next = panel!.querySelector('button.gallery-next');
+      if (project.images.length > 1) {
+        expect(prev).not.toBeNull();
+        expect(prev).toHaveAttribute('type', 'button');
+        expect(prev).toHaveAttribute('aria-label', g.previous);
+        expect(prev).toHaveTextContent('←');
+        expect(next).not.toBeNull();
+        expect(next).toHaveAttribute('type', 'button');
+        expect(next).toHaveAttribute('aria-label', g.next);
+        expect(next).toHaveTextContent('→');
+      } else {
+        expect(prev).toBeNull();
+        expect(next).toBeNull();
+      }
+
+      const expand = panel!.querySelector('button.gallery-expand');
+      expect(expand).not.toBeNull();
+      expect(expand).toHaveAttribute('type', 'button');
+      expect(expand).toHaveAttribute('aria-label', `${g.enlargeLabel} ${project.title}`);
+      const hint = expand!.querySelector('.gallery-expand-hint');
+      expect(hint).not.toBeNull();
+      expect(hint).toHaveAttribute('aria-hidden', 'true');
+      expect(hint).toHaveTextContent(`${g.enlarge} ⤢`);
+
+      const frameWidth = project.imagesFrame === 'mobile' ? 720 : 1600;
+      const first = project.images[0]!;
+      const image = panel!.querySelector<HTMLImageElement>('img.gallery-image');
+      expect(image).not.toBeNull();
+      expect(image).toHaveAttribute('src', directusAssetUrl(first.id, { width: frameWidth }));
+      expectAssetSrc(image!.getAttribute('src') ?? '', first.id, frameWidth);
+      expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
+      expect(image).toHaveAttribute('width', String(first.width));
+      expect(image).toHaveAttribute('height', String(first.height));
+      expect(image).toHaveAttribute('loading', 'lazy');
+      expect(image).toHaveAttribute('decoding', 'async');
+      expect(image!.classList.contains('gallery-image--mobile')).toBe(
+        project.imagesFrame === 'mobile',
+      );
+
+      const counter = panel!.querySelector('.gallery-counter');
+      expect(counter).not.toBeNull();
+      expect(counter).toHaveAttribute('aria-live', 'polite');
+      expect(counter).toHaveTextContent(`1 / ${project.images.length}`);
+
+      const thumbGroups = panel!.querySelectorAll('.gallery-thumbs');
+      if (project.images.length > 1) {
+        expect(thumbGroups).toHaveLength(1);
+        const group = thumbGroups[0]!;
+        expect(group).toHaveAttribute('role', 'group');
+        expect(group).toHaveAttribute('aria-label', g.imagesLabel);
+
+        const thumbs = Array.from(
+          group.querySelectorAll<HTMLButtonElement>('button.gallery-thumb'),
+        );
+        expect(thumbs).toHaveLength(project.images.length);
+        thumbs.forEach((thumb, thumbIndex) => {
+          const projectImage = project.images[thumbIndex]!;
+          expect(thumb).toHaveAttribute('type', 'button');
+          expect(thumb).toHaveAttribute('aria-label', `${g.imageLabel} ${thumbIndex + 1}`);
+          if (thumbIndex === 0) {
+            expect(thumb).toHaveAttribute('aria-current', 'true');
+          } else {
+            expect(thumb).not.toHaveAttribute('aria-current');
+          }
+          expect(thumb).toHaveAttribute('data-gallery-thumb', String(thumbIndex));
+          expect(thumb).toHaveAttribute(
+            'data-full-src',
+            directusAssetUrl(projectImage.id, { width: frameWidth }),
+          );
+          expectAssetSrc(thumb.getAttribute('data-full-src') ?? '', projectImage.id, frameWidth);
+          expect(thumb).toHaveAttribute('data-width', String(projectImage.width));
+          expect(thumb).toHaveAttribute('data-height', String(projectImage.height));
+
+          const thumbImage = thumb.querySelector('img');
+          expect(thumbImage).not.toBeNull();
+          expectAssetSrc(thumbImage!.getAttribute('src') ?? '', projectImage.id, 240);
+          expect(thumbImage).toHaveAttribute('alt', '');
+          expect(thumbImage).toHaveAttribute('loading', 'lazy');
+          expect(thumbImage).toHaveAttribute('decoding', 'async');
+        });
+      } else {
+        expect(thumbGroups).toHaveLength(0);
+      }
     } else {
-      expect(row).not.toHaveClass('featured');
-    }
-  });
-
-  galleryProjects.forEach((project, dialogIndex) => {
-    const dialog = dialogs[dialogIndex]!;
-    const index = String(projects.indexOf(project) + 1).padStart(2, '0');
-    const frameWidth = project.imagesFrame === 'mobile' ? 720 : 1600;
-    const first = project.images[0]!;
-
-    expect(dialog).toHaveAttribute('id', `project-gallery-${project.id}`);
-    expect(dialog).toHaveAttribute('aria-labelledby', `project-gallery-title-${project.id}`);
-    expect(dialog).toHaveAttribute('data-project-gallery');
-    expect(dialog).toHaveAttribute('data-title', project.title);
-    expect(dialog).toHaveAttribute('data-alt-prefix', g.screenshotAlt);
-    expect(dialog).toHaveAttribute('data-image-label', g.imageLabel);
-
-    const kicker = dialog.querySelector('.gallery-kicker');
-    expect(kicker).toHaveTextContent(`${t.work.label} · ${index}`);
-
-    const title = dialog.querySelector(`#project-gallery-title-${project.id}`);
-    expect(title).not.toBeNull();
-    expect(title!.tagName).toBe('H3');
-    expect(title).toHaveTextContent(project.title);
-
-    const visit = dialog.querySelector('a.gallery-visit');
-    if (project.link) {
-      expect(visit).not.toBeNull();
-      expect(visit).toHaveAttribute('href', project.link);
-      expect(visit).toHaveAttribute('target', '_blank');
-      expect(visit).toHaveAttribute('rel', 'noopener');
-      expect(visit).toHaveTextContent(g.visit);
-    } else {
-      expect(visit).toBeNull();
-    }
-
-    const close = dialog.querySelector('button.gallery-close');
-    expect(close).not.toBeNull();
-    expect(close).toHaveAttribute('type', 'button');
-    expect(close).toHaveAttribute('aria-label', g.close);
-
-    const prev = dialog.querySelector('button.gallery-prev');
-    const next = dialog.querySelector('button.gallery-next');
-    if (project.images.length > 1) {
-      expect(prev).not.toBeNull();
-      expect(prev).toHaveAttribute('type', 'button');
-      expect(prev).toHaveAttribute('aria-label', g.previous);
-      expect(prev).toHaveTextContent('←');
-      expect(next).not.toBeNull();
-      expect(next).toHaveAttribute('type', 'button');
-      expect(next).toHaveAttribute('aria-label', g.next);
-      expect(next).toHaveTextContent('→');
-    } else {
-      expect(prev).toBeNull();
-      expect(next).toBeNull();
-    }
-
-    const image = dialog.querySelector<HTMLImageElement>('img.gallery-image');
-    expect(image).not.toBeNull();
-    expectAssetSrc(image!.getAttribute('src') ?? '', first.id, frameWidth);
-    expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
-    expect(image).toHaveAttribute('width', String(first.width));
-    expect(image).toHaveAttribute('height', String(first.height));
-    expect(image).toHaveAttribute('loading', 'lazy');
-    expect(image).toHaveAttribute('decoding', 'async');
-    expect(image!.classList.contains('gallery-image--mobile')).toBe(
-      project.imagesFrame === 'mobile',
-    );
-
-    const counter = dialog.querySelector('.gallery-counter');
-    expect(counter).not.toBeNull();
-    expect(counter).toHaveAttribute('aria-live', 'polite');
-    expect(counter).toHaveTextContent(`1 / ${project.images.length}`);
-
-    const thumbGroups = dialog.querySelectorAll('.gallery-thumbs');
-    if (project.images.length > 1) {
-      expect(thumbGroups).toHaveLength(1);
-      const group = thumbGroups[0]!;
-      expect(group).toHaveAttribute('role', 'group');
-      expect(group).toHaveAttribute('aria-label', g.imagesLabel);
-
-      const thumbs = Array.from(group.querySelectorAll<HTMLButtonElement>('button.gallery-thumb'));
-      expect(thumbs).toHaveLength(project.images.length);
-      thumbs.forEach((thumb, thumbIndex) => {
-        const projectImage = project.images[thumbIndex]!;
-        expect(thumb).toHaveAttribute('type', 'button');
-        expect(thumb).toHaveAttribute('aria-label', `${g.imageLabel} ${thumbIndex + 1}`);
-        if (thumbIndex === 0) {
-          expect(thumb).toHaveAttribute('aria-current', 'true');
-        } else {
-          expect(thumb).not.toHaveAttribute('aria-current');
-        }
-        expect(thumb).toHaveAttribute('data-gallery-thumb', String(thumbIndex));
-        expectAssetSrc(thumb.getAttribute('data-full-src') ?? '', projectImage.id, frameWidth);
-        expect(thumb).toHaveAttribute('data-width', String(projectImage.width));
-        expect(thumb).toHaveAttribute('data-height', String(projectImage.height));
-
-        const thumbImage = thumb.querySelector('img');
-        expect(thumbImage).not.toBeNull();
-        expectAssetSrc(thumbImage!.getAttribute('src') ?? '', projectImage.id, 240);
-        expect(thumbImage).toHaveAttribute('alt', '');
-        expect(thumbImage).toHaveAttribute('loading', 'lazy');
-        expect(thumbImage).toHaveAttribute('decoding', 'async');
-      });
-    } else {
-      expect(thumbGroups).toHaveLength(0);
+      const className = `work-row ${project.link ? 'work-row--link' : 'work-row--static'}`;
+      expect(row).not.toHaveAttribute('aria-expanded');
+      expect(row).not.toHaveAttribute('aria-controls');
+      expect(row).not.toHaveAttribute('data-project-select');
+      expect(arrow).toHaveTextContent('↗');
+      if (featured) {
+        expect(row).toHaveClass('featured');
+      } else {
+        expect(row).not.toHaveClass('featured');
+      }
+      if (project.link) {
+        expect(row.tagName).toBe('A');
+        expect(row).toHaveClass(className);
+        expect(row).toHaveAttribute('href', project.link);
+        expect(row).toHaveAttribute('target', '_blank');
+        expect(row).toHaveAttribute('rel', 'noopener');
+      } else {
+        expect(row.tagName).toBe('ARTICLE');
+        expect(row).toHaveClass(className);
+        expect(row.querySelectorAll('a')).toHaveLength(0);
+      }
     }
   });
 
@@ -183,58 +255,84 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
   expect(within(section).queryByText(other.work.title)).not.toBeInTheDocument();
   expect(within(section).queryByText(other.work.intro)).not.toBeInTheDocument();
   expect(within(section).queryByText(other.work.label)).not.toBeInTheDocument();
-  expect(within(section).queryByText(other.work.gallery.close)).not.toBeInTheDocument();
-  expect(within(section).queryByText(other.work.gallery.visit)).not.toBeInTheDocument();
-  expect(within(section).queryByText(other.work.gallery.imagesLabel)).not.toBeInTheDocument();
+  for (const text of [
+    other.work.gallery.closeImage,
+    other.work.gallery.visit,
+    other.work.gallery.imagesLabel,
+    other.work.gallery.enlarge,
+    other.work.gallery.enlargeLabel,
+  ]) {
+    expect(within(section).queryByText(text)).not.toBeInTheDocument();
+  }
   for (const label of [
-    other.work.gallery.close,
+    other.work.gallery.closeImage,
     other.work.gallery.previous,
     other.work.gallery.next,
     other.work.gallery.imagesLabel,
+    other.work.gallery.enlargeLabel,
   ]) {
     expect(section.querySelector(`[aria-label="${label}"]`)).toBeNull();
+    expect(section.querySelector(`[aria-label="${label} "]`)).toBeNull();
   }
+  for (const image of Array.from(section.querySelectorAll<HTMLImageElement>('img[alt]'))) {
+    expect(image.getAttribute('alt')).not.toContain(other.work.gallery.screenshotAlt);
+  }
+  expect(
+    Array.from(section.querySelectorAll('[aria-label]')).some((element) =>
+      element.getAttribute('aria-label')?.startsWith(`${other.work.gallery.enlargeLabel} `),
+    ),
+  ).toBe(false);
 }
 
 test('Gallery copy is localized in English and Portuguese', () => {
   expect(content.en.work.gallery).toEqual({
-    close: 'Close project slideshow',
     previous: 'Previous image',
     next: 'Next image',
     visit: 'Visit website',
     imageLabel: 'Image',
     screenshotAlt: 'Screenshot of',
     imagesLabel: 'Project images',
+    enlarge: 'Enlarge',
+    enlargeLabel: 'Enlarge screenshot of',
+    closeImage: 'Close enlarged image',
   });
   expect(content.pt.work.gallery).toEqual({
-    close: 'Fechar apresentação do projeto',
     previous: 'Imagem anterior',
     next: 'Próxima imagem',
     visit: 'Visitar site',
     imageLabel: 'Imagem',
     screenshotAlt: 'Captura de tela de',
     imagesLabel: 'Imagens do projeto',
+    enlarge: 'Ampliar',
+    enlargeLabel: 'Ampliar captura de',
+    closeImage: 'Fechar imagem ampliada',
   });
+  expect('close' in content.en.work.gallery).toBe(false);
+  expect('close' in content.pt.work.gallery).toBe(false);
 });
 
-test('Work English renders gallery buttons, dialogs and metadata', async () => {
+test('Work English renders inline galleries, selector rows, a lightbox and metadata', async () => {
   await renderStory(English);
   assertWork('en', 'pt', enProjects);
 });
 
-test('Work Portuguese renders localized gallery buttons, dialogs and metadata', async () => {
+test('Work Portuguese renders localized inline galleries, selector rows, a lightbox and metadata', async () => {
   await renderStory(Portuguese);
   assertWork('pt', 'en', ptProjects);
 });
 
-test('Work Fallback keeps link and static row markup without dialogs', async () => {
+test('Work Fallback keeps link and static row markup without galleries or lightbox', async () => {
   await renderStory(Fallback);
 
   const t = content.en;
   const section = screen.getByRole('region', { name: t.work.title });
   const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row'));
   expect(rows).toHaveLength(fallbackProjects.length);
+  expect(section.querySelectorAll('[data-project-panel]')).toHaveLength(0);
   expect(section.querySelectorAll('dialog')).toHaveLength(0);
+  expect(section.querySelector('[data-work-lightbox]')).toBeNull();
+  expect(section.querySelector('.embedded-gallery')).toBeNull();
+  expect(section.querySelector('[id^="project-gallery-"]')).toBeNull();
 
   expect(fallbackProjects.some((project) => !project.link && project.images.length === 0)).toBe(
     true,
@@ -246,8 +344,10 @@ test('Work Fallback keeps link and static row markup without dialogs', async () 
   fallbackProjects.forEach((project, i) => {
     const row = rows[i]!;
     expect(row).toHaveTextContent(project.title);
-    expect(row).not.toHaveAttribute('aria-haspopup');
+    expect(row).not.toHaveAttribute('aria-expanded');
     expect(row).not.toHaveAttribute('aria-controls');
+    expect(row).not.toHaveAttribute('aria-haspopup');
+    expect(row).not.toHaveAttribute('data-project-select');
     expect(row).not.toHaveAttribute('data-project-gallery-trigger');
 
     const arrow = row.querySelector('.work-arrow');
@@ -273,6 +373,7 @@ test('Work Fallback keeps link and static row markup without dialogs', async () 
     }
   });
 
-  expect(section.querySelector(`[id="project-gallery-${fallbackProjects[0]!.id}"]`)).toBeNull();
-  expect(within(section).queryByText(content.en.work.gallery.close)).not.toBeInTheDocument();
+  expect(within(section).queryByText(content.en.work.gallery.closeImage)).not.toBeInTheDocument();
+  expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+  expect(within(section).queryByRole('dialog')).not.toBeInTheDocument();
 });

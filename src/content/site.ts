@@ -58,13 +58,15 @@ export interface SiteContent {
     intro: string;
     range: string;
     gallery: {
-      close: string;
       previous: string;
       next: string;
       visit: string;
       imageLabel: string;
       screenshotAlt: string;
       imagesLabel: string;
+      enlarge: string;
+      enlargeLabel: string;
+      closeImage: string;
     };
   };
   services: {
@@ -291,13 +293,15 @@ export const content: Record<Lang, SiteContent> = {
       intro: 'Recent websites, apps and internal systems built for small and medium businesses.',
       range: '2022 — 2026',
       gallery: {
-        close: 'Close project slideshow',
         previous: 'Previous image',
         next: 'Next image',
         visit: 'Visit website',
         imageLabel: 'Image',
         screenshotAlt: 'Screenshot of',
         imagesLabel: 'Project images',
+        enlarge: 'Enlarge',
+        enlargeLabel: 'Enlarge screenshot of',
+        closeImage: 'Close enlarged image',
       },
     },
     services: {
@@ -415,13 +419,15 @@ export const content: Record<Lang, SiteContent> = {
       intro: 'Websites, aplicativos e sistemas internos recentes para pequenos e médios negócios.',
       range: '2022 — 2026',
       gallery: {
-        close: 'Fechar apresentação do projeto',
         previous: 'Imagem anterior',
         next: 'Próxima imagem',
         visit: 'Visitar site',
         imageLabel: 'Imagem',
         screenshotAlt: 'Captura de tela de',
         imagesLabel: 'Imagens do projeto',
+        enlarge: 'Ampliar',
+        enlargeLabel: 'Ampliar captura de',
+        closeImage: 'Fechar imagem ampliada',
       },
     },
     services: {
