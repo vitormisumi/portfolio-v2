@@ -40,3 +40,7 @@ npx playwright install chromium
 CI installs the Chromium binaries with `npx playwright install --with-deps chromium` before running `npm test`.
 
 Note: because the Storybook browser tests use a separate `vitest.storybook.config.ts`, the Storybook UI Test widget (which scans `vitest.config.*` and `vite.config.*`) does not pick up the Storybook browser project. Use `npm run test:storybook` as the test gate; the Storybook Accessibility panel remains available for manual checks.
+
+## Contact form (Netlify Forms)
+
+The contact form (`contact-en` / `contact-pt`) uses Netlify Forms (`data-netlify="true"`). Netlify detects the static form at deploy time, so **form detection must be enabled in the Netlify UI** for submissions to be captured. Configure submission notifications under **Forms > Submission notifications**. Local development cannot deliver form submissions; verify the form with a live test submission after deploy.
