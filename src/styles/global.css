@@ -550,7 +550,7 @@ button {
   padding: 0;
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 2px;
   color: var(--text);
 }
 
@@ -873,7 +873,6 @@ button {
   .theme-trigger {
     width: 44px;
     height: 44px;
-    border-radius: 2px;
   }
 
   .theme-trigger svg {

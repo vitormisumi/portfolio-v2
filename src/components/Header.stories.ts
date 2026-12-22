@@ -741,6 +741,10 @@ export const DefaultOpen = {
     expect(icon).toHaveAttribute('aria-hidden', 'true');
     expect(icon).toHaveAttribute('focusable', 'false');
     expectTriggerGeometry(trigger);
+    expect(
+      getComputedStyle(trigger).borderRadius,
+      'desktop theme trigger border radius is 2px',
+    ).toBe('2px');
 
     const groups = Array.from(panel.querySelectorAll<HTMLFieldSetElement>('fieldset.theme-group'));
     expect(groups, 'mode and color scheme fieldsets').toHaveLength(2);
