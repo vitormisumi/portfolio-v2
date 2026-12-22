@@ -5,6 +5,7 @@ import {
   MODES,
   PALETTES,
   PALETTE_STORAGE_KEY,
+  THEME_CHANGE_EVENT,
   THEME_STORAGE_KEY,
   normalizeMode,
   normalizePalette,
@@ -74,6 +75,7 @@ describe('theme constants', () => {
   test('exports storage keys, defaults, and ordered option lists', () => {
     expect(THEME_STORAGE_KEY).toBe('vm-theme');
     expect(PALETTE_STORAGE_KEY).toBe('vm-palette');
+    expect(THEME_CHANGE_EVENT).toBe('vm:theme-change');
     expect(DEFAULT_MODE).toBe('system');
     expect(DEFAULT_PALETTE).toBe('bone');
     expect(MODES).toEqual(['light', 'dark', 'system']);

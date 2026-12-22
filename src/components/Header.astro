@@ -114,6 +114,7 @@ const panelId = `theme-panel-${lang}-${Math.random().toString(36).slice(2, 8)}`;
 <script>
   import {
     PALETTE_STORAGE_KEY,
+    THEME_CHANGE_EVENT,
     THEME_STORAGE_KEY,
     normalizeMode,
     normalizePalette,
@@ -218,6 +219,8 @@ const panelId = `theme-panel-${lang}-${Math.random().toString(36).slice(2, 8)}`;
     setOpen(null);
     trigger?.focus();
   });
+
+  document.addEventListener(THEME_CHANGE_EVENT, syncControls);
 
   darkQuery.addEventListener('change', (event) => {
     if (normalizeMode(root.dataset.mode) === 'system') {
