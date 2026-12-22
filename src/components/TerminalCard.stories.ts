@@ -125,10 +125,10 @@ export const Dark = {
     expectVisibleInViewport(terminal);
     expectTerminalLinesContained(terminal, lines);
     expect(getComputedStyle(terminal).backgroundColor, 'terminal uses the dark surface token').toBe(
-      'rgb(18, 22, 23)',
+      'rgb(16, 21, 19)',
     );
     expect(getComputedStyle(terminal).color, 'terminal uses the dark text token').toBe(
-      'rgb(230, 235, 232)',
+      'rgb(229, 236, 232)',
     );
 
     expectNoHorizontalOverflow();

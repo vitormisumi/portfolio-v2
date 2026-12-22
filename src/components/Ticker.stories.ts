@@ -115,7 +115,7 @@ export const Dark = {
       throw new Error('Accessible ticker list has no items');
     }
     expect(getComputedStyle(firstItem).color, 'ticker items use the dark accent token').toBe(
-      'rgb(143, 192, 169)',
+      'rgb(142, 199, 174)',
     );
   },
 };

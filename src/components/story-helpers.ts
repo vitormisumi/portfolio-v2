@@ -143,8 +143,8 @@ export function expectNoOverlaps(elements: Element[], label = 'elements'): void 
 export function expectDarkTheme(): void {
   const root = document.documentElement;
   expect(root.dataset.theme, 'root data-theme').toBe('dark');
-  expect(getComputedStyle(root).getPropertyValue('--bg').trim(), 'dark --bg token').toBe('#171b1c');
+  expect(getComputedStyle(root).getPropertyValue('--bg').trim(), 'dark --bg token').toBe('#151a18');
   expect(getComputedStyle(document.body).backgroundColor, 'dark body background').toBe(
-    'rgb(23, 27, 28)',
+    'rgb(21, 26, 24)',
   );
 }

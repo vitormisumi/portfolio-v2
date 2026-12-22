@@ -137,14 +137,14 @@ export const Dark = {
 
     for (const card of cards) {
       expect(getComputedStyle(card).backgroundColor, 'service card uses the dark panel token').toBe(
-        'rgb(28, 34, 35)',
+        'rgb(26, 33, 30)',
       );
       const title = card.querySelector<HTMLElement>('.service-title');
       if (!title) {
         throw new Error('Service card is missing its title');
       }
       expect(getComputedStyle(title).color, 'service title uses the dark text token').toBe(
-        'rgb(230, 235, 232)',
+        'rgb(229, 236, 232)',
       );
     }
   },

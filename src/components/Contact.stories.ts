@@ -405,13 +405,13 @@ export const Dark = {
 
     const input = fields[0]!;
     expect(getComputedStyle(input).backgroundColor, 'contact inputs use the dark panel token').toBe(
-      'rgb(28, 34, 35)',
+      'rgb(26, 33, 30)',
     );
     expect(getComputedStyle(submit).backgroundColor, 'submit uses the dark accent token').toBe(
-      'rgb(143, 192, 169)',
+      'rgb(142, 199, 174)',
     );
     expect(getComputedStyle(submit).color, 'submit uses the dark accent ink token').toBe(
-      'rgb(18, 32, 27)',
+      'rgb(15, 31, 24)',
     );
     const social = section.querySelector<HTMLElement>('.contact-social');
     if (!social) {
@@ -420,6 +420,6 @@ export const Dark = {
     expect(
       getComputedStyle(social).backgroundColor,
       'contact social links use the dark panel token',
-    ).toBe('rgb(28, 34, 35)');
+    ).toBe('rgb(26, 33, 30)');
   },
 };

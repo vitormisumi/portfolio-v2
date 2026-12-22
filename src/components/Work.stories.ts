@@ -281,8 +281,8 @@ export const RowFocus = {
     const style = getComputedStyle(firstButton);
     expect(style.outlineStyle, 'focused work row outline style').not.toBe('none');
     expect(parseFloat(style.outlineWidth), 'focused work row outline width').toBeGreaterThan(0);
-    expect(style.backgroundColor, 'focused work row accent background').toBe('rgb(31, 68, 54)');
-    expect(style.color, 'focused work row accent ink').toBe('rgb(247, 245, 238)');
+    expect(style.backgroundColor, 'focused work row accent background').toBe('rgb(31, 81, 63)');
+    expect(style.color, 'focused work row accent ink').toBe('rgb(247, 250, 248)');
 
     await userEvent.tab();
     expect(document.activeElement, 'second tab moves to the next work row button').toBe(buttons[1]);
@@ -587,13 +587,13 @@ export const Dark = {
     expect(
       getComputedStyle(featured).backgroundColor,
       'featured work row uses the dark accent token',
-    ).toBe('rgb(143, 192, 169)');
+    ).toBe('rgb(142, 199, 174)');
     expect(
       getComputedStyle(featured).color,
       'featured work row uses the dark accent ink token',
-    ).toBe('rgb(18, 32, 27)');
+    ).toBe('rgb(15, 31, 24)');
     expect(getComputedStyle(categories[1]!).color, 'work categories use the dark muted token').toBe(
-      'rgb(147, 160, 155)',
+      'rgb(149, 166, 157)',
     );
 
     expectNoHorizontalOverflow();
@@ -837,11 +837,11 @@ export const GalleryDark = {
     expectVisibleInViewport(dialog);
     const dialogStyle = getComputedStyle(dialog);
     expect(dialogStyle.backgroundColor, 'dark gallery uses the --term-bg token').toBe(
-      'rgb(18, 22, 23)',
+      'rgb(16, 21, 19)',
     );
-    expect(dialogStyle.color, 'dark gallery uses the dark text token').toBe('rgb(230, 235, 232)');
+    expect(dialogStyle.color, 'dark gallery uses the dark text token').toBe('rgb(229, 236, 232)');
     expect(getComputedStyle(close).color, 'dark gallery close control uses dark ink').toBe(
-      'rgb(230, 235, 232)',
+      'rgb(229, 236, 232)',
     );
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expect(counter.textContent).toBe(`1 / ${project.images.length}`);
