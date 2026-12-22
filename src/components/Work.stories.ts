@@ -78,6 +78,18 @@ const projectImageFixtures: Record<number, { imagesFrame: ImagesFrame; images: P
   },
 };
 
+const DESKTOP_FRAME_WIDTH = 1600;
+const MOBILE_FRAME_WIDTH = 720;
+const THUMB_WIDTH = 240;
+
+function frameWidthFor(project: WorkProject): number {
+  return project.imagesFrame === 'mobile' ? MOBILE_FRAME_WIDTH : DESKTOP_FRAME_WIDTH;
+}
+
+function scaledHeight(image: ProjectImage, width: number): number {
+  return Math.round((width * image.height) / image.width);
+}
+
 type ProjectFixture = Omit<WorkProject, 'images' | 'imagesFrame'>;
 
 function withImages(project: ProjectFixture): WorkProject {
@@ -734,11 +746,12 @@ export const InlineGallery = {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     const [firstImage, secondImage, thirdImage] = project.images;
+    const frameWidth = frameWidthFor(project);
     expect(project.images.length).toBeGreaterThan(1);
     expect(counter).toHaveTextContent(`1 / ${project.images.length}`);
-    expect(image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: 1600 }));
-    expect(image).toHaveAttribute('width', String(firstImage!.width));
-    expect(image).toHaveAttribute('height', String(firstImage!.height));
+    expect(image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: frameWidth }));
+    expect(image).toHaveAttribute('width', String(frameWidth));
+    expect(image).toHaveAttribute('height', String(scaledHeight(firstImage!, frameWidth)));
     expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[1]).not.toHaveAttribute('aria-current');
@@ -748,12 +761,19 @@ export const InlineGallery = {
     expect(thumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
       project.images.map((_, index) => `${g.imageLabel} ${index + 1}`),
     );
+    thumbs.forEach((thumb, thumbIndex) => {
+      const thumbImage = thumb.querySelector('img');
+      const projectImage = project.images[thumbIndex]!;
+      expect(thumbImage, `thumbnail ${thumbIndex + 1} has an image`).not.toBeNull();
+      expect(thumbImage).toHaveAttribute('width', String(THUMB_WIDTH));
+      expect(thumbImage).toHaveAttribute('height', String(scaledHeight(projectImage, THUMB_WIDTH)));
+    });
 
     await userEvent.click(next!);
     expect(counter).toHaveTextContent(`2 / ${project.images.length}`);
-    expect(image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
-    expect(image).toHaveAttribute('width', String(secondImage!.width));
-    expect(image).toHaveAttribute('height', String(secondImage!.height));
+    expect(image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: frameWidth }));
+    expect(image).toHaveAttribute('width', String(frameWidth));
+    expect(image).toHaveAttribute('height', String(scaledHeight(secondImage!, frameWidth)));
     expect(image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
@@ -765,7 +785,9 @@ export const InlineGallery = {
     expect(counter, 'prev from the first image wraps to the last').toHaveTextContent(
       `${project.images.length} / ${project.images.length}`,
     );
-    expect(image).toHaveAttribute('src', directusAssetUrl(thirdImage!.id, { width: 1600 }));
+    expect(image).toHaveAttribute('src', directusAssetUrl(thirdImage!.id, { width: frameWidth }));
+    expect(image).toHaveAttribute('width', String(frameWidth));
+    expect(image).toHaveAttribute('height', String(scaledHeight(thirdImage!, frameWidth)));
     expect(thumbs[2]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
 
@@ -773,12 +795,16 @@ export const InlineGallery = {
     expect(counter, 'next from the last image wraps to the first').toHaveTextContent(
       `1 / ${project.images.length}`,
     );
-    expect(image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: 1600 }));
+    expect(image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: frameWidth }));
+    expect(image).toHaveAttribute('width', String(frameWidth));
+    expect(image).toHaveAttribute('height', String(scaledHeight(firstImage!, frameWidth)));
     expect(thumbs[0]).toHaveAttribute('aria-current', 'true');
 
     await userEvent.click(thumbs[1]!);
     expect(counter).toHaveTextContent(`2 / ${project.images.length}`);
-    expect(image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: frameWidth }));
+    expect(image).toHaveAttribute('width', String(frameWidth));
+    expect(image).toHaveAttribute('height', String(scaledHeight(secondImage!, frameWidth)));
     expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
 
@@ -834,7 +860,21 @@ export const RowSwitch = {
       'src',
       directusAssetUrl(secondProject.images[0]!.id, { width: 1600 }),
     );
+    expect(second.image).toHaveAttribute('width', '1600');
+    expect(second.image).toHaveAttribute(
+      'height',
+      String(scaledHeight(secondProject.images[0]!, 1600)),
+    );
     expect(second.thumbs[0]).toHaveAttribute('aria-current', 'true');
+    second.thumbs.forEach((thumb, thumbIndex) => {
+      const thumbImage = thumb.querySelector('img');
+      expect(thumbImage, `row switch thumbnail ${thumbIndex + 1} has an image`).not.toBeNull();
+      expect(thumbImage).toHaveAttribute('width', String(THUMB_WIDTH));
+      expect(thumbImage).toHaveAttribute(
+        'height',
+        String(scaledHeight(secondProject.images[thumbIndex]!, THUMB_WIDTH)),
+      );
+    });
     expect(section, 'transition marks the section busy').toHaveAttribute(
       'data-transitioning',
       'true',
@@ -883,6 +923,11 @@ export const RowSwitch = {
     expect(first.image).toHaveAttribute(
       'src',
       directusAssetUrl(firstProject.images[0]!.id, { width: 1600 }),
+    );
+    expect(first.image).toHaveAttribute('width', '1600');
+    expect(first.image).toHaveAttribute(
+      'height',
+      String(scaledHeight(firstProject.images[0]!, 1600)),
     );
     expect(first.thumbs[0]).toHaveAttribute('aria-current', 'true');
     expect(section).toHaveAttribute('data-transitioning', 'true');
@@ -1075,6 +1120,11 @@ export const RowSwitchUnloadedImage = {
       'src',
       directusAssetUrl(targetProject.images[0]!.id, { width: 1600 }),
     );
+    expect(target.image).toHaveAttribute('width', '1600');
+    expect(target.image).toHaveAttribute(
+      'height',
+      String(scaledHeight(targetProject.images[0]!, 1600)),
+    );
 
     await userEvent.click(target.row);
     expect(target.section).toHaveAttribute('data-transitioning', 'true');
@@ -1151,9 +1201,13 @@ export const Lightbox = {
     expect(Math.abs(rect.top - 16)).toBeLessThanOrEqual(1);
 
     const [firstImage, secondImage, thirdImage] = project.images;
-    expect(lb.image).toHaveAttribute('src', directusAssetUrl(firstImage!.id, { width: 1600 }));
-    expect(lb.image).toHaveAttribute('width', String(firstImage!.width));
-    expect(lb.image).toHaveAttribute('height', String(firstImage!.height));
+    const frameWidth = frameWidthFor(project);
+    expect(lb.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(firstImage!.id, { width: frameWidth }),
+    );
+    expect(lb.image).toHaveAttribute('width', String(frameWidth));
+    expect(lb.image).toHaveAttribute('height', String(scaledHeight(firstImage!, frameWidth)));
     expect(lb.image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     const imageStyle = getComputedStyle(lb.image);
     expect(imageStyle.objectFit).toBe('contain');
@@ -1178,6 +1232,14 @@ export const Lightbox = {
     expect(lbThumbs.map((thumb) => thumb.getAttribute('aria-label'))).toEqual(
       project.images.map((_, index) => `${g.imageLabel} ${index + 1}`),
     );
+    lbThumbs.forEach((thumb, thumbIndex) => {
+      const thumbImage = thumb.querySelector('img');
+      const projectImage = project.images[thumbIndex]!;
+      expect(thumbImage, `lightbox thumbnail ${thumbIndex + 1} has an image`).not.toBeNull();
+      expect(thumbImage).toHaveAttribute('src', directusAssetUrl(projectImage.id, { width: 240 }));
+      expect(thumbImage).toHaveAttribute('width', String(THUMB_WIDTH));
+      expect(thumbImage).toHaveAttribute('height', String(scaledHeight(projectImage, THUMB_WIDTH)));
+    });
     expect(lbThumbs[0]).toHaveAttribute('aria-current', 'true');
     expect(lbThumbs[1]).not.toHaveAttribute('aria-current');
     expect(lb.prev.hidden).toBe(false);
@@ -1189,13 +1251,22 @@ export const Lightbox = {
 
     await userEvent.click(lb.next);
     expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
-    expect(lb.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(lb.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(secondImage!.id, { width: frameWidth }),
+    );
+    expect(lb.image).toHaveAttribute('width', String(frameWidth));
+    expect(lb.image).toHaveAttribute('height', String(scaledHeight(secondImage!, frameWidth)));
     expect(lbThumbs[1]).toHaveAttribute('aria-current', 'true');
     expect(lbThumbs[0]).not.toHaveAttribute('aria-current');
     expect(inline.counter, 'inline gallery counter follows the lightbox').toHaveTextContent(
       `2 / ${project.images.length}`,
     );
-    expect(inline.image).toHaveAttribute('src', directusAssetUrl(secondImage!.id, { width: 1600 }));
+    expect(inline.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(secondImage!.id, { width: frameWidth }),
+    );
+    expect(inline.image).toHaveAttribute('height', String(scaledHeight(secondImage!, frameWidth)));
     expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
 
     await userEvent.keyboard('{ArrowRight}');
@@ -1279,10 +1350,14 @@ export const SingleImage = {
     expect(inline.next).toBeNull();
     expect(inline.thumbs).toHaveLength(0);
     expect(inline.counter).toHaveTextContent('1 / 1');
+    const frameWidth = frameWidthFor(project);
+    const projectImage = project.images[0]!;
     expect(inline.image).toHaveAttribute(
       'src',
-      directusAssetUrl(project.images[0]!.id, { width: 1600 }),
+      directusAssetUrl(projectImage.id, { width: frameWidth }),
     );
+    expect(inline.image).toHaveAttribute('width', String(frameWidth));
+    expect(inline.image).toHaveAttribute('height', String(scaledHeight(projectImage, frameWidth)));
     expect(inline.expand).toHaveAttribute('aria-label', `${g.enlargeLabel} ${project.title}`);
     expect(screen.getByRole('button', { name: `${g.enlargeLabel} ${project.title}` })).toBe(
       inline.expand,
@@ -1302,8 +1377,10 @@ export const SingleImage = {
     expect(lb.counter).toHaveTextContent('1 / 1');
     expect(lb.image).toHaveAttribute(
       'src',
-      directusAssetUrl(project.images[0]!.id, { width: 1600 }),
+      directusAssetUrl(projectImage.id, { width: frameWidth }),
     );
+    expect(lb.image).toHaveAttribute('width', String(frameWidth));
+    expect(lb.image).toHaveAttribute('height', String(scaledHeight(projectImage, frameWidth)));
     expect(lb.image).toHaveAttribute('alt', `${g.screenshotAlt} ${project.title}`);
     const srcBefore = lb.image.getAttribute('src');
 
@@ -1630,6 +1707,8 @@ export const GalleryPortuguese = {
       'src',
       directusAssetUrl(project.images[0]!.id, { width: 1600 }),
     );
+    expect(lb.image).toHaveAttribute('width', '1600');
+    expect(lb.image).toHaveAttribute('height', String(scaledHeight(project.images[0]!, 1600)));
     expect(
       within(lb.dialog).getByRole('img', { name: 'Captura de tela de Website Planenrac' }),
     ).toBe(lb.image);
@@ -1671,13 +1750,18 @@ export const GalleryMobileFrame = {
     const project = enProjects.find((entry) => entry.id === 3)!;
     expect(project.imagesFrame, 'Alexandre Martins uses mobile screenshots').toBe('mobile');
     const first = project.images[0]!;
+    const frameWidth = frameWidthFor(project);
+    expect(frameWidth).toBe(MOBILE_FRAME_WIDTH);
     const linkedInline = inlineGallery(project);
 
     await switchProject(project);
     expect(linkedInline.panel).toHaveClass('is-open');
-    expect(linkedInline.image).toHaveAttribute('src', directusAssetUrl(first.id, { width: 720 }));
-    expect(linkedInline.image).toHaveAttribute('width', String(first.width));
-    expect(linkedInline.image).toHaveAttribute('height', String(first.height));
+    expect(linkedInline.image).toHaveAttribute(
+      'src',
+      directusAssetUrl(first.id, { width: frameWidth }),
+    );
+    expect(linkedInline.image).toHaveAttribute('width', String(frameWidth));
+    expect(linkedInline.image).toHaveAttribute('height', String(scaledHeight(first, frameWidth)));
     expect(linkedInline.image).toHaveAttribute('alt', `Screenshot of ${project.title}`);
     expect(
       linkedInline.image.classList.contains('gallery-image--mobile'),
@@ -1695,9 +1779,9 @@ export const GalleryMobileFrame = {
     expect(lb.dialog.open, 'mobile-frame lightbox opens').toBe(true);
     await settleLayout();
     expect(screen.getByRole('dialog', { name: project.title })).toBe(lb.dialog);
-    expect(lb.image).toHaveAttribute('src', directusAssetUrl(first.id, { width: 720 }));
-    expect(lb.image).toHaveAttribute('width', String(first.width));
-    expect(lb.image).toHaveAttribute('height', String(first.height));
+    expect(lb.image).toHaveAttribute('src', directusAssetUrl(first.id, { width: frameWidth }));
+    expect(lb.image).toHaveAttribute('width', String(frameWidth));
+    expect(lb.image).toHaveAttribute('height', String(scaledHeight(first, frameWidth)));
     expect(lb.image).toHaveAttribute('alt', `Screenshot of ${project.title}`);
     expect(
       lb.image.classList.contains('lightbox-image--mobile'),
@@ -1807,6 +1891,8 @@ export const GalleryDark = {
       'src',
       directusAssetUrl(project.images[0]!.id, { width: 1600 }),
     );
+    expect(lb.image).toHaveAttribute('width', '1600');
+    expect(lb.image).toHaveAttribute('height', String(scaledHeight(project.images[0]!, 1600)));
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expectVisibleInViewport(lb.close);
     expectNoHorizontalOverflow();
