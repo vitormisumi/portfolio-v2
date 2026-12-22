@@ -10,6 +10,7 @@ import { expect, screen, userEvent, waitFor } from 'storybook/test';
 import Work from './Work.astro';
 import {
   darkGlobals,
+  desktopGlobals,
   expectDarkTheme,
   expectGridColumns,
   expectNoHorizontalOverflow,
@@ -235,6 +236,16 @@ const singleImageProjects: WorkProject[] = [
 
 const noCategoryProjects: WorkProject[] = [
   {
+    id: 12,
+    title: 'Featured Project',
+    description: 'Project row with a category label.',
+    category: 'Web app',
+    period: 'Feb — Jul 2026',
+    year: '2026',
+    images: [],
+    imagesFrame: 'desktop',
+  },
+  {
     id: 10,
     title: 'No Category Project',
     description: 'Project row without a category label.',
@@ -369,28 +380,99 @@ export const Fallback = {
   args: { lang: 'en' as Lang, projects: fallbackProjects },
 };
 
+function expectNoCategoryWork() {
+  const section = screen.getByRole('region', { name: content.en.work.title });
+  const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row'));
+  expect(rows).toHaveLength(noCategoryProjects.length);
+  const categories = Array.from(section.querySelectorAll<HTMLElement>('.work-category'));
+  expect(categories.map((category) => category.textContent)).toEqual(
+    noCategoryProjects
+      .filter((project) => project.category.length > 0)
+      .map((project) => project.category),
+  );
+  expect(noCategoryProjects.some((project) => project.category.length === 0)).toBe(true);
+  noCategoryProjects.forEach((project, i) => {
+    const category = rows[i]!.querySelector('.work-category');
+    if (project.category) {
+      expect(category).not.toBeNull();
+      expect(category).toHaveTextContent(project.category);
+    } else {
+      expect(category).toBeNull();
+    }
+  });
+  expect(section.querySelector('.section-range')).toHaveTextContent('2026');
+}
+
+function expectCategoryRowsAligned(viewport: 'mobile' | 'tablet' | 'desktop') {
+  const section = screen.getByRole('region', { name: content.en.work.title });
+  const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row')).filter(
+    (row) => !row.classList.contains('featured'),
+  );
+  const categorized = rows.find((row) => row.querySelector('.work-category'));
+  const uncategorized = rows.find((row) => !row.querySelector('.work-category'));
+  if (!categorized || !uncategorized) {
+    throw new Error('NoCategory story needs categorized and uncategorized work rows');
+  }
+
+  const expectedColumns = [
+    { selector: '.work-year', column: viewport === 'mobile' ? '3' : '4' },
+    { selector: '.work-arrow', column: viewport === 'mobile' ? '4' : '5' },
+  ];
+
+  for (const { selector, column } of expectedColumns) {
+    const expected = categorized.querySelector<HTMLElement>(selector);
+    const actual = uncategorized.querySelector<HTMLElement>(selector);
+    if (!expected || !actual) {
+      throw new Error(`NoCategory story is missing ${selector}`);
+    }
+    expect(
+      getComputedStyle(expected).gridColumnStart,
+      `categorized row ${selector} grid column`,
+    ).toBe(column);
+    expect(
+      getComputedStyle(actual).gridColumnStart,
+      `no-category row ${selector} grid column`,
+    ).toBe(column);
+
+    const relativeLeft = (row: HTMLElement, element: HTMLElement) =>
+      element.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    expect(
+      Math.abs(relativeLeft(uncategorized, actual) - relativeLeft(categorized, expected)),
+      `no-category row ${selector} aligns with categorized row`,
+    ).toBeLessThanOrEqual(1);
+  }
+}
+
 export const NoCategory = {
   args: { lang: 'en' as Lang, projects: noCategoryProjects },
+  globals: desktopGlobals,
   play: async () => {
-    const section = screen.getByRole('region', { name: content.en.work.title });
-    const rows = Array.from(section.querySelectorAll<HTMLElement>('.work-row'));
-    expect(rows).toHaveLength(noCategoryProjects.length);
-    const categories = Array.from(section.querySelectorAll<HTMLElement>('.work-category'));
-    expect(categories.map((category) => category.textContent)).toEqual(
-      noCategoryProjects
-        .filter((project) => project.category.length > 0)
-        .map((project) => project.category),
-    );
-    noCategoryProjects.forEach((project, i) => {
-      const category = rows[i]!.querySelector('.work-category');
-      if (project.category) {
-        expect(category).not.toBeNull();
-        expect(category).toHaveTextContent(project.category);
-      } else {
-        expect(category).toBeNull();
-      }
-    });
-    expect(section.querySelector('.section-range')).toHaveTextContent('2026');
+    await settleLayout();
+    expectViewport('desktop');
+    expectNoCategoryWork();
+    expectCategoryRowsAligned('desktop');
+  },
+};
+
+export const NoCategoryTablet = {
+  args: { lang: 'en' as Lang, projects: noCategoryProjects },
+  globals: tabletGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('tablet');
+    expectNoCategoryWork();
+    expectCategoryRowsAligned('tablet');
+  },
+};
+
+export const NoCategoryMobile = {
+  args: { lang: 'en' as Lang, projects: noCategoryProjects },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    expectNoCategoryWork();
+    expectCategoryRowsAligned('mobile');
   },
 };
 
