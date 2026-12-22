@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Hero from '../../../components/Hero.astro';
+import Ticker from '../../../components/Ticker.astro';
+import Work from '../../../components/Work.astro';
+import Services from '../../../components/Services.astro';
+import About from '../../../components/About.astro';
+import Contact from '../../../components/Contact.astro';
+import { content } from '../../../content/site';
+import { fetchProjects } from '../../../content/directus';
+import { fontMockups, getFontMockup } from '../../../content/fonts';
+import '../../../styles/font-mockups.css';
+
+export function getStaticPaths() {
+  return fontMockups.map((font) => ({ params: { font: font.id } }));
+}
+
+const rawFont = Astro.params.font;
+const fontMockup = rawFont ? getFontMockup(rawFont) : undefined;
+if (!fontMockup) {
+  return new Response('Not found', { status: 404 });
+}
+
+const lang = 'en' as const;
+const t = content[lang];
+const projects = await fetchProjects(lang);
+const title = `${fontMockup.name} — Font mockup — Vitor Misumi`;
+const description = `Font mockup of the Vitor Misumi portfolio set in ${fontMockup.name}. ${t.meta.description}`;
+---
+
+<BaseLayout lang={lang} title={title} description={description} fontMockup={fontMockup}>
+  <Hero lang={lang} />
+  <Ticker lang={lang} />
+  <Work lang={lang} projects={projects} />
+  <Services lang={lang} />
+  <About lang={lang} />
+  <Contact lang={lang} />
+</BaseLayout>

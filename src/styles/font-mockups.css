@@ -1,0 +1,92 @@
+/* ==========================================================================
+   Font mockups — switcher bar (and mockup-only page styles)
+   Imported by mockup routes and the FontMockupBar stories so real pages do
+   not load or depend on mockup layout rules.
+   ========================================================================== */
+
+.font-mockup-bar {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.font-mockup-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-block: 0.6rem;
+}
+
+.font-mockup-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.font-mockup-label {
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.font-mockup-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.font-mockup-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.font-mockup-list li {
+  min-width: 0;
+}
+
+.font-mockup-list a {
+  display: inline-block;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.font-mockup-list a:hover,
+.font-mockup-list a:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.25em;
+}
+
+.font-mockup-list a[aria-current='page'] {
+  color: var(--accent);
+}
+
+.font-mockup-all {
+  margin-left: auto;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.font-mockup-all:hover,
+.font-mockup-all:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+@media (max-width: 759.98px) {
+  .font-mockup-all {
+    margin-left: 0;
+  }
+}
