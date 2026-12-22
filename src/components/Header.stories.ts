@@ -1,4 +1,4 @@
-import type { Lang } from '../content/site';
+import type { Lang, SiteContent } from '../content/site';
 import { content } from '../content/site';
 import { MODES, PALETTES, type ThemePalette } from '../scripts/theme';
 import { expect, screen, userEvent, within } from 'storybook/test';
@@ -118,6 +118,49 @@ function mockPrefersColorScheme(): void {
   };
 }
 
+let restoreDesktopQuery: (() => void) | undefined;
+let setDesktopMatches: ((matches: boolean) => void) | undefined;
+
+function mockDesktopQuery(): void {
+  const originalMatchMedia = window.matchMedia.bind(window);
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  let matches = false;
+  const media = {
+    get matches() {
+      return matches;
+    },
+    media: '(min-width: 760px)',
+    onchange: null,
+    addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      if (typeof listener === 'function') {
+        listeners.add(listener as (event: MediaQueryListEvent) => void);
+      }
+    },
+    removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      if (typeof listener === 'function') {
+        listeners.delete(listener as (event: MediaQueryListEvent) => void);
+      }
+    },
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => true,
+  } as unknown as MediaQueryList;
+  window.matchMedia = ((query: string) =>
+    query === '(min-width: 760px)' ? media : originalMatchMedia(query)) as typeof window.matchMedia;
+  setDesktopMatches = (next) => {
+    matches = next;
+    const event = { matches: next, media: media.media } as MediaQueryListEvent;
+    for (const listener of listeners) {
+      listener(event);
+    }
+  };
+  restoreDesktopQuery = () => {
+    window.matchMedia = originalMatchMedia;
+    setDesktopMatches = undefined;
+    restoreDesktopQuery = undefined;
+  };
+}
+
 const meta = {
   title: 'Components/Header',
   component: Header,
@@ -160,6 +203,87 @@ function headerParts() {
   const nav = within(header).getByRole('navigation', { name: t.nav.navLabel });
   const links = within(nav).getAllByRole('link');
   return { t, header, inner, brand, nav, links, tools, trigger, panel };
+}
+
+function mobileMenuParts() {
+  const header = screen.getByRole('banner');
+  const inner = header.querySelector<HTMLElement>('.site-header-inner');
+  const menu = header.querySelector<HTMLElement>('.site-menu');
+  const toggle = header.querySelector<HTMLButtonElement>('.menu-toggle');
+  const trigger = header.querySelector<HTMLButtonElement>('.theme-trigger');
+  const panel = header.querySelector<HTMLElement>('.theme-panel');
+  const brand = header.querySelector<HTMLAnchorElement>('.brand');
+  const nav = header.querySelector<HTMLElement>('.site-nav');
+  if (!inner || !menu || !toggle || !trigger || !panel || !brand || !nav) {
+    throw new Error('Header is missing its mobile layout elements');
+  }
+  const navLinks = Array.from(nav.querySelectorAll<HTMLAnchorElement>('a'));
+  const langLinks = Array.from(menu.querySelectorAll<HTMLAnchorElement>('.lang-switch a'));
+  return { header, inner, menu, toggle, trigger, panel, brand, nav, navLinks, langLinks };
+}
+
+function expectSquareTarget(element: HTMLElement, label: string): DOMRect {
+  const rect = element.getBoundingClientRect();
+  expect(Math.abs(rect.width - 44), `${label} is 44px wide`).toBeLessThanOrEqual(1);
+  expect(Math.abs(rect.height - 44), `${label} is 44px tall`).toBeLessThanOrEqual(1);
+  return rect;
+}
+
+function expectMenuState(open: boolean): void {
+  const { header, menu, toggle } = mobileMenuParts();
+  expect(toggle, 'menu toggle aria-expanded').toHaveAttribute('aria-expanded', String(open));
+  if (open) {
+    expect(header, 'header has the open menu class').toHaveClass('is-menu-open');
+    expectVisible(menu);
+  } else {
+    expect(header, 'header has no open menu class').not.toHaveClass('is-menu-open');
+    expect(getComputedStyle(menu).display, 'closed menu display').toBe('none');
+    expect(menu.getClientRects().length, 'closed menu has no layout boxes').toBe(0);
+  }
+}
+
+function expectMobileMenuOpenLayout(t: SiteContent): void {
+  const { header, menu, toggle, navLinks, langLinks } = mobileMenuParts();
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(header).toHaveClass('is-menu-open');
+  expectVisible(menu);
+  expectVisibleInViewport(menu);
+
+  expect(navLinks.map((link) => link.textContent?.trim())).toEqual([
+    t.nav.work,
+    t.nav.services,
+    t.nav.about,
+    t.nav.contact,
+  ]);
+  for (const link of navLinks) {
+    expectVisible(link);
+    expectVisibleInViewport(link);
+    const rect = link.getBoundingClientRect();
+    expect(
+      rect.height,
+      `menu link ${link.textContent?.trim()} row height is at least 48px`,
+    ).toBeGreaterThanOrEqual(48 - 1);
+  }
+
+  expect(langLinks.map((link) => link.textContent?.trim())).toEqual(['EN', 'PT']);
+  for (const link of langLinks) {
+    expectVisibleInViewport(link);
+    expectSquareTarget(link, `language link ${link.textContent?.trim()}`);
+  }
+
+  const headerRect = header.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  expect(menuRect.top, 'menu panel opens below the header row').toBeGreaterThanOrEqual(
+    headerRect.bottom - 1,
+  );
+  expect(menuRect.left, 'menu panel left edge fits viewport').toBeGreaterThanOrEqual(-1);
+  expect(menuRect.right, 'menu panel right edge fits viewport').toBeLessThanOrEqual(
+    window.innerWidth + 1,
+  );
+  expect(menuRect.bottom, 'menu panel bottom edge fits viewport').toBeLessThanOrEqual(
+    window.innerHeight + 1,
+  );
+  expectNoHorizontalOverflow();
 }
 
 function radio(panel: HTMLElement, name: string, value: string): HTMLInputElement {
@@ -376,62 +500,186 @@ export const Mobile = {
   play: async () => {
     await settleLayout();
     expectViewport('mobile');
+    await waitForComponentScripts();
     expectNoHorizontalOverflow();
 
-    const { t, header, inner, brand, nav, links, tools } = headerParts();
+    const t = content.en;
+    const { header, inner, menu, toggle, trigger, brand, navLinks } = mobileMenuParts();
 
     expectVisibleInViewport(header);
     expectVisibleInViewport(brand);
-    expectVisibleInViewport(tools);
-    expectVisibleInViewport(nav);
-    expect(links.map((link) => link.textContent)).toEqual([
+    expectVisibleInViewport(trigger);
+    expectVisibleInViewport(toggle);
+
+    expect(getComputedStyle(inner).flexWrap, 'mobile header stays on one row').toBe('nowrap');
+    const innerRect = inner.getBoundingClientRect();
+    expect(innerRect.height, 'mobile header row height fits 44px controls').toBeGreaterThanOrEqual(
+      44,
+    );
+    const headerRect = header.getBoundingClientRect();
+    expect(
+      Math.abs(headerRect.height - 56),
+      'mobile header height is about 56px',
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(innerRect.height - 56),
+      'mobile header row height is about 56px',
+    ).toBeLessThanOrEqual(2);
+
+    const brandRect = brand.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+    const toggleRect = toggle.getBoundingClientRect();
+    const centers = [brandRect, triggerRect, toggleRect].map((rect) => rect.top + rect.height / 2);
+    const spread = Math.max(...centers) - Math.min(...centers);
+    expect(spread, 'brand, theme trigger and menu toggle share the top row').toBeLessThanOrEqual(2);
+    expect(triggerRect.left, 'theme trigger sits after brand').toBeGreaterThanOrEqual(
+      brandRect.right - 1,
+    );
+    expect(toggleRect.left, 'menu toggle sits after theme trigger').toBeGreaterThanOrEqual(
+      triggerRect.right - 1,
+    );
+    expect(toggleRect.right, 'menu toggle stays inside the viewport').toBeLessThanOrEqual(
+      window.innerWidth + 1,
+    );
+
+    expectSquareTarget(trigger, 'mobile theme trigger');
+    expectSquareTarget(toggle, 'mobile menu toggle');
+    expect(
+      getComputedStyle(trigger).borderRadius,
+      'mobile theme trigger border radius is 2px',
+    ).toBe('2px');
+    expect(
+      getComputedStyle(trigger).borderRadius,
+      'mobile theme trigger matches the menu toggle border radius',
+    ).toBe(getComputedStyle(toggle).borderRadius);
+
+    expect(toggle).toHaveAttribute('aria-label', t.nav.menu);
+    expect(toggle).toHaveAttribute('aria-controls', menu.id);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(header).not.toHaveClass('is-menu-open');
+    expect(getComputedStyle(menu).display, 'mobile menu is closed by default').toBe('none');
+    expect(menu.getClientRects().length, 'closed mobile menu has no layout boxes').toBe(0);
+
+    expect(navLinks.map((link) => link.textContent?.trim())).toEqual([
       t.nav.work,
       t.nav.services,
       t.nav.about,
       t.nav.contact,
     ]);
-    for (const link of links) {
-      expectVisible(link);
-    }
-    expectVisibleInViewport(links[0]);
-
-    expect(getComputedStyle(inner).flexWrap, 'mobile header wraps rows').toBe('wrap');
-
-    const brandRect = brand.getBoundingClientRect();
-    const toolsRect = tools.getBoundingClientRect();
-    const navRect = nav.getBoundingClientRect();
-    const brandCenter = brandRect.top + brandRect.height / 2;
-    const toolsCenter = toolsRect.top + toolsRect.height / 2;
-    expect(
-      Math.abs(brandCenter - toolsCenter),
-      'brand and tools share the top row',
-    ).toBeLessThanOrEqual(2);
-    expect(navRect.top, 'nav wraps below brand and tools').toBeGreaterThanOrEqual(
-      Math.max(brandRect.bottom, toolsRect.bottom) - 1,
-    );
-
-    const innerRect = inner.getBoundingClientRect();
-    expect(navRect.left, 'nav stays inside header content').toBeGreaterThanOrEqual(
-      innerRect.left - 1,
-    );
-    expect(navRect.right, 'nav stays inside header content').toBeLessThanOrEqual(
-      innerRect.right + 1,
-    );
-
-    const navStyle = getComputedStyle(nav);
-    expect(navStyle.flexWrap, 'nav keeps links on one scrollable line').toBe('nowrap');
-    expect(['auto', 'scroll'], 'nav can scroll horizontally when needed').toContain(
-      navStyle.overflowX,
-    );
-
-    if (nav.scrollWidth > nav.clientWidth + 1) {
-      const previous = nav.scrollLeft;
-      nav.scrollLeft = nav.scrollWidth;
-      expect(nav.scrollLeft, 'overflowing nav can scroll to its end').toBeGreaterThan(0);
-      nav.scrollLeft = previous;
-    }
+    expect(menu.querySelectorAll('.site-nav a')).toHaveLength(4);
+    expect(menu.querySelectorAll('.lang-switch a')).toHaveLength(2);
 
     expectNoHorizontalOverflow();
+  },
+};
+
+export const MobileMenuOpen = {
+  args: { lang: 'en' as Lang },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    await waitForComponentScripts();
+    expectNoHorizontalOverflow();
+
+    const t = content.en;
+    const { toggle, trigger, panel, navLinks } = mobileMenuParts();
+
+    await userEvent.click(toggle);
+    expect(document.activeElement, 'opening the menu keeps focus on the toggle').toBe(toggle);
+    expectMenuState(true);
+    expectMobileMenuOpenLayout(t);
+
+    await userEvent.tab();
+    expect(document.activeElement, 'Tab from the toggle reaches the first menu link').toBe(
+      navLinks[0],
+    );
+
+    // Anchor navigation would leave the test page; prevent it while keeping the click.
+    navLinks[0].addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await userEvent.click(navLinks[0]);
+    expectMenuState(false);
+
+    await userEvent.click(toggle);
+    expectMenuState(true);
+    navLinks[0].focus();
+    await userEvent.keyboard('{Escape}');
+    expectMenuState(false);
+    expect(document.activeElement, 'Escape returns focus to the menu toggle').toBe(toggle);
+
+    await userEvent.click(toggle);
+    expectMenuState(true);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expectMenuState(false);
+
+    await userEvent.click(toggle);
+    expectMenuState(true);
+    await userEvent.click(toggle);
+    expectMenuState(false);
+
+    await userEvent.click(toggle);
+    expectMenuState(true);
+    await userEvent.click(trigger);
+    expectMenuState(false);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).not.toHaveAttribute('hidden');
+    expectVisible(panel);
+
+    await userEvent.click(toggle);
+    expectMenuState(true);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).toHaveAttribute('hidden');
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const MobileMenuBreakpointReset = {
+  args: { lang: 'en' as Lang },
+  globals: mobileGlobals,
+  beforeEach: () => {
+    mockDesktopQuery();
+  },
+  afterEach: () => {
+    restoreDesktopQuery?.();
+  },
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    await waitForComponentScripts();
+
+    const { toggle } = mobileMenuParts();
+    await userEvent.click(toggle);
+    expectMenuState(true);
+
+    if (!setDesktopMatches) {
+      throw new Error('matchMedia mock was not installed');
+    }
+    setDesktopMatches(true);
+    expectMenuState(false);
+
+    setDesktopMatches(false);
+    expectMenuState(false);
+  },
+};
+
+export const MobileMenuOpenPtBr = {
+  args: { lang: 'pt' as Lang },
+  globals: mobileGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('mobile');
+    await waitForComponentScripts();
+    expectNoHorizontalOverflow();
+
+    const t = content.pt;
+    const { toggle, trigger } = mobileMenuParts();
+    expectSquareTarget(trigger, 'pt-BR mobile theme trigger');
+    expectSquareTarget(toggle, 'pt-BR mobile menu toggle');
+    expect(toggle).toHaveAttribute('aria-label', t.nav.menu);
+
+    await userEvent.click(toggle);
+    expectMenuState(true);
+    expectMobileMenuOpenLayout(t);
   },
 };
 
@@ -493,6 +741,10 @@ export const DefaultOpen = {
     expect(icon).toHaveAttribute('aria-hidden', 'true');
     expect(icon).toHaveAttribute('focusable', 'false');
     expectTriggerGeometry(trigger);
+    expect(
+      getComputedStyle(trigger).borderRadius,
+      'desktop theme trigger border radius is 2px',
+    ).toBe('2px');
 
     const groups = Array.from(panel.querySelectorAll<HTMLFieldSetElement>('fieldset.theme-group'));
     expect(groups, 'mode and color scheme fieldsets').toHaveLength(2);
@@ -804,13 +1056,17 @@ export const MobileThemePanel = {
     expectNoHorizontalOverflow();
     await waitForComponentScripts();
 
-    const { trigger, panel } = headerParts();
+    const { menu, toggle, trigger, panel } = mobileMenuParts();
     expect(panel).toHaveAttribute('hidden');
-    expectTriggerGeometry(trigger);
+    expectSquareTarget(trigger, 'mobile theme trigger');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(getComputedStyle(menu).display, 'mobile menu stays closed').toBe('none');
 
     await userEvent.click(trigger);
     expect(panel).not.toHaveAttribute('hidden');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(getComputedStyle(menu).display, 'mobile menu stays closed with theme open').toBe('none');
     expectVisible(panel);
     expectVisibleInViewport(panel);
     const panelRect = expectPanelWithinViewport(panel);
@@ -821,6 +1077,14 @@ export const MobileThemePanel = {
     expect(panelRect.width, 'mobile panel stays bounded to viewport width').toBeLessThanOrEqual(
       window.innerWidth,
     );
+    for (const option of Array.from(
+      panel.querySelectorAll<HTMLElement>('.theme-mode-option, .theme-scheme-option'),
+    )) {
+      expect(
+        option.getBoundingClientRect().height,
+        'mobile theme option row is at least 44px tall',
+      ).toBeGreaterThanOrEqual(43.5);
+    }
     expectNoHorizontalOverflow();
   },
 };
@@ -835,19 +1099,29 @@ export const MobileThemePanelPtBr = {
     await waitForComponentScripts();
 
     const t = content.pt;
-    const header = screen.getByRole('banner');
-    const trigger = header.querySelector<HTMLButtonElement>('.theme-trigger');
-    const panel = header.querySelector<HTMLElement>('.theme-panel');
-    if (!trigger || !panel) {
-      throw new Error('Header is missing its theme picker elements');
-    }
+    const { menu, toggle, trigger, panel } = mobileMenuParts();
     expect(panel).toHaveAttribute('hidden');
+    expectSquareTarget(trigger, 'pt-BR mobile theme trigger');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(getComputedStyle(menu).display, 'pt-BR mobile menu stays closed').toBe('none');
 
     await userEvent.click(trigger);
     expect(panel).not.toHaveAttribute('hidden');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(getComputedStyle(menu).display, 'pt-BR mobile menu stays closed with theme open').toBe(
+      'none',
+    );
     expectVisible(panel);
     expectVisibleInViewport(panel);
+    for (const option of Array.from(
+      panel.querySelectorAll<HTMLElement>('.theme-mode-option, .theme-scheme-option'),
+    )) {
+      expect(
+        option.getBoundingClientRect().height,
+        'pt-BR mobile theme option row is at least 44px tall',
+      ).toBeGreaterThanOrEqual(43.5);
+    }
     const panelRect = expectPanelWithinViewport(panel);
     expect(
       panelRect.width,

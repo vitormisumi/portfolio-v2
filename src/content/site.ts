@@ -22,6 +22,7 @@ export interface SiteContent {
     skip: string;
     langLabel: string;
     navLabel: string;
+    menu: string;
   };
   theme: {
     label: string;
@@ -134,6 +135,7 @@ export const content: Record<Lang, SiteContent> = {
       skip: 'Skip to content',
       langLabel: 'Language',
       navLabel: 'Main navigation',
+      menu: 'Menu',
     },
     theme: {
       label: 'Theme',
@@ -272,6 +274,7 @@ export const content: Record<Lang, SiteContent> = {
       skip: 'Pular para o conteúdo',
       langLabel: 'Idioma',
       navLabel: 'Navegação principal',
+      menu: 'Menu',
     },
     theme: {
       label: 'Tema',
