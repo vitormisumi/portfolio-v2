@@ -58,6 +58,9 @@ export interface SiteContent {
     lead: string;
     ctaPrimary: string;
     ctaSecondary: string;
+    workPreview: {
+      label: string;
+    };
   };
   terminal: {
     path: string;
@@ -212,6 +215,9 @@ export const content: Record<Lang, SiteContent> = {
       lead: 'Built for small businesses. From first sketch to launch.',
       ctaPrimary: 'Start a project ↓',
       ctaSecondary: 'See recent work',
+      workPreview: {
+        label: 'Recent work',
+      },
     },
     terminal: {
       path: '~/studio',
@@ -441,6 +447,9 @@ export const content: Record<Lang, SiteContent> = {
       lead: 'Feitos para pequenos negócios. Do primeiro rascunho ao lançamento.',
       ctaPrimary: 'Iniciar um projeto ↓',
       ctaSecondary: 'Ver trabalhos recentes',
+      workPreview: {
+        label: 'Trabalhos recentes',
+      },
     },
     terminal: {
       path: '~/studio',

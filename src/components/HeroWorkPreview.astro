@@ -1,0 +1,154 @@
+---
+import { Image, getImage } from 'astro:assets';
+import {
+  directusAssetUrl,
+  type ImagesFrame,
+  type ProjectImage,
+  type WorkProject,
+} from '../content/directus';
+import { content, type Lang } from '../content/site';
+
+interface Props {
+  lang: Lang;
+  projects: WorkProject[];
+}
+
+interface ImageLayout {
+  width: number;
+  widths: number[];
+  sizes: string;
+}
+
+interface ImageVariant {
+  src: string;
+  srcset: string;
+  sizes: string;
+  width: number;
+  height: number;
+}
+
+interface PreviewFigure {
+  project: WorkProject;
+  image: ProjectImage;
+  layout: ImageLayout;
+  variant: ImageVariant;
+}
+
+const MAIN_LAYOUTS: Record<ImagesFrame, ImageLayout> = {
+  desktop: {
+    width: 1280,
+    widths: [480, 720, 960, 1280],
+    sizes: '(min-width: 960px) 520px, 100vw',
+  },
+  mobile: {
+    width: 720,
+    widths: [360, 540, 720],
+    sizes: '(min-width: 960px) 300px, 60vw',
+  },
+};
+
+const THUMB_LAYOUT: ImageLayout = {
+  width: 480,
+  widths: [240, 360, 480],
+  sizes: '(min-width: 960px) 220px, 42vw',
+};
+
+const { lang, projects } = Astro.props;
+const t = content[lang];
+const previewLabel = t.hero.workPreview.label;
+const screenshotAlt = t.work.gallery.screenshotAlt;
+
+const selected = projects.filter((project) => project.images.length > 0).slice(0, 3);
+
+function scaledHeight(image: ProjectImage, width: number): number {
+  return Math.round((width * image.height) / image.width);
+}
+
+async function createImageVariant(
+  src: string,
+  layout: ImageLayout,
+  height: number,
+): Promise<ImageVariant> {
+  const result = await getImage({
+    src,
+    width: layout.width,
+    height,
+    widths: layout.widths,
+    sizes: layout.sizes,
+  });
+  const hasSrcset = result.srcSet.values.length > 0;
+  return {
+    src: result.src,
+    srcset: hasSrcset ? result.srcSet.attribute : '',
+    sizes: hasSrcset ? layout.sizes : '',
+    width: layout.width,
+    height,
+  };
+}
+
+async function createFigure(project: WorkProject, layout: ImageLayout): Promise<PreviewFigure> {
+  const image = project.images[0]!;
+  const height = scaledHeight(image, layout.width);
+  const variant = await createImageVariant(
+    directusAssetUrl(image.id, { width: layout.width }),
+    layout,
+    height,
+  );
+  return { project, image, layout, variant };
+}
+
+const figures = await Promise.all(
+  selected.map((project, index) =>
+    createFigure(project, index === 0 ? MAIN_LAYOUTS[project.imagesFrame] : THUMB_LAYOUT),
+  ),
+);
+const main = figures[0];
+const thumbs = figures.slice(1);
+const mainMeta = main ? [main.project.category, main.project.year].filter(Boolean).join(' · ') : '';
+---
+
+{main && (
+  <aside class="hero-work-preview" aria-label={previewLabel}>
+    <p class="hero-work-label">{previewLabel}</p>
+    <figure class="hero-work-main">
+      <Image
+        class="hero-work-main-image"
+        src={directusAssetUrl(main.image.id, { width: main.layout.width })}
+        alt={`${screenshotAlt} ${main.project.title}`}
+        width={main.variant.width}
+        height={main.variant.height}
+        widths={main.layout.widths}
+        sizes={main.variant.srcset ? main.layout.sizes : undefined}
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
+      <figcaption class="hero-work-caption hero-work-main-caption">
+        <span class="hero-work-main-title">{main.project.title}</span>
+        {mainMeta && <span class="hero-work-main-meta">{mainMeta}</span>}
+      </figcaption>
+    </figure>
+    {thumbs.length > 0 && (
+      <div class="hero-work-thumbs">
+        {thumbs.map((thumb) => (
+          <figure class="hero-work-thumb">
+            <Image
+              class="hero-work-thumb-image"
+              src={directusAssetUrl(thumb.image.id, { width: thumb.layout.width })}
+              alt={`${screenshotAlt} ${thumb.project.title}`}
+              width={thumb.variant.width}
+              height={thumb.variant.height}
+              widths={thumb.layout.widths}
+              sizes={thumb.variant.srcset ? thumb.layout.sizes : undefined}
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption class="hero-work-caption hero-work-thumb-caption">
+              {thumb.project.title}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    )}
+  </aside>
+)}
