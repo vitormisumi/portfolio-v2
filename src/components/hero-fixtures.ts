@@ -216,3 +216,31 @@ export const heroEmptyCategoryProjects: WorkProject[] = [
     imagesFrame: 'desktop',
   },
 ];
+
+const erpProject = heroWorkProjects.find((project) => project.id === 9)!;
+const mariaBonitaProject = heroWorkProjects.find((project) => project.id === 7)!;
+const alexandreProject = heroWorkProjects.find((project) => project.id === 3)!;
+
+export const heroMobileMainProjects: WorkProject[] = [
+  alexandreProject,
+  erpProject,
+  mariaBonitaProject,
+];
+
+export const heroSingleImageProjects: WorkProject[] = [
+  {
+    ...erpProject,
+    images: [erpImages[0]!],
+  },
+];
+
+export const heroTwoImageProjects: WorkProject[] = [
+  {
+    ...erpProject,
+    images: [erpImages[0]!],
+  },
+  {
+    ...mariaBonitaProject,
+    images: [mariaBonitaImages[0]!],
+  },
+];

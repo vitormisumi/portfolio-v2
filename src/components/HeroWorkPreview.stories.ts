@@ -5,8 +5,11 @@ import { expect, screen, within } from 'storybook/test';
 import HeroWorkPreview from './HeroWorkPreview.astro';
 import {
   heroEmptyCategoryProjects,
+  heroMobileMainProjects,
   heroNoImageProjects,
   heroPtProjects,
+  heroSingleImageProjects,
+  heroTwoImageProjects,
   heroWorkProjects,
 } from './hero-fixtures';
 import {
@@ -34,6 +37,15 @@ const meta = {
 };
 
 export default meta;
+
+const MAIN_SIZES = {
+  desktop: '(min-width: 960px) 520px, 100vw',
+  mobile: '(min-width: 960px) 300px, min(60vw, 300px)',
+};
+const THUMB_SIZES = '(min-width: 960px) 240px, (min-width: 600px) 340px, 46vw';
+
+const heroColumnDecorator = (Story: () => string) =>
+  `<div style="width: min(100%, 520px); margin-inline: auto;">${Story()}</div>`;
 
 function imageProjects(projects: WorkProject[]): WorkProject[] {
   return projects.filter((project) => project.images.length > 0).slice(0, 3);
@@ -79,6 +91,8 @@ function expectPreview(
   expectVisibleInViewport(main);
   expectVisibleInViewport(mainImage);
   expect(mainImage).toHaveAttribute('alt', `${t.work.gallery.screenshotAlt} ${mainProject.title}`);
+  expect(mainImage).toHaveAttribute('sizes', MAIN_SIZES.desktop);
+  expect(mainImage).not.toHaveClass('hero-work-main-image--mobile');
   expect(mainTitle).toHaveTextContent(mainProject.title);
   expect(mainMeta).toHaveTextContent(
     [mainProject.category, mainProject.year].filter(Boolean).join(' · '),
@@ -95,6 +109,8 @@ function expectPreview(
     }
     expectVisibleInViewport(image);
     expect(image).toHaveAttribute('alt', `${t.work.gallery.screenshotAlt} ${project.title}`);
+    expect(image).toHaveAttribute('sizes', THUMB_SIZES);
+    expect(image).toHaveAttribute('width', '720');
     expect(caption).toHaveTextContent(project.title);
   });
 
@@ -109,6 +125,7 @@ function expectPreview(
 
 export const English = {
   args: { lang: 'en' as Lang, projects: heroWorkProjects },
+  decorators: [heroColumnDecorator],
   play: async () => {
     await settleLayout();
     expectPreview('en', heroWorkProjects, 'desktop');
@@ -117,6 +134,7 @@ export const English = {
 
 export const Portuguese = {
   args: { lang: 'pt' as Lang, projects: heroPtProjects },
+  decorators: [heroColumnDecorator],
   play: async () => {
     await settleLayout();
     expectPreview('pt', heroPtProjects, 'desktop');
@@ -144,6 +162,7 @@ export const Tablet = {
 export const Dark = {
   args: { lang: 'en' as Lang, projects: heroWorkProjects },
   globals: darkGlobals,
+  decorators: [heroColumnDecorator],
   play: async () => {
     await settleLayout();
     expectDarkTheme();
@@ -175,6 +194,7 @@ export const NoImages = {
 
 export const EmptyCategory = {
   args: { lang: 'en' as Lang, projects: heroEmptyCategoryProjects },
+  decorators: [heroColumnDecorator],
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
@@ -189,6 +209,95 @@ export const EmptyCategory = {
     expect(meta!.textContent?.trim()).toBe('2023');
     expect(aside.querySelector('.hero-work-main-title')).toHaveTextContent(mainProject.title);
     expectVisibleInViewport(aside);
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const MobileMain = {
+  args: { lang: 'en' as Lang, projects: heroMobileMainProjects },
+  decorators: [heroColumnDecorator],
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const t = content.en;
+    const mainProject = imageProjects(heroMobileMainProjects)[0]!;
+    expect(mainProject.imagesFrame).toBe('mobile');
+    const { aside, main, mainImage } = previewParts('en');
+
+    expect(mainImage).toHaveClass('hero-work-main-image--mobile');
+    expect(mainImage).toHaveAttribute('sizes', MAIN_SIZES.mobile);
+    expect(mainImage).toHaveAttribute('width', '720');
+    expect(mainImage).toHaveAttribute(
+      'height',
+      String(Math.round((720 * mainProject.images[0]!.height) / mainProject.images[0]!.width)),
+    );
+    expect(mainImage).toHaveAttribute(
+      'alt',
+      `${t.work.gallery.screenshotAlt} ${mainProject.title}`,
+    );
+    expect(
+      getComputedStyle(mainImage).maxWidth,
+      'mobile main image is capped to a 300px column',
+    ).toBe('300px');
+    const rect = mainImage.getBoundingClientRect();
+    expect(rect.width).toBeGreaterThan(0);
+    expect(rect.width, 'mobile main image stays within 300px at desktop').toBeLessThanOrEqual(
+      300.5,
+    );
+    expectVisibleInViewport(main);
+    expectVisibleInViewport(mainImage);
+    expectVisibleInViewport(aside);
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const SingleImage = {
+  args: { lang: 'en' as Lang, projects: heroSingleImageProjects },
+  decorators: [heroColumnDecorator],
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const aside = screen.getByRole('complementary', {
+      name: content.en.hero.workPreview.label,
+    });
+    expect(aside.querySelector('.hero-work-thumbs')).toBeNull();
+    expect(aside.querySelectorAll('.hero-work-thumb')).toHaveLength(0);
+    expect(aside.querySelectorAll('.hero-work-main')).toHaveLength(1);
+    expect(aside.querySelectorAll('img')).toHaveLength(1);
+    const mainImage = aside.querySelector<HTMLImageElement>('.hero-work-main-image');
+    expect(mainImage).not.toBeNull();
+    expect(mainImage).not.toHaveClass('hero-work-main-image--mobile');
+    expect(mainImage).toHaveAttribute('sizes', MAIN_SIZES.desktop);
+    expectVisibleInViewport(aside);
+    expectVisibleInViewport(mainImage!);
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const TwoImages = {
+  args: { lang: 'en' as Lang, projects: heroTwoImageProjects },
+  decorators: [heroColumnDecorator],
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const aside = screen.getByRole('complementary', {
+      name: content.en.hero.workPreview.label,
+    });
+    const thumbsGrid = aside.querySelector<HTMLElement>('.hero-work-thumbs');
+    expect(thumbsGrid).not.toBeNull();
+    expectGridColumns(thumbsGrid!, 2);
+    const thumbs = Array.from(aside.querySelectorAll<HTMLElement>('.hero-work-thumb'));
+    expect(thumbs).toHaveLength(1);
+    const thumbProject = imageProjects(heroTwoImageProjects)[1]!;
+    const caption = thumbs[0]!.querySelector<HTMLElement>('.hero-work-thumb-caption');
+    expect(caption).toHaveTextContent(thumbProject.title);
+    const image = thumbs[0]!.querySelector<HTMLImageElement>('img');
+    expect(image).not.toBeNull();
+    expect(image).toHaveAttribute('sizes', THUMB_SIZES);
+    expect(image).toHaveAttribute('width', '720');
+    expectVisibleInViewport(aside);
+    expectVisibleInViewport(thumbs[0]!);
+    expectVisibleInViewport(image!);
     expectNoHorizontalOverflow();
   },
 };

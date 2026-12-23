@@ -1077,6 +1077,12 @@ button {
   border-radius: 2px;
 }
 
+.hero-work-main-image--mobile {
+  width: 100%;
+  max-width: 300px;
+  margin-inline: auto;
+}
+
 .hero-work-caption {
   line-height: 1.5;
 }

@@ -43,14 +43,14 @@ const MAIN_LAYOUTS: Record<ImagesFrame, ImageLayout> = {
   mobile: {
     width: 720,
     widths: [360, 540, 720],
-    sizes: '(min-width: 960px) 300px, 60vw',
+    sizes: '(min-width: 960px) 300px, min(60vw, 300px)',
   },
 };
 
 const THUMB_LAYOUT: ImageLayout = {
-  width: 480,
-  widths: [240, 360, 480],
-  sizes: '(min-width: 960px) 220px, 42vw',
+  width: 720,
+  widths: [240, 360, 480, 720],
+  sizes: '(min-width: 960px) 240px, (min-width: 600px) 340px, 46vw',
 };
 
 const { lang, projects } = Astro.props;
@@ -112,13 +112,13 @@ const mainMeta = main ? [main.project.category, main.project.year].filter(Boolea
     <p class="hero-work-label">{previewLabel}</p>
     <figure class="hero-work-main">
       <Image
-        class="hero-work-main-image"
+        class={`hero-work-main-image${main.project.imagesFrame === 'mobile' ? ' hero-work-main-image--mobile' : ''}`}
         src={directusAssetUrl(main.image.id, { width: main.layout.width })}
         alt={`${screenshotAlt} ${main.project.title}`}
         width={main.variant.width}
         height={main.variant.height}
         widths={main.layout.widths}
-        sizes={main.variant.srcset ? main.layout.sizes : undefined}
+        sizes={main.layout.sizes}
         loading="eager"
         fetchpriority="high"
         decoding="async"
@@ -139,7 +139,7 @@ const mainMeta = main ? [main.project.category, main.project.year].filter(Boolea
               width={thumb.variant.width}
               height={thumb.variant.height}
               widths={thumb.layout.widths}
-              sizes={thumb.variant.srcset ? thumb.layout.sizes : undefined}
+              sizes={thumb.layout.sizes}
               loading="lazy"
               decoding="async"
             />

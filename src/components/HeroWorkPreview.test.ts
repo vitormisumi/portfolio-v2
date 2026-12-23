@@ -1,4 +1,7 @@
 import { screen, within } from '@testing-library/dom';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { composeStories, renderStory } from '@storybook-astro/framework/testing';
 import { directusAssetUrl, type ImagesFrame, type WorkProject } from '../content/directus';
@@ -6,18 +9,33 @@ import { content, type Lang } from '../content/site';
 import * as stories from './HeroWorkPreview.stories';
 import {
   heroEmptyCategoryProjects,
+  heroMobileMainProjects,
   heroNoImageProjects,
   heroPtProjects,
+  heroSingleImageProjects,
+  heroTwoImageProjects,
   heroWorkProjects,
 } from './hero-fixtures';
 
-const { English, Portuguese, NoImages, EmptyCategory } = composeStories(stories);
+const { English, Portuguese, NoImages, EmptyCategory, MobileMain, SingleImage, TwoImages } =
+  composeStories(stories);
 
 const MAIN_WIDTHS: Record<ImagesFrame, number> = {
   desktop: 1280,
   mobile: 720,
 };
-const THUMB_WIDTH = 480;
+const THUMB_WIDTH = 720;
+
+const MAIN_SIZES: Record<ImagesFrame, string> = {
+  desktop: '(min-width: 960px) 520px, 100vw',
+  mobile: '(min-width: 960px) 300px, min(60vw, 300px)',
+};
+const THUMB_SIZES = '(min-width: 960px) 240px, (min-width: 600px) 340px, 46vw';
+
+const componentSource = readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), 'HeroWorkPreview.astro'),
+  'utf8',
+);
 
 function scaledHeight(image: { width: number; height: number }, width: number): number {
   return Math.round((width * image.height) / image.width);
@@ -67,6 +85,10 @@ function assertPreview(lang: Lang, otherLang: Lang, projects: WorkProject[]) {
   expect(mainImg).toHaveAttribute('loading', 'eager');
   expect(mainImg).toHaveAttribute('fetchpriority', 'high');
   expect(mainImg).toHaveAttribute('decoding', 'async');
+  expect(mainImg).toHaveAttribute('sizes', MAIN_SIZES[mainProject.imagesFrame]);
+  expect(mainImg!.classList.contains('hero-work-main-image--mobile')).toBe(
+    mainProject.imagesFrame === 'mobile',
+  );
 
   const mainTitle = mainFigure!.querySelector('.hero-work-main-title');
   expect(mainTitle).toHaveTextContent(mainProject.title);
@@ -93,6 +115,7 @@ function assertPreview(lang: Lang, otherLang: Lang, projects: WorkProject[]) {
     expect(img).toHaveAttribute('height', String(scaledHeight(image, THUMB_WIDTH)));
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img).toHaveAttribute('decoding', 'async');
+    expect(img).toHaveAttribute('sizes', THUMB_SIZES);
     const caption = figure.querySelector('.hero-work-thumb-caption');
     expect(caption).not.toBeNull();
     expect(caption).toHaveTextContent(project.title);
@@ -153,4 +176,91 @@ test('Hero work preview renders nothing when no project has images', async () =>
     screen.queryByRole('complementary', { name: content.en.hero.workPreview.label }),
   ).not.toBeInTheDocument();
   expect(document.querySelectorAll('img')).toHaveLength(0);
+});
+
+test('Hero work preview MobileMain uses the mobile modifier and 300px-column sizes', async () => {
+  await renderStory(MobileMain);
+  const t = content.en;
+  const aside = screen.getByRole('complementary', { name: t.hero.workPreview.label });
+  const mainProject = selectedProjects(heroMobileMainProjects)[0]!;
+  expect(mainProject.id).toBe(3);
+  expect(mainProject.imagesFrame).toBe('mobile');
+  const mainImage = mainProject.images[0]!;
+  expect(mainImage.id).toBe('12d5cff3-30df-4632-8680-360a0a8ec38f');
+
+  const mainImg = aside.querySelector<HTMLImageElement>('img.hero-work-main-image');
+  expect(mainImg).not.toBeNull();
+  expect(mainImg).toHaveClass('hero-work-main-image--mobile');
+  expect(mainImg).toHaveAttribute(
+    'src',
+    directusAssetUrl(mainImage.id, { width: MAIN_WIDTHS.mobile }),
+  );
+  expect(mainImg).toHaveAttribute('alt', `${t.work.gallery.screenshotAlt} ${mainProject.title}`);
+  expect(mainImg).toHaveAttribute('width', String(MAIN_WIDTHS.mobile));
+  expect(mainImg).toHaveAttribute('height', String(scaledHeight(mainImage, MAIN_WIDTHS.mobile)));
+  expect(mainImg).toHaveAttribute('sizes', MAIN_SIZES.mobile);
+  expect(mainImg).toHaveAttribute('loading', 'eager');
+  expect(mainImg).toHaveAttribute('fetchpriority', 'high');
+});
+
+test('Hero work preview SingleImage renders only the main figure', async () => {
+  await renderStory(SingleImage);
+  const aside = screen.getByRole('complementary', {
+    name: content.en.hero.workPreview.label,
+  });
+  const mainProject = selectedProjects(heroSingleImageProjects)[0]!;
+  expect(aside.querySelector('.hero-work-thumbs')).toBeNull();
+  expect(aside.querySelectorAll('.hero-work-thumb')).toHaveLength(0);
+  expect(aside.querySelectorAll('.hero-work-main')).toHaveLength(1);
+  expect(aside.querySelectorAll('img')).toHaveLength(1);
+
+  const mainImg = aside.querySelector<HTMLImageElement>('.hero-work-main-image');
+  expect(mainImg).not.toBeNull();
+  expect(mainImg).not.toHaveClass('hero-work-main-image--mobile');
+  expect(mainImg).toHaveAttribute('sizes', MAIN_SIZES.desktop);
+  expect(mainImg).toHaveAttribute(
+    'src',
+    directusAssetUrl(mainProject.images[0]!.id, { width: MAIN_WIDTHS.desktop }),
+  );
+});
+
+test('Hero work preview TwoImages renders the main figure and exactly one thumbnail', async () => {
+  await renderStory(TwoImages);
+  const aside = screen.getByRole('complementary', {
+    name: content.en.hero.workPreview.label,
+  });
+  const thumbProject = selectedProjects(heroTwoImageProjects)[1]!;
+  expect(aside.querySelector('.hero-work-thumbs')).not.toBeNull();
+  const thumbFigures = Array.from(aside.querySelectorAll<HTMLElement>('.hero-work-thumb'));
+  expect(thumbFigures).toHaveLength(1);
+
+  const img = thumbFigures[0]!.querySelector<HTMLImageElement>('img');
+  expect(img).not.toBeNull();
+  expect(img).toHaveAttribute(
+    'src',
+    directusAssetUrl(thumbProject.images[0]!.id, { width: THUMB_WIDTH }),
+  );
+  expect(img).toHaveAttribute('width', String(THUMB_WIDTH));
+  expect(img).toHaveAttribute('height', String(scaledHeight(thumbProject.images[0]!, THUMB_WIDTH)));
+  expect(img).toHaveAttribute('sizes', THUMB_SIZES);
+  expect(thumbFigures[0]!.querySelector('.hero-work-thumb-caption')).toHaveTextContent(
+    thumbProject.title,
+  );
+});
+
+test('Hero work preview configures responsive candidates that cover desktop and DPR2', () => {
+  expect(componentSource).toMatch(
+    /desktop:\s*\{\s*width:\s*1280,\s*widths:\s*\[\s*480,\s*720,\s*960,\s*1280\s*\]/,
+  );
+  expect(componentSource).toMatch(
+    /mobile:\s*\{\s*width:\s*720,\s*widths:\s*\[\s*360,\s*540,\s*720\s*\]/,
+  );
+  expect(componentSource).toMatch(/widths:\s*\[\s*240,\s*360,\s*480,\s*720\s*\]/);
+  expect(componentSource).toMatch(/sizes:\s*['"]\(min-width: 960px\) 520px, 100vw['"]/);
+  expect(componentSource).toMatch(
+    /sizes:\s*['"]\(min-width: 960px\) 300px, min\(60vw, 300px\)['"]/,
+  );
+  expect(componentSource).toMatch(
+    /sizes:\s*['"]\(min-width: 960px\) 240px, \(min-width: 600px\) 340px, 46vw['"]/,
+  );
 });
