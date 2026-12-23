@@ -10,21 +10,18 @@ interface Props {
 
 const { lang, projects } = Astro.props;
 const t = content[lang];
-const nameParts = t.hero.name.trim().split(/\s+/);
-const nameFirst = nameParts[0] ?? '';
-const nameRest = nameParts.slice(1).join(' ');
 ---
 
 <section class="hero container" aria-labelledby="hero-title">
   <div class="hero-copy">
     <p class="hero-tag">{t.hero.tag}</p>
     <h1 class="hero-title" id="hero-title">
-      {nameFirst} <br />
-      {nameRest}
+      {t.hero.headline}
       <span class="cursor" aria-hidden="true">
         _
       </span>
     </h1>
+    <h2 class="hero-name">{t.hero.name}</h2>
     <p class="hero-lead">{t.hero.lead}</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="#contact">
