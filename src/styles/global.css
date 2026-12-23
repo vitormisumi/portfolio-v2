@@ -775,7 +775,8 @@ button {
     justify-content: space-between;
     flex-wrap: nowrap;
     gap: 0.75rem;
-    min-height: 3.5rem;
+    /* Subtract the 1px border on .site-header so the total header height stays 3.5rem. */
+    min-height: calc(3.5rem - 1px);
     padding-block: 0;
   }
 

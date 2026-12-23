@@ -593,14 +593,12 @@ export const Mobile = {
       44,
     );
     const headerRect = header.getBoundingClientRect();
+    const headerBorder = parseFloat(getComputedStyle(header).borderBottomWidth);
+    expect(headerRect.height, 'mobile header total height stays 56px').toBeCloseTo(56, 0);
     expect(
-      Math.abs(headerRect.height - 56),
-      'mobile header height is about 56px',
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(innerRect.height - 56),
-      'mobile header row height is about 56px',
-    ).toBeLessThanOrEqual(2);
+      Math.abs(innerRect.height - (56 - headerBorder)),
+      'mobile header row height accounts for the header border',
+    ).toBeLessThanOrEqual(1);
 
     const brandRect = brand.getBoundingClientRect();
     const triggerRect = trigger.getBoundingClientRect();
