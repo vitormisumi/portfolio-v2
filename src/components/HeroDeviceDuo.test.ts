@@ -81,8 +81,6 @@ function assertDuo(lang: Lang, otherLang: Lang, projects: WorkProject[]) {
   expect(aside.querySelectorAll('a, [href], button, script, dialog')).toHaveLength(0);
   expect(within(aside).queryByRole('link')).not.toBeInTheDocument();
   expect(within(aside).queryByRole('button')).not.toBeInTheDocument();
-  expect(document.querySelector('.hero-work-preview')).toBeNull();
-  expect(aside.querySelector('.hero-work-thumbs, .hero-work-thumb, .hero-work-label')).toBeNull();
 
   const { desktop, phone } = selectedProjects(projects);
   if (!desktop || !phone) {

@@ -138,8 +138,6 @@ function expectDuoContent(lang: Lang, projects: WorkProject[]): DuoParts {
   expect(within(aside).queryByRole('link')).toBeNull();
   expect(within(aside).queryByRole('button')).toBeNull();
   expect(aside.querySelectorAll('a, [href], button, script, dialog')).toHaveLength(0);
-  expect(document.querySelector('.hero-work-preview')).toBeNull();
-  expect(aside.querySelector('.hero-work-thumbs, .hero-work-thumb, .hero-work-label')).toBeNull();
 
   expectVisible(status);
   expect(status).toHaveTextContent(t.hero.workPreview.status);

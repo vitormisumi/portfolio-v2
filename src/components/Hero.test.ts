@@ -8,8 +8,15 @@ import { heroNoImageProjects, heroPtProjects, heroWorkProjects } from './hero-fi
 
 const { English, Portuguese, NoProjectImages } = composeStories(stories);
 
-function imageProjects(projects: WorkProject[]): WorkProject[] {
-  return projects.filter((project) => project.images.length > 0).slice(0, 3);
+function selectedProjects(projects: WorkProject[]) {
+  return {
+    desktop: projects.find(
+      (project) => project.imagesFrame === 'desktop' && project.images.length > 0,
+    ),
+    phone: projects.find(
+      (project) => project.imagesFrame === 'mobile' && project.images.length > 0,
+    ),
+  };
 }
 
 function assertHero(lang: Lang, otherLang: Lang, projects: WorkProject[]) {
@@ -42,29 +49,52 @@ function assertHero(lang: Lang, otherLang: Lang, projects: WorkProject[]) {
   const preview = within(hero).getByRole('complementary', {
     name: t.hero.workPreview.label,
   });
-  expect(preview).toHaveClass('hero-work-preview');
-  expect(preview).toHaveTextContent(t.hero.workPreview.label);
+  expect(preview).toHaveClass('hero-device-duo');
+  expect(preview).toHaveAttribute('aria-label', t.hero.workPreview.label);
+  expect(preview).not.toHaveAttribute('aria-label', other.hero.workPreview.label);
+  expect(hero.children).toHaveLength(2);
+  expect(hero.children[1]).toBe(preview);
+  expect(Array.from(preview.children).map((element) => element.className)).toEqual([
+    'hero-device-status',
+    'hero-device-stage',
+    'hero-device-caption',
+  ]);
+  expect(preview.querySelectorAll('figure')).toHaveLength(2);
+  expect(preview.querySelectorAll('figcaption')).toHaveLength(0);
 
-  const selected = imageProjects(projects);
-  expect(selected).toHaveLength(3);
-  const mainProject = selected[0]!;
-  const mainFigure = preview.querySelector('.hero-work-main');
-  expect(mainFigure).not.toBeNull();
-  const mainImage = mainFigure!.querySelector<HTMLImageElement>('img');
-  expect(mainImage).not.toBeNull();
-  expect(mainImage).toHaveAttribute('alt', `${t.work.gallery.screenshotAlt} ${mainProject.title}`);
-  expect(mainFigure!.querySelector('.hero-work-main-title')).toHaveTextContent(mainProject.title);
-  expect(mainFigure!.querySelector('.hero-work-main-caption')).toHaveTextContent(mainProject.title);
+  const status = preview.querySelector<HTMLElement>('.hero-device-status');
+  expect(status).not.toBeNull();
+  expect(status).toHaveTextContent(t.hero.workPreview.status);
+  expect(status).not.toHaveTextContent(other.hero.workPreview.status);
+  const dot = status!.querySelector('.hero-device-status-dot');
+  expect(dot).not.toBeNull();
+  expect(dot).toHaveAttribute('aria-hidden', 'true');
 
-  const thumbs = Array.from(preview.querySelectorAll<HTMLElement>('.hero-work-thumb'));
-  expect(thumbs).toHaveLength(2);
-  thumbs.forEach((thumb, index) => {
-    const project = selected[index + 1]!;
-    const image = thumb.querySelector<HTMLImageElement>('img');
-    expect(image).not.toBeNull();
-    expect(image).toHaveAttribute('alt', `${t.work.gallery.screenshotAlt} ${project.title}`);
-    expect(thumb.querySelector('.hero-work-thumb-caption')).toHaveTextContent(project.title);
-  });
+  const { desktop, phone } = selectedProjects(projects);
+  if (!desktop || !phone) {
+    throw new Error('Fixture must provide desktop and mobile image projects');
+  }
+
+  const desktopFigure = preview.querySelector<HTMLElement>('.hero-device-desktop');
+  expect(desktopFigure).not.toBeNull();
+  const desktopImage = desktopFigure!.querySelector<HTMLImageElement>('.hero-device-desktop-image');
+  expect(desktopImage).not.toBeNull();
+  expect(desktopImage).toHaveAttribute('alt', `${t.work.gallery.screenshotAlt} ${desktop.title}`);
+  expect(desktopImage).toHaveAttribute('loading', 'eager');
+  expect(desktopImage).toHaveAttribute('fetchpriority', 'high');
+
+  const phoneFigure = preview.querySelector<HTMLElement>('.hero-device-phone');
+  expect(phoneFigure).not.toBeNull();
+  const phoneImage = phoneFigure!.querySelector<HTMLImageElement>('.hero-device-phone-image');
+  expect(phoneImage).not.toBeNull();
+  expect(phoneImage).toHaveAttribute('alt', `${t.work.gallery.screenshotAlt} ${phone.title}`);
+  expect(phoneImage).toHaveAttribute('loading', 'lazy');
+
+  expect(preview.querySelectorAll('img')).toHaveLength(2);
+
+  const caption = preview.querySelector<HTMLElement>('.hero-device-caption');
+  expect(caption).not.toBeNull();
+  expect(caption!.textContent?.trim()).toBe(`${desktop.title} + ${phone.title}`);
 
   for (const image of Array.from(preview.querySelectorAll<HTMLImageElement>('img'))) {
     const alt = image.getAttribute('alt') ?? '';
@@ -77,19 +107,21 @@ function assertHero(lang: Lang, otherLang: Lang, projects: WorkProject[]) {
   expect(within(hero).queryByText(other.hero.headline)).not.toBeInTheDocument();
   expect(within(hero).queryByText(other.hero.lead)).not.toBeInTheDocument();
   expect(within(hero).queryByText(other.hero.workPreview.label)).not.toBeInTheDocument();
+  expect(within(hero).queryByText(other.hero.workPreview.status)).not.toBeInTheDocument();
   expect(within(hero).queryByText(other.hero.ctaPrimary)).not.toBeInTheDocument();
   expect(within(hero).queryByText(other.hero.ctaSecondary)).not.toBeInTheDocument();
   expect(hero).not.toHaveTextContent(other.hero.headline);
   expect(hero).not.toHaveTextContent(other.hero.lead);
   expect(hero).not.toHaveTextContent(other.hero.workPreview.label);
+  expect(hero).not.toHaveTextContent(other.hero.workPreview.status);
 }
 
-test('Hero English renders heading, name, copy, CTAs and work preview', async () => {
+test('Hero English renders heading, name, copy, CTAs and device duo preview', async () => {
   await renderStory(English);
   assertHero('en', 'pt', heroWorkProjects);
 });
 
-test('Hero Portuguese renders translated heading, name, copy, CTAs and work preview', async () => {
+test('Hero Portuguese renders translated heading, name, copy, CTAs and device duo preview', async () => {
   await renderStory(Portuguese);
   assertHero('pt', 'en', heroPtProjects);
 });
@@ -102,7 +134,8 @@ test('Hero falls back to a single column when no project has images', async () =
   const hero = screen.getByRole('region', { name: t.hero.headline });
   expect(hero).toHaveClass('hero');
   expect(hero).toHaveClass('hero--solo');
-  expect(hero.querySelector('.hero-work-preview')).toBeNull();
+  expect(hero.children).toHaveLength(1);
+  expect(hero.querySelector('.hero-device-duo')).toBeNull();
   expect(
     within(hero).queryByRole('complementary', { name: t.hero.workPreview.label }),
   ).not.toBeInTheDocument();

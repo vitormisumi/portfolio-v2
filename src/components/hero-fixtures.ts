@@ -23,17 +23,6 @@ const flowClockImages: ProjectImage[] = [
   { id: '590d2d9c-ac73-4fdb-845a-323eb36577a8', width: 2560, height: 1600 },
 ];
 
-const planenracImages: ProjectImage[] = [
-  { id: 'db94f71e-764f-4362-b326-7b791b0c6c59', width: 2560, height: 1600 },
-  { id: '39dffa28-461f-496b-9d76-c9b7a2271fb4', width: 2560, height: 1600 },
-  { id: 'd6578068-ab4d-4b02-8035-2cb0aea89f0f', width: 2560, height: 1600 },
-];
-
-const dashboardImages: ProjectImage[] = [
-  { id: '088840d7-8f80-4884-88b2-bc90710a40d9', width: 2560, height: 1600 },
-  { id: '25f49e5e-bcdd-4b7c-aedd-0090d1a9fc87', width: 2560, height: 1600 },
-];
-
 export const heroWorkProjects: WorkProject[] = [
   {
     id: 101,
@@ -192,59 +181,9 @@ export const heroNoImageProjects: WorkProject[] = heroWorkProjects.filter(
   (project) => project.images.length === 0,
 );
 
-export const heroEmptyCategoryProjects: WorkProject[] = [
-  {
-    id: 4,
-    title: 'Planenrac Website',
-    description: 'Website for Planenrac Engenharia Térmica.',
-    category: '',
-    period: 'May — Jul 2023',
-    year: '2023',
-    link: 'https://www.planenrac.com.br',
-    images: planenracImages,
-    imagesFrame: 'desktop',
-  },
-  {
-    id: 6,
-    title: 'Dashboard',
-    description: 'Dashboard for the online course The Final Third in Football.',
-    category: 'Data dashboard',
-    period: 'Jul — Aug 2022',
-    year: '2022',
-    link: 'https://tercofinal.streamlit.app/',
-    images: dashboardImages,
-    imagesFrame: 'desktop',
-  },
-];
-
 const erpProject = heroWorkProjects.find((project) => project.id === 9)!;
-const mariaBonitaProject = heroWorkProjects.find((project) => project.id === 7)!;
 const alexandreProject = heroWorkProjects.find((project) => project.id === 3)!;
-
-export const heroMobileMainProjects: WorkProject[] = [
-  alexandreProject,
-  erpProject,
-  mariaBonitaProject,
-];
 
 export const heroDesktopOnlyProjects: WorkProject[] = [erpProject];
 
 export const heroMobileOnlyProjects: WorkProject[] = [...heroNoImageProjects, alexandreProject];
-
-export const heroSingleImageProjects: WorkProject[] = [
-  {
-    ...erpProject,
-    images: [erpImages[0]!],
-  },
-];
-
-export const heroTwoImageProjects: WorkProject[] = [
-  {
-    ...erpProject,
-    images: [erpImages[0]!],
-  },
-  {
-    ...mariaBonitaProject,
-    images: [mariaBonitaImages[0]!],
-  },
-];

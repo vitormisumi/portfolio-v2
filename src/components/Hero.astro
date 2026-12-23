@@ -1,7 +1,7 @@
 ---
 import type { WorkProject } from '../content/directus';
 import { content, type Lang } from '../content/site';
-import HeroWorkPreview from './HeroWorkPreview.astro';
+import HeroDeviceDuo from './HeroDeviceDuo.astro';
 
 interface Props {
   lang: Lang;
@@ -36,5 +36,5 @@ const hasImages = projects.some((project) => project.images.length > 0);
       </a>
     </div>
   </div>
-  {hasImages && <HeroWorkPreview lang={lang} projects={projects} />}
+  {hasImages && <HeroDeviceDuo lang={lang} projects={projects} />}
 </section>
