@@ -1919,7 +1919,6 @@ html.lightbox-open {
 .service-items {
   margin-top: 1.05rem;
   margin-bottom: 1rem;
-  border-top: 1px solid var(--line);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.5;
@@ -1927,10 +1926,6 @@ html.lightbox-open {
 
 .service-items li {
   padding-block: 0.55rem;
-}
-
-.service-items li + li {
-  border-top: 1px solid var(--line);
 }
 
 .service-items li:last-child {
