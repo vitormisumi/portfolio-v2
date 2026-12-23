@@ -170,6 +170,7 @@ describe('global typography styles', () => {
       ['.about-paragraph', '1.7'],
       ['.contact-note', '1.7'],
       ['.form-input', '1.6'],
+      ['.hero-device-caption', '1.5'],
       ['.not-found-text', '1.7'],
     ];
 

@@ -1,7 +1,8 @@
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen } from 'storybook/test';
+import { expect, screen, within } from 'storybook/test';
 import About from './About.astro';
+import { terminalStoryProjects } from './terminal-fixtures';
 import {
   darkGlobals,
   expectDarkTheme,
@@ -17,7 +18,7 @@ import {
 const meta = {
   title: 'Components/About',
   component: About,
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: terminalStoryProjects },
   argTypes: {
     lang: {
       control: 'inline-radio' as const,
@@ -30,70 +31,87 @@ export default meta;
 
 export const English = {
   args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectDesktopAbout('en');
+  },
 };
 
 export const Portuguese = {
   args: { lang: 'pt' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectDesktopAbout('pt');
+  },
 };
 
-function aboutParts() {
-  const t = content.en.about;
+function aboutParts(lang: Lang = 'en') {
+  const t = content[lang].about;
   const section = screen.getByRole('region', { name: t.title });
-  const heading = screen.getByRole('heading', { level: 2, name: t.title });
+  const heading = within(section).getByRole('heading', { level: 2, name: t.title });
   const grid = section.querySelector<HTMLElement>('.about-grid');
   const copy = section.querySelector<HTMLElement>('.about-copy');
-  const facts = section.querySelector<HTMLElement>('.about-facts');
-  if (!grid || !copy || !facts) {
-    throw new Error('About is missing its grid, copy or facts elements');
+  const terminalCard = section.querySelector<HTMLElement>('.terminal-card');
+  if (!grid || !copy || !terminalCard) {
+    throw new Error('About is missing its grid, copy or terminal card');
   }
-  return { t, section, heading, grid, copy, facts };
+  const terminal = within(section).getByRole('complementary', { name: 'Terminal' });
+  expect(terminal, 'About terminal is the terminal card element').toBe(terminalCard);
+  return { t, section, heading, grid, copy, terminal };
 }
 
-function expectStackedAbout(viewport: 'mobile' | 'tablet') {
+function expectStackedAbout(viewport: 'mobile' | 'tablet', lang: Lang = 'en') {
   expectNoHorizontalOverflow();
-  const { section, heading, grid, copy, facts } = aboutParts();
+  const { section, heading, grid, copy, terminal } = aboutParts(lang);
 
   expectGridColumns(grid, 1);
   expectVisibleInViewport(section);
   expectVisibleInViewport(heading);
   expectVisibleInViewport(copy);
-  expectVisibleInViewport(facts);
+  expectVisibleInViewport(terminal);
 
   const copyRect = copy.getBoundingClientRect();
-  const factsRect = facts.getBoundingClientRect();
-  expect(factsRect.top, `${viewport} about facts stack below the copy`).toBeGreaterThanOrEqual(
-    copyRect.bottom - 1,
-  );
+  const terminalRect = terminal.getBoundingClientRect();
   expect(
-    Math.abs(factsRect.left - copyRect.left),
-    'about column shares the left edge',
+    terminalRect.top,
+    `${viewport} about terminal stacks below the copy`,
+  ).toBeGreaterThanOrEqual(copyRect.bottom - 1);
+  expect(
+    Math.abs(terminalRect.left - copyRect.left),
+    'about terminal shares the left edge',
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(terminalRect.right - copyRect.right),
+    'about terminal shares the right edge',
   ).toBeLessThanOrEqual(1);
 
   expectNoHorizontalOverflow();
 }
 
-function expectDesktopAbout() {
+function expectDesktopAbout(lang: Lang = 'en') {
   expectNoHorizontalOverflow();
-  const { section, heading, grid, copy, facts } = aboutParts();
+  const { section, heading, grid, copy, terminal } = aboutParts(lang);
 
   expectGridColumns(grid, 2);
   expectVisibleInViewport(section);
   expectVisibleInViewport(heading);
   expectVisibleInViewport(copy);
-  expectVisibleInViewport(facts);
+  expectVisibleInViewport(terminal);
 
   const copyRect = copy.getBoundingClientRect();
-  const factsRect = facts.getBoundingClientRect();
-  expect(factsRect.left, 'about facts sit beside the copy').toBeGreaterThanOrEqual(
+  const terminalRect = terminal.getBoundingClientRect();
+  expect(terminalRect.left, 'about terminal sits beside the copy').toBeGreaterThanOrEqual(
     copyRect.right - 1,
   );
   expect(
-    Math.abs(factsRect.top - copyRect.top),
+    Math.abs(terminalRect.top - copyRect.top),
     'about columns align at the top',
   ).toBeLessThanOrEqual(2);
 
   expectNoHorizontalOverflow();
-  return { facts };
+  return { terminal };
 }
 
 export const Mobile = {
@@ -123,20 +141,13 @@ export const Dark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
-    const { facts } = expectDesktopAbout();
+    const { terminal } = expectDesktopAbout();
 
-    expect(getComputedStyle(facts).backgroundColor, 'about facts use the dark panel token').toBe(
-      'rgb(35, 31, 27)',
-    );
-    const label = facts.querySelector<HTMLElement>('.about-fact-label');
-    const value = facts.querySelector<HTMLElement>('.about-fact-value');
-    if (!label || !value) {
-      throw new Error('About facts are missing their label or value');
-    }
-    expect(getComputedStyle(label).color, 'about fact labels use the dark muted token').toBe(
-      'rgb(169, 161, 147)',
-    );
-    expect(getComputedStyle(value).color, 'about fact values use the dark text token').toBe(
+    expect(
+      getComputedStyle(terminal).backgroundColor,
+      'about terminal uses the dark surface token',
+    ).toBe('rgb(20, 18, 15)');
+    expect(getComputedStyle(terminal).color, 'about terminal uses the dark text token').toBe(
       'rgb(236, 231, 220)',
     );
   },

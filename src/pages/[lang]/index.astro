@@ -26,6 +26,6 @@ const projects = await fetchProjects(lang);
   <Hero lang={lang} projects={projects} />
   <Work lang={lang} projects={projects} />
   <Services lang={lang} />
-  <About lang={lang} />
+  <About lang={lang} projects={projects} />
   <Contact lang={lang} />
 </BaseLayout>

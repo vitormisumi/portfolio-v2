@@ -1,11 +1,14 @@
 ---
+import type { WorkProject } from '../content/directus';
 import { content, type Lang } from '../content/site';
+import TerminalCard from './TerminalCard.astro';
 
 interface Props {
   lang: Lang;
+  projects: WorkProject[];
 }
 
-const { lang } = Astro.props;
+const { lang, projects } = Astro.props;
 const t = content[lang].about;
 ---
 
@@ -24,14 +27,7 @@ const t = content[lang].about;
         ))}
       </div>
 
-      <dl class="about-facts">
-        {t.facts.map((fact) => (
-          <div class="about-fact">
-            <dt class="about-fact-label">{fact.label}</dt>
-            <dd class="about-fact-value">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <TerminalCard lang={lang} projects={projects} />
     </div>
   </div>
 </section>

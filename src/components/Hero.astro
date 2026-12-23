@@ -1,7 +1,7 @@
 ---
 import type { WorkProject } from '../content/directus';
 import { content, type Lang } from '../content/site';
-import TerminalCard from './TerminalCard.astro';
+import HeroDeviceDuo from './HeroDeviceDuo.astro';
 
 interface Props {
   lang: Lang;
@@ -10,10 +10,14 @@ interface Props {
 
 const { lang, projects } = Astro.props;
 const t = content[lang];
+const hasImages = projects.some((project) => project.images.length > 0);
 const leadSentences = t.hero.lead.split(/(?<=\.)\s+/);
 ---
 
-<section class="hero container" aria-labelledby="hero-title">
+<section
+  class:list={['hero', 'container', { 'hero--solo': !hasImages }]}
+  aria-labelledby="hero-title"
+>
   <div class="hero-copy">
     <p class="hero-tag">{t.hero.tag}</p>
     <h1 class="hero-title" id="hero-title">
@@ -43,5 +47,5 @@ const leadSentences = t.hero.lead.split(/(?<=\.)\s+/);
       </a>
     </div>
   </div>
-  <TerminalCard lang={lang} projects={projects} />
+  {hasImages && <HeroDeviceDuo lang={lang} projects={projects} />}
 </section>
