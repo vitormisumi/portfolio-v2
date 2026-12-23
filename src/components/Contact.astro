@@ -41,34 +41,36 @@ const t = content[lang].contact;
           aria-hidden="true"
         />
 
-        <div class="form-field">
-          <label class="form-label" for="contact-name">
-            {t.form.name}
-          </label>
-          <input
-            class="form-input"
-            id="contact-name"
-            name="name"
-            type="text"
-            required
-            autocomplete="name"
-            placeholder={t.form.namePlaceholder}
-          />
-        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label class="form-label" for="contact-name">
+              {t.form.name}
+            </label>
+            <input
+              class="form-input"
+              id="contact-name"
+              name="name"
+              type="text"
+              required
+              autocomplete="name"
+              placeholder={t.form.namePlaceholder}
+            />
+          </div>
 
-        <div class="form-field">
-          <label class="form-label" for="contact-email">
-            {t.form.email}
-          </label>
-          <input
-            class="form-input"
-            id="contact-email"
-            name="email"
-            type="email"
-            required
-            autocomplete="email"
-            placeholder={t.form.emailPlaceholder}
-          />
+          <div class="form-field">
+            <label class="form-label" for="contact-email">
+              {t.form.email}
+            </label>
+            <input
+              class="form-input"
+              id="contact-email"
+              name="email"
+              type="email"
+              required
+              autocomplete="email"
+              placeholder={t.form.emailPlaceholder}
+            />
+          </div>
         </div>
 
         <div class="form-field">
@@ -85,9 +87,12 @@ const t = content[lang].contact;
           ></textarea>
         </div>
 
-        <button class="btn btn-primary contact-submit" type="submit">
-          {t.form.submit}
-        </button>
+        <div class="contact-actions">
+          <button class="btn btn-primary contact-submit" type="submit">
+            {t.form.submit}
+          </button>
+          <p class="contact-status" role="status" aria-live="polite"></p>
+        </div>
       </form>
 
       <aside class="contact-aside">
@@ -106,7 +111,6 @@ const t = content[lang].contact;
             </span>
           </a>
         </nav>
-        <p class="contact-status" role="status" aria-live="polite"></p>
       </aside>
     </div>
   </div>

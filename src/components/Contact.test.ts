@@ -69,8 +69,21 @@ function assertContact(lang: Lang, otherLang: Lang) {
   expect(messageInput).toHaveAttribute('required');
   expect(messageInput).toHaveAttribute('placeholder', t.contact.form.messagePlaceholder);
 
+  const formRow = formEl.querySelector('.form-row');
+  expect(formRow).toBeInTheDocument();
+  expect(formRow!.querySelectorAll('.form-field')).toHaveLength(2);
+  expect(formRow).toContainElement(nameInput as HTMLElement);
+  expect(formRow).toContainElement(emailInput as HTMLElement);
+  expect(formRow).not.toContainElement(messageInput as HTMLElement);
+
   const submit = within(formEl).getByRole('button', { name: t.contact.form.submit });
   expect(submit).toHaveAttribute('type', 'submit');
+
+  const actions = formEl.querySelector('.contact-actions');
+  expect(actions, 'submit and status share the form actions region').toBeInTheDocument();
+  expect(actions).toContainElement(submit as HTMLElement);
+  const actionChildren = Array.from(actions!.children);
+  expect(actionChildren.indexOf(submit)).toBeGreaterThanOrEqual(0);
 
   const socialsNav = within(section).getByRole('navigation', { name: t.contact.socialsLabel });
   const socialLinks: Array<[string, string]> = [
@@ -87,6 +100,14 @@ function assertContact(lang: Lang, otherLang: Lang) {
   const status = within(section).getByRole('status');
   expect(status).toHaveAttribute('role', 'status');
   expect(status).toHaveAttribute('aria-live', 'polite');
+  expect(actions).toContainElement(status);
+  expect(
+    actionChildren.indexOf(status),
+    'status follows the submit button in the actions',
+  ).toBeGreaterThan(actionChildren.indexOf(submit));
+  const aside = section.querySelector('.contact-aside');
+  expect(aside).toBeInTheDocument();
+  expect(aside).not.toContainElement(status);
 
   expect(screen.queryByRole('region', { name: other.contact.title })).not.toBeInTheDocument();
   expect(within(section).queryByText(other.contact.title)).not.toBeInTheDocument();

@@ -4,6 +4,7 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from 'storybook/tes
 import Contact from './Contact.astro';
 import {
   darkGlobals,
+  desktopGlobals,
   expectDarkTheme,
   expectGridColumns,
   expectNoHorizontalOverflow,
@@ -139,7 +140,7 @@ function expectContactContent() {
 }
 
 function expectStackedContact(viewport: 'mobile' | 'tablet') {
-  const { grid, form, aside, submit } = expectContactContent();
+  const { grid, form, aside, submit, fields } = expectContactContent();
 
   expectGridColumns(grid, 1);
   const formRect = form.getBoundingClientRect();
@@ -153,7 +154,7 @@ function expectStackedContact(viewport: 'mobile' | 'tablet') {
   ).toBeLessThanOrEqual(1);
 
   expectNoHorizontalOverflow();
-  return { form, submit };
+  return { form, submit, fields };
 }
 
 function expectSideBySideContact() {
@@ -167,20 +168,43 @@ function expectSideBySideContact() {
   );
   expect(
     Math.abs(asideRect.top - formRect.top),
-    'contact columns align at the top',
+    'contact cards share a top edge',
+  ).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(asideRect.bottom - formRect.bottom),
+    'contact cards share a bottom edge',
   ).toBeLessThanOrEqual(2);
 
+  const submitRect = submit.getBoundingClientRect();
   expect(
     ['flex-start', 'flow-start', 'start'],
     'desktop submit keeps its intrinsic start alignment',
   ).toContain(getComputedStyle(submit).alignSelf);
+  expect(submitRect.width, 'desktop submit is narrower than the card').toBeLessThan(
+    formRect.width - 10,
+  );
   expect(
-    submit.getBoundingClientRect().width,
-    'desktop submit is narrower than the form',
-  ).toBeLessThan(formRect.width - 10);
+    Math.abs(submitRect.left - fields[0]!.getBoundingClientRect().left),
+    'desktop submit start-aligns with the fields',
+  ).toBeLessThanOrEqual(2);
+
+  const status = within(section).getByRole('status');
+  const socials = section.querySelector<HTMLElement>('.contact-socials');
+  if (!socials) {
+    throw new Error('Contact is missing its social links row');
+  }
+  const statusRect = status.getBoundingClientRect();
+  const socialsRect = socials.getBoundingClientRect();
+  expect(statusRect.top, 'status sits below the submit button').toBeGreaterThanOrEqual(
+    submitRect.bottom - 1,
+  );
+  expect(
+    Math.abs(socialsRect.bottom - statusRect.bottom),
+    'social links and status share a bottom line',
+  ).toBeLessThanOrEqual(2);
 
   expectNoHorizontalOverflow();
-  return { form, submit, section, fields };
+  return { form, aside, submit, section, fields };
 }
 
 function contactFormParts() {
@@ -540,21 +564,46 @@ export const SocialLinks = {
   },
 };
 
+export const Desktop = {
+  args: { lang: 'en' as Lang },
+  globals: desktopGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const { form, aside } = expectSideBySideContact();
+
+    for (const card of [form, aside]) {
+      const style = getComputedStyle(card);
+      expect(style.backgroundColor, 'contact card fills with the panel token').toBe(
+        'rgb(251, 250, 245)',
+      );
+      expect(style.borderTopWidth, 'contact card has a hairline border').toBe('1px');
+      expect(style.borderTopColor, 'contact card border uses the line token').toBe(
+        'rgb(217, 213, 199)',
+      );
+      expect(style.borderTopLeftRadius, 'contact card uses the 2px radius').toBe('2px');
+      expect(style.paddingTop, 'contact card uses 1.5rem padding').toBe('24px');
+    }
+  },
+};
+
 export const Mobile = {
   args: { lang: 'en' as Lang },
   globals: mobileGlobals,
   play: async () => {
     await settleLayout();
     expectViewport('mobile');
-    const { form, submit } = expectStackedContact('mobile');
+    const { submit, fields } = expectStackedContact('mobile');
 
     expect(getComputedStyle(submit).alignSelf, 'mobile submit stretches to the form width').toBe(
       'stretch',
     );
-    expect(
-      Math.abs(submit.getBoundingClientRect().width - form.getBoundingClientRect().width),
-      'mobile submit fills the form width',
-    ).toBeLessThanOrEqual(2);
+    for (const field of fields) {
+      expect(
+        Math.abs(submit.getBoundingClientRect().width - field.getBoundingClientRect().width),
+        'mobile submit spans the input width',
+      ).toBeLessThanOrEqual(2);
+    }
   },
 };
 
@@ -564,7 +613,7 @@ export const Tablet = {
   play: async () => {
     await settleLayout();
     expectViewport('tablet');
-    const { form, submit } = expectStackedContact('tablet');
+    const { submit, fields } = expectStackedContact('tablet');
 
     expect(
       ['flex-start', 'flow-start', 'start'],
@@ -572,8 +621,8 @@ export const Tablet = {
     ).toContain(getComputedStyle(submit).alignSelf);
     expect(
       submit.getBoundingClientRect().width,
-      'tablet submit is narrower than the form',
-    ).toBeLessThan(form.getBoundingClientRect().width - 10);
+      'tablet submit is narrower than the input',
+    ).toBeLessThan(fields[0]!.getBoundingClientRect().width - 10);
   },
 };
 
@@ -584,12 +633,21 @@ export const Dark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
-    const { submit, section, fields } = expectSideBySideContact();
+    const { submit, section, fields, form, aside } = expectSideBySideContact();
 
     const input = fields[0]!;
-    expect(getComputedStyle(input).backgroundColor, 'contact inputs use the dark panel token').toBe(
-      'rgb(35, 31, 27)',
-    );
+    expect(
+      getComputedStyle(input).backgroundColor,
+      'contact inputs use the dark background token',
+    ).toBe('rgb(27, 25, 22)');
+    expect(
+      getComputedStyle(form).backgroundColor,
+      'contact form card uses the dark panel token',
+    ).toBe('rgb(35, 31, 27)');
+    expect(
+      getComputedStyle(aside).backgroundColor,
+      'contact aside card uses the dark panel token',
+    ).toBe('rgb(35, 31, 27)');
     expect(getComputedStyle(submit).backgroundColor, 'submit uses the dark accent token').toBe(
       'rgb(143, 192, 169)',
     );
