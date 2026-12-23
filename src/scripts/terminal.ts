@@ -47,6 +47,7 @@ const COMMANDS: TerminalCommand[] = [
   'work',
   'services',
   'about',
+  'stack',
   'contact',
   'theme',
   'lang',
@@ -424,6 +425,12 @@ export function executeTerminalCommand(input: string, state: TerminalState): Ter
           line('output', site.about.title),
           ...site.about.facts.map((fact) => line('output', `${fact.label}: ${fact.value}`)),
         ],
+      };
+    case 'stack':
+      return {
+        lines: site.stack.map((entry) =>
+          line('output', `${entry.label}: ${entry.items.join(', ')}`),
+        ),
       };
     case 'contact':
       return {

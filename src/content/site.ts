@@ -9,6 +9,7 @@ export type TerminalCommand =
   | 'work'
   | 'services'
   | 'about'
+  | 'stack'
   | 'contact'
   | 'theme'
   | 'lang'
@@ -131,6 +132,7 @@ export interface SiteContent {
     paragraphs: string[];
     facts: { label: string; value: string }[];
   };
+  stack: { label: string; items: string[] }[];
   contact: {
     label: string;
     title: string;
@@ -234,6 +236,10 @@ export const content: Record<Lang, SiteContent> = {
         about: {
           usage: 'about',
           description: 'show a short bio and facts',
+        },
+        stack: {
+          usage: 'stack',
+          description: 'list the tools and technologies I use, by category',
         },
         contact: {
           usage: 'contact',
@@ -359,6 +365,16 @@ export const content: Record<Lang, SiteContent> = {
         { label: 'Languages', value: 'English, Portuguese' },
       ],
     },
+    stack: [
+      { label: 'frameworks', items: ['Astro', 'Svelte'] },
+      { label: 'languages', items: ['TypeScript', 'JavaScript', 'Python'] },
+      { label: 'styling', items: ['Tailwind CSS'] },
+      { label: 'cms', items: ['Directus'] },
+      { label: 'baas', items: ['Supabase'] },
+      { label: 'database', items: ['PostgreSQL'] },
+      { label: 'deployment', items: ['Netlify'] },
+      { label: 'design', items: ['Figma'] },
+    ],
     contact: {
       label: '/contact',
       title: "Let's build something.",
@@ -460,6 +476,10 @@ export const content: Record<Lang, SiteContent> = {
         about: {
           usage: 'about',
           description: 'mostra uma breve biografia e fatos',
+        },
+        stack: {
+          usage: 'stack',
+          description: 'lista as ferramentas e tecnologias que uso, por categoria',
         },
         contact: {
           usage: 'contact',
@@ -589,6 +609,16 @@ export const content: Record<Lang, SiteContent> = {
         { label: 'Idiomas', value: 'Inglês, português' },
       ],
     },
+    stack: [
+      { label: 'frameworks', items: ['Astro', 'Svelte'] },
+      { label: 'linguagens', items: ['TypeScript', 'JavaScript', 'Python'] },
+      { label: 'estilização', items: ['Tailwind CSS'] },
+      { label: 'cms', items: ['Directus'] },
+      { label: 'baas', items: ['Supabase'] },
+      { label: 'banco de dados', items: ['PostgreSQL'] },
+      { label: 'deploy', items: ['Netlify'] },
+      { label: 'design', items: ['Figma'] },
+    ],
     contact: {
       label: '/contato',
       title: 'Vamos construir algo?',

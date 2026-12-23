@@ -542,6 +542,20 @@ export const HelpAndContentCommands = {
       'about output omits the Stack fact',
     ).toBe(false);
 
+    await runCommand(terminal, 'stack');
+    for (const line of [
+      'frameworks: Astro, Svelte',
+      'languages: TypeScript, JavaScript, Python',
+      'styling: Tailwind CSS',
+      'cms: Directus',
+      'baas: Supabase',
+      'database: PostgreSQL',
+      'deployment: Netlify',
+      'design: Figma',
+    ]) {
+      expect(outputTexts(terminal), `stack output includes ${line}`).toContain(line);
+    }
+
     await runCommand(terminal, 'contact');
     for (const line of [
       'Prefer a direct message? Reach out on GitHub or LinkedIn.',
@@ -1022,6 +1036,21 @@ export const PortugueseInteractive = {
       );
       expect(outputs, 'theme usage message is localized').toContain('uso: theme [modo|paleta]');
       expect(outputs).not.toContain('mode: Dark · palette: Ink & Copper');
+
+      await runCommand(terminal, 'stack', 'pt');
+      const stackOutputs = outputTexts(terminal);
+      for (const line of [
+        'frameworks: Astro, Svelte',
+        'linguagens: TypeScript, JavaScript, Python',
+        'estilização: Tailwind CSS',
+        'cms: Directus',
+        'baas: Supabase',
+        'banco de dados: PostgreSQL',
+        'deploy: Netlify',
+        'design: Figma',
+      ]) {
+        expect(stackOutputs, `stack pt output includes ${line}`).toContain(line);
+      }
     } finally {
       restoreRootTheme(previous);
     }

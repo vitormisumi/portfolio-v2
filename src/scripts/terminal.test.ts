@@ -506,6 +506,68 @@ describe('services', () => {
   });
 });
 
+describe('stack', () => {
+  test('lists stack categories in English and Portuguese', () => {
+    expect(executeTerminalCommand('stack', state('en'))).toEqual({
+      lines: [
+        { kind: 'output', text: 'frameworks: Astro, Svelte' },
+        { kind: 'output', text: 'languages: TypeScript, JavaScript, Python' },
+        { kind: 'output', text: 'styling: Tailwind CSS' },
+        { kind: 'output', text: 'cms: Directus' },
+        { kind: 'output', text: 'baas: Supabase' },
+        { kind: 'output', text: 'database: PostgreSQL' },
+        { kind: 'output', text: 'deployment: Netlify' },
+        { kind: 'output', text: 'design: Figma' },
+      ],
+    });
+    expect(executeTerminalCommand('stack', state('pt'))).toEqual({
+      lines: [
+        { kind: 'output', text: 'frameworks: Astro, Svelte' },
+        { kind: 'output', text: 'linguagens: TypeScript, JavaScript, Python' },
+        { kind: 'output', text: 'estilização: Tailwind CSS' },
+        { kind: 'output', text: 'cms: Directus' },
+        { kind: 'output', text: 'baas: Supabase' },
+        { kind: 'output', text: 'banco de dados: PostgreSQL' },
+        { kind: 'output', text: 'deploy: Netlify' },
+        { kind: 'output', text: 'design: Figma' },
+      ],
+    });
+  });
+
+  test('is case-insensitive', () => {
+    expect(executeTerminalCommand('STACK', state('en'))).toEqual(
+      executeTerminalCommand('stack', state('en')),
+    );
+  });
+
+  test('ignores extra arguments and has no effect', () => {
+    const result = executeTerminalCommand('stack extra', state('en'));
+    expect(result).toEqual({ lines: executeTerminalCommand('stack', state('en')).lines });
+    expect(result.effect).toBeUndefined();
+  });
+
+  test('help stack shows usage and description', () => {
+    expect(executeTerminalCommand('help stack', state('en'))).toEqual({
+      lines: [
+        {
+          kind: 'help',
+          text: 'stack',
+          detail: 'list the tools and technologies I use, by category',
+        },
+      ],
+    });
+    expect(executeTerminalCommand('help stack', state('pt'))).toEqual({
+      lines: [
+        {
+          kind: 'help',
+          text: 'stack',
+          detail: 'lista as ferramentas e tecnologias que uso, por categoria',
+        },
+      ],
+    });
+  });
+});
+
 describe('about and contact', () => {
   test('about prints the title and each fact', () => {
     const expected = {
@@ -748,7 +810,7 @@ describe('completeTerminalCommand', () => {
     expect(completeTerminalCommand('o', state())).toEqual({ value: 'open ', matches: ['open '] });
     expect(completeTerminalCommand('s', state())).toEqual({
       value: null,
-      matches: ['services ', 'status '],
+      matches: ['services ', 'stack ', 'status '],
     });
     expect(completeTerminalCommand('c', state())).toEqual({
       value: null,
@@ -876,6 +938,7 @@ describe('completeTerminalCommand', () => {
         'help ls',
         'help open',
         'help services',
+        'help stack',
         'help status',
         'help theme',
         'help whoami',
@@ -885,6 +948,10 @@ describe('completeTerminalCommand', () => {
     expect(completeTerminalCommand('help o', state())).toEqual({
       value: 'help open',
       matches: ['help open'],
+    });
+    expect(completeTerminalCommand('help s', state())).toEqual({
+      value: null,
+      matches: ['help services', 'help stack', 'help status'],
     });
     expect(completeTerminalCommand('cat ', state())).toEqual({
       value: 'cat services.json',
@@ -899,6 +966,7 @@ describe('completeTerminalCommand', () => {
   test('commands without arguments and unknown commands return no matches', () => {
     expect(completeTerminalCommand('whoami ', state())).toEqual({ value: null, matches: [] });
     expect(completeTerminalCommand('ls ', state())).toEqual({ value: null, matches: [] });
+    expect(completeTerminalCommand('stack ', state())).toEqual({ value: null, matches: [] });
     expect(completeTerminalCommand('unknown ', state())).toEqual({ value: null, matches: [] });
   });
 });
