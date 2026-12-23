@@ -164,6 +164,12 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
       expect(panel).toHaveAttribute('data-title', project.title);
       expect(panel).toHaveAttribute('data-frame', project.imagesFrame);
       expect(panel).toHaveAttribute('data-alt-prefix', g.screenshotAlt);
+      expect(panel).toHaveAttribute('data-kicker', `${t.work.label} · ${index}`);
+      if (project.link) {
+        expect(panel).toHaveAttribute('data-link', project.link);
+      } else {
+        expect(panel).not.toHaveAttribute('data-link');
+      }
       expect(panel!.classList.contains('is-open')).toBe(Boolean(active));
       expect(panel!.hasAttribute('inert')).toBe(!active);
       expect(panel!.getAttribute('aria-hidden')).toBe(active ? null : 'true');
@@ -173,27 +179,20 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
       expect(region).toHaveAttribute('id', panelId);
       expect(document.getElementById(panelId)).toBe(region);
       expect(region).toHaveAttribute('role', 'region');
-      expect(region).toHaveAttribute('aria-labelledby', `project-gallery-title-${project.id}`);
+      expect(region).toHaveAttribute('aria-label', project.title);
+      expect(region).not.toHaveAttribute('aria-labelledby');
+      if (active) {
+        expect(screen.getByRole('region', { name: project.title })).toBe(region);
+      }
       expect(panel!.querySelector('.gallery-close')).toBeNull();
 
-      const kicker = panel!.querySelector('.gallery-kicker');
-      expect(kicker).toHaveTextContent(`${t.work.label} · ${index}`);
-
-      const title = panel!.querySelector(`#project-gallery-title-${project.id}`);
-      expect(title).not.toBeNull();
-      expect(title!.tagName).toBe('H3');
-      expect(title).toHaveTextContent(project.title);
-
-      const visit = panel!.querySelector('a.gallery-visit');
-      if (project.link) {
-        expect(visit).not.toBeNull();
-        expect(visit).toHaveAttribute('href', project.link);
-        expect(visit).toHaveAttribute('target', '_blank');
-        expect(visit).toHaveAttribute('rel', 'noopener');
-        expect(visit).toHaveTextContent(g.visit);
-      } else {
-        expect(visit).toBeNull();
-      }
+      expect(panel!.querySelector('.gallery-head')).toBeNull();
+      expect(panel!.querySelector('.gallery-kicker')).toBeNull();
+      expect(panel!.querySelector('.gallery-title')).toBeNull();
+      expect(panel!.querySelector('h3')).toBeNull();
+      expect(panel!.querySelector(`#project-gallery-title-${project.id}`)).toBeNull();
+      expect(within(panel!).queryByText(`${t.work.label} · ${index}`)).not.toBeInTheDocument();
+      expect(panel!.querySelector('a.gallery-visit')).toBeNull();
 
       const prev = panel!.querySelector('button.gallery-prev');
       const next = panel!.querySelector('button.gallery-next');

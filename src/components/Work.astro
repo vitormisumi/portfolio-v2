@@ -196,6 +196,8 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
                 class={`work-gallery-collapse${active ? ' is-open' : ''}`}
                 data-project-panel={project.id}
                 data-title={project.title}
+                data-kicker={`${t.label} · ${index}`}
+                data-link={project.link}
                 data-frame={frame}
                 data-alt-prefix={t.gallery.screenshotAlt}
                 aria-hidden={active ? undefined : 'true'}
@@ -207,31 +209,8 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
                       class="embedded-gallery"
                       id={panelId}
                       role="region"
-                      aria-labelledby={`project-gallery-title-${project.id}`}
+                      aria-label={project.title}
                     >
-                      <div class="gallery-head">
-                        <div class="gallery-heading">
-                          <p class="gallery-kicker">
-                            {t.label} · {index}
-                          </p>
-                          <h3 class="gallery-title" id={`project-gallery-title-${project.id}`}>
-                            {project.title}
-                          </h3>
-                        </div>
-                        {project.link && (
-                          <div class="gallery-actions">
-                            <a
-                              class="gallery-visit"
-                              href={project.link}
-                              target="_blank"
-                              rel="noopener"
-                            >
-                              {t.gallery.visit} <span aria-hidden="true">↗</span>
-                            </a>
-                          </div>
-                        )}
-                      </div>
-
                       <div class="gallery-stage">
                         {project.images.length > 1 && (
                           <button
@@ -537,9 +516,8 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         row,
         panel,
         title: panel.dataset.title ?? '',
-        kicker: panel.querySelector('.gallery-kicker')?.textContent?.trim() ?? '',
-        link:
-          panel.querySelector<HTMLAnchorElement>('.gallery-visit')?.getAttribute('href') ?? null,
+        kicker: panel.dataset.kicker ?? '',
+        link: panel.dataset.link ?? null,
         frame: panel.dataset.frame ?? 'desktop',
         altPrefix: panel.dataset.altPrefix ?? '',
         expand,
