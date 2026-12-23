@@ -745,6 +745,10 @@ function expectWorkRows(
   const { data, section, heading, rows, categories } = workParts(projects, lang);
   const columnCount = viewport === 'mobile' ? 4 : 5;
 
+  expect(section).toHaveClass('work-section');
+  expect(getComputedStyle(section).borderTopWidth, 'work section keeps its top divider').toBe(
+    '1px',
+  );
   expectVisibleInViewport(section);
   expectVisibleInViewport(heading);
   expect(categories.map((category) => category.textContent)).toEqual(
