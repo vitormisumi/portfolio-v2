@@ -1005,7 +1005,7 @@ button {
 }
 
 .hero-lead {
-  max-width: 34ch;
+  max-width: 38ch;
   margin-top: 1rem;
   font-family: var(--font-body);
   font-size: clamp(1rem, 1.4vw, 1.15rem);
