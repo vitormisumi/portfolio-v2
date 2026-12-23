@@ -9,9 +9,6 @@ type ServiceIcon = 'websites' | 'web-apps' | 'care' | 'fallback';
 
 const { lang } = Astro.props;
 const t = content[lang].services;
-const firstService = t.items[0];
-const lastService = t.items[t.items.length - 1];
-const range = firstService && lastService ? `${firstService.id} — ${lastService.id}` : '';
 
 function serviceIcon(id: string): ServiceIcon {
   switch (id) {
@@ -32,7 +29,6 @@ function serviceIcon(id: string): ServiceIcon {
     <header class="section-head">
       <div class="section-head-row">
         <p class="section-label">{t.label}</p>
-        <span class="section-range">{range}</span>
       </div>
       <h2 class="section-title" id="services-title">
         {t.title}
@@ -156,7 +152,6 @@ function serviceIcon(id: string): ServiceIcon {
                   </svg>
                 )}
               </span>
-              <p class="service-id">{service.id}</p>
             </div>
             <h3 class="service-title">{service.title}</h3>
             <p class="service-summary">{service.summary}</p>

@@ -1894,13 +1894,6 @@ html.lightbox-open {
   height: 1.25rem;
 }
 
-.service-id {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-}
-
 .service-title {
   margin: 0.95rem 0 0.45rem;
   font-family: var(--font-display);
