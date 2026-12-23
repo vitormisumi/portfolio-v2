@@ -1162,6 +1162,13 @@ button {
   font-family: var(--font-body);
 }
 
+/* Story-only column matching the hero's desktop visual column; Storybook
+   sanitization strips inline style attributes from story decorators. */
+.hero-device-story-column {
+  width: min(100%, 520px);
+  margin-inline: auto;
+}
+
 .hero-device-status {
   position: absolute;
   top: 0;
@@ -1203,8 +1210,9 @@ button {
 }
 
 .hero-device-desktop {
+  width: 86%;
   min-width: 0;
-  margin: 0;
+  margin: 0 0 0 auto;
   transform: rotate(-1deg);
   transform-origin: center;
 }
@@ -1266,6 +1274,13 @@ button {
   overflow-wrap: anywhere;
 }
 
+@media (min-width: 600px) and (max-width: 959.98px) {
+  .hero-device-duo {
+    max-width: 600px;
+    margin-inline: auto;
+  }
+}
+
 @media (max-width: 600px) {
   .hero-device-status {
     position: static;
@@ -1287,10 +1302,6 @@ button {
   .hero-device-phone {
     left: 0;
     width: 92px;
-  }
-
-  .hero-device-caption {
-    text-align: left;
   }
 }
 

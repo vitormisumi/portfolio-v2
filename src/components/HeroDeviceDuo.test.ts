@@ -31,6 +31,16 @@ function scaledHeight(image: { width: number; height: number }, width: number): 
   return Math.round((width * image.height) / image.width);
 }
 
+function sourceWidths(name: 'DESKTOP_LAYOUT' | 'PHONE_LAYOUT'): number[] {
+  const match = componentSource.match(
+    new RegExp(`${name}: ImageLayout = \\{[\\s\\S]*?widths:\\s*\\[([^\\]]+)\\]`),
+  );
+  if (!match) {
+    throw new Error(`Could not find ${name} widths in component source`);
+  }
+  return match[1]!.split(',').map((value) => Number(value.trim()));
+}
+
 function selectedProjects(projects: WorkProject[]) {
   return {
     desktop: projects.find(
@@ -191,14 +201,17 @@ test('Hero device duo renders nothing when no project has images', async () => {
   expect(document.querySelectorAll('img')).toHaveLength(0);
 });
 
-test('Hero device duo configures responsive image candidates and sizes', () => {
-  expect(componentSource).toMatch(
-    /width:\s*1280,\s*widths:\s*\[\s*360,\s*480,\s*640,\s*800,\s*960,\s*1280\s*\]/,
-  );
+test('Hero device duo configures exact responsive image width arrays and sizes', () => {
+  // The Storybook image service returns an empty srcset
+  // (`getSrcSet() { return []; }` in @storybook-astro/framework), so rendered
+  // portable stories cannot expose srcset descriptors. Assert the exact
+  // configured widths arrays and sizes here, and the rendered src/sizes/
+  // loading/fetchpriority attributes in the rendered-DOM tests above.
+  expect(sourceWidths('DESKTOP_LAYOUT')).toEqual([360, 480, 640, 800, 960, 1280]);
+  expect(sourceWidths('PHONE_LAYOUT')).toEqual([160, 240, 360]);
   expect(componentSource).toMatch(
     /sizes:\s*['"]\(min-width: 960px\) 460px, \(min-width: 600px\) 600px, 80vw['"]/,
   );
-  expect(componentSource).toMatch(/width:\s*360,\s*widths:\s*\[\s*160,\s*240,\s*360\s*\]/);
   expect(componentSource).toMatch(/sizes:\s*['"]\(min-width: 600px\) 112px, 92px['"]/);
   expect(componentSource).toMatch(/loading=["']eager["']/);
   expect(componentSource).toMatch(/fetchpriority=["']high["']/);

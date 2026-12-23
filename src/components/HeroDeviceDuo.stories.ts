@@ -44,7 +44,7 @@ const PHONE_SIZES = '(min-width: 600px) 112px, 92px';
 const TOLERANCE = 1;
 
 const heroDeviceColumnDecorator = (Story: () => string) =>
-  `<div style="width: min(100%, 520px); margin-inline: auto;">${Story()}</div>`;
+  `<div class="hero-device-story-column">${Story()}</div>`;
 
 function scaledHeight(image: { width: number; height: number }, width: number): number {
   return Math.round((width * image.height) / image.width);
@@ -211,12 +211,55 @@ function expectDuoContent(lang: Lang, projects: WorkProject[]): DuoParts {
 function expectDuoGeometry(lang: Lang, viewport: 'mobile' | 'tablet' | 'desktop'): void {
   const { aside, status, caption, desktopFigure, phoneFigure, desktopImage, phoneImage } =
     getDuo(lang);
+  const asideRect = aside.getBoundingClientRect();
   expectContained(status, aside, 'status pill');
   if (desktopFigure) expectContained(desktopFigure, aside, 'desktop frame');
   if (phoneFigure) expectContained(phoneFigure, aside, 'phone frame');
   expectContained(caption, aside, 'caption');
+  expect(getComputedStyle(caption).textAlign, 'caption stays right-aligned').toBe('right');
   if (desktopFigure && phoneFigure) {
     expectOverlap(phoneFigure, desktopFigure, 'phone overlaps the desktop lower-left');
+    const desktopRect = desktopFigure.getBoundingClientRect();
+    const phoneRect = phoneFigure.getBoundingClientRect();
+    expect(phoneRect.left, 'phone starts at the desktop lower-left').toBeLessThanOrEqual(
+      desktopRect.left + TOLERANCE,
+    );
+    expect(
+      (phoneRect.top + phoneRect.bottom) / 2,
+      'phone overlaps the desktop lower half',
+    ).toBeGreaterThan((desktopRect.top + desktopRect.bottom) / 2);
+  }
+  if (desktopImage) {
+    expectContained(desktopImage, aside, 'desktop image');
+    const imageWidth = desktopImage.getBoundingClientRect().width;
+    if (viewport === 'desktop') {
+      expect(asideRect.width, 'desktop story column width').toBeLessThanOrEqual(520 + TOLERANCE);
+      expect(imageWidth, 'desktop image fits the 460px desktop slot').toBeLessThanOrEqual(460);
+      expect(imageWidth, 'desktop image fills the desktop slot').toBeGreaterThanOrEqual(400);
+      if (desktopFigure) {
+        expect(
+          asideRect.right - desktopFigure.getBoundingClientRect().right,
+          'desktop frame is right-aligned in the aside',
+        ).toBeLessThanOrEqual(24 + TOLERANCE);
+      }
+    } else if (viewport === 'tablet') {
+      expect(asideRect.width, 'stacked duo fits the 600px tablet slot').toBeLessThanOrEqual(
+        600 + TOLERANCE,
+      );
+      expect(
+        Math.abs((asideRect.left + asideRect.right) / 2 - window.innerWidth / 2),
+        'stacked duo is centered in the viewport',
+      ).toBeLessThanOrEqual(TOLERANCE);
+      expect(imageWidth, 'desktop image fits the 600px tablet slot').toBeLessThanOrEqual(600);
+      expect(
+        imageWidth,
+        'tablet desktop image is sized for the stacked slot',
+      ).toBeGreaterThanOrEqual(470);
+    } else {
+      expect(imageWidth, 'mobile desktop image fits its aside').toBeLessThanOrEqual(
+        asideRect.width + TOLERANCE,
+      );
+    }
   }
   if (desktopImage) expectVisible(desktopImage);
   if (phoneImage) expectVisible(phoneImage);
