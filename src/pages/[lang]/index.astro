@@ -28,6 +28,6 @@ const projects = await fetchProjects(lang);
   <Ticker lang={lang} />
   <Work lang={lang} projects={projects} />
   <Services lang={lang} />
-  <About lang={lang} />
+  <About lang={lang} projects={projects} />
   <Contact lang={lang} />
 </BaseLayout>

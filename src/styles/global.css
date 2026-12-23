@@ -2264,8 +2264,7 @@ html.lightbox-open {
   align-items: start;
 }
 
-.about-copy,
-.about-facts {
+.about-copy {
   min-width: 0;
 }
 
@@ -2283,44 +2282,6 @@ html.lightbox-open {
 
 .about-paragraph + .about-paragraph {
   margin-top: 1rem;
-}
-
-.about-facts {
-  margin: 0;
-  padding: 1.5rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-
-.about-fact {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 1rem;
-  padding-block: 0.85rem;
-  border-top: 1px solid var(--line);
-}
-
-.about-fact:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.about-fact:last-child {
-  padding-bottom: 0;
-}
-
-.about-fact-label {
-  color: var(--muted);
-}
-
-.about-fact-value {
-  margin: 0;
-  color: var(--text);
-  overflow-wrap: anywhere;
 }
 
 /* Contact ---------------------------------------------------------------- */
