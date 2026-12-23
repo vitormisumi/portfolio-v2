@@ -180,8 +180,8 @@ function expectSideBySideContact() {
     ['flex-start', 'flow-start', 'start'],
     'desktop submit keeps its intrinsic start alignment',
   ).toContain(getComputedStyle(submit).alignSelf);
-  expect(submitRect.width, 'desktop submit is narrower than the card').toBeLessThan(
-    formRect.width - 10,
+  expect(submitRect.width, 'desktop submit is narrower than the input').toBeLessThan(
+    fields[0]!.getBoundingClientRect().width - 10,
   );
   expect(
     Math.abs(submitRect.left - fields[0]!.getBoundingClientRect().left),
