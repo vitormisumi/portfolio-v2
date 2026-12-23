@@ -227,6 +227,10 @@ export const heroMobileMainProjects: WorkProject[] = [
   mariaBonitaProject,
 ];
 
+export const heroDesktopOnlyProjects: WorkProject[] = [erpProject];
+
+export const heroMobileOnlyProjects: WorkProject[] = [...heroNoImageProjects, alexandreProject];
+
 export const heroSingleImageProjects: WorkProject[] = [
   {
     ...erpProject,

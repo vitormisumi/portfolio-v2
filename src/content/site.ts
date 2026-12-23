@@ -60,6 +60,7 @@ export interface SiteContent {
     ctaSecondary: string;
     workPreview: {
       label: string;
+      status: string;
     };
   };
   terminal: {
@@ -217,6 +218,7 @@ export const content: Record<Lang, SiteContent> = {
       ctaSecondary: 'See recent work',
       workPreview: {
         label: 'Recent work',
+        status: 'Available for new projects',
       },
     },
     terminal: {
@@ -449,6 +451,7 @@ export const content: Record<Lang, SiteContent> = {
       ctaSecondary: 'Ver trabalhos recentes',
       workPreview: {
         label: 'Trabalhos recentes',
+        status: 'Disponível para novos projetos',
       },
     },
     terminal: {

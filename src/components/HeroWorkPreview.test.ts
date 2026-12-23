@@ -139,8 +139,14 @@ function assertPreview(lang: Lang, otherLang: Lang, projects: WorkProject[]) {
 }
 
 test('Hero work preview copy is localized in English and Portuguese', () => {
-  expect(content.en.hero.workPreview).toEqual({ label: 'Recent work' });
-  expect(content.pt.hero.workPreview).toEqual({ label: 'Trabalhos recentes' });
+  expect(content.en.hero.workPreview).toEqual({
+    label: 'Recent work',
+    status: 'Available for new projects',
+  });
+  expect(content.pt.hero.workPreview).toEqual({
+    label: 'Trabalhos recentes',
+    status: 'Disponível para novos projetos',
+  });
 });
 
 test('Hero work preview English renders three image projects with main and thumbnail captions', async () => {

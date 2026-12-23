@@ -1,0 +1,118 @@
+---
+import { Image } from 'astro:assets';
+import { directusAssetUrl, type ProjectImage, type WorkProject } from '../content/directus';
+import { content, type Lang } from '../content/site';
+
+interface Props {
+  lang: Lang;
+  projects: WorkProject[];
+}
+
+interface ImageLayout {
+  width: number;
+  widths: number[];
+  sizes: string;
+}
+
+const DESKTOP_LAYOUT: ImageLayout = {
+  width: 1280,
+  widths: [360, 480, 640, 800, 960, 1280],
+  sizes: '(min-width: 960px) 460px, (min-width: 600px) 600px, 80vw',
+};
+
+const PHONE_LAYOUT: ImageLayout = {
+  width: 360,
+  widths: [160, 240, 360],
+  sizes: '(min-width: 600px) 112px, 92px',
+};
+
+const { lang, projects } = Astro.props;
+const t = content[lang];
+const previewLabel = t.hero.workPreview.label;
+const status = t.hero.workPreview.status;
+const screenshotAlt = t.work.gallery.screenshotAlt;
+
+const desktopProject = projects.find(
+  (project) => project.imagesFrame === 'desktop' && project.images.length > 0,
+);
+const phoneProject = projects.find(
+  (project) => project.imagesFrame === 'mobile' && project.images.length > 0,
+);
+
+function scaledHeight(image: ProjectImage, width: number): number {
+  return Math.round((width * image.height) / image.width);
+}
+
+const desktop = desktopProject
+  ? {
+      project: desktopProject,
+      image: desktopProject.images[0]!,
+      height: scaledHeight(desktopProject.images[0]!, DESKTOP_LAYOUT.width),
+    }
+  : null;
+const phone = phoneProject
+  ? {
+      project: phoneProject,
+      image: phoneProject.images[0]!,
+      height: scaledHeight(phoneProject.images[0]!, PHONE_LAYOUT.width),
+    }
+  : null;
+
+const desktopOnly = Boolean(desktop && !phone);
+const mobileOnly = Boolean(phone && !desktop);
+const caption = [desktop?.project.title, phone?.project.title].filter(Boolean).join(' + ');
+---
+
+{(desktop || phone) && (
+  <aside
+    class:list={[
+      'hero-device-duo',
+      {
+        'hero-device-duo--desktop-only': desktopOnly,
+        'hero-device-duo--mobile-only': mobileOnly,
+      },
+    ]}
+    aria-label={previewLabel}
+  >
+    <p class="hero-device-status">
+      <span class="hero-device-status-dot" aria-hidden="true">
+        ●
+      </span>
+      {status}
+    </p>
+    <div class="hero-device-stage">
+      {desktop && (
+        <figure class="hero-device-desktop">
+          <Image
+            class="hero-device-desktop-image"
+            src={directusAssetUrl(desktop.image.id, { width: DESKTOP_LAYOUT.width })}
+            alt={`${screenshotAlt} ${desktop.project.title}`}
+            width={DESKTOP_LAYOUT.width}
+            height={desktop.height}
+            widths={DESKTOP_LAYOUT.widths}
+            sizes={DESKTOP_LAYOUT.sizes}
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </figure>
+      )}
+      {phone && (
+        <figure class="hero-device-phone">
+          <Image
+            class="hero-device-phone-image"
+            src={directusAssetUrl(phone.image.id, { width: PHONE_LAYOUT.width })}
+            alt={`${screenshotAlt} ${phone.project.title}`}
+            width={PHONE_LAYOUT.width}
+            height={phone.height}
+            widths={PHONE_LAYOUT.widths}
+            sizes={PHONE_LAYOUT.sizes}
+            loading="lazy"
+            decoding="async"
+          />
+        </figure>
+      )}
+    </div>
+    <p class="hero-device-caption">{caption}</p>
+  </aside>
+)}
