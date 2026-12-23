@@ -1165,55 +1165,6 @@ button {
   }
 }
 
-/* Ticker ----------------------------------------------------------------- */
-
-.ticker {
-  overflow: hidden;
-  padding-block: 0.85rem;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.ticker-track {
-  display: flex;
-  width: max-content;
-  animation: ticker-scroll 45s linear infinite;
-}
-
-.ticker-list {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  white-space: nowrap;
-}
-
-.ticker-list li {
-  color: var(--accent);
-  font-weight: 400;
-}
-
-.ticker-list li::after {
-  content: '/';
-  margin-inline: 1.1rem;
-  color: var(--muted);
-  opacity: 0.55;
-}
-
-@keyframes ticker-scroll {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* Section heading pattern ----------------------------------------------- */
 
 .section-head {
@@ -1260,11 +1211,6 @@ button {
 }
 
 /* Work ------------------------------------------------------------------- */
-
-/* The ticker above already supplies the rule between it and this section. */
-.work-section {
-  border-top: 0;
-}
 
 .work-list {
   min-width: 0;
@@ -2412,8 +2358,7 @@ textarea.form-input {
     scroll-behavior: auto;
   }
 
-  .brand-cursor,
-  .ticker-track {
+  .brand-cursor {
     animation: none;
   }
 

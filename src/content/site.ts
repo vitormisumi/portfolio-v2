@@ -102,7 +102,6 @@ export interface SiteContent {
       langNames: Record<Lang, string>;
     };
   };
-  ticker: string[];
   work: {
     label: string;
     title: string;
@@ -156,19 +155,6 @@ export interface SiteContent {
     backToTop: string;
   };
 }
-
-const ticker: string[] = [
-  'ASTRO',
-  'SVELTE',
-  'TYPESCRIPT',
-  'JAVASCRIPT',
-  'TAILWIND CSS',
-  'DIRECTUS',
-  'SUPABASE',
-  'POSTGRESQL',
-  'PYTHON',
-  'FIGMA',
-];
 
 export const content: Record<Lang, SiteContent> = {
   en: {
@@ -310,7 +296,6 @@ export const content: Record<Lang, SiteContent> = {
         langNames: { en: 'English', pt: 'Portuguese' },
       },
     },
-    ticker,
     work: {
       label: '/work',
       title: 'Selected work',
@@ -372,7 +357,6 @@ export const content: Record<Lang, SiteContent> = {
         { label: 'Role', value: 'Freelance web developer' },
         { label: 'Location', value: 'Brazil — working remotely' },
         { label: 'Languages', value: 'English, Portuguese' },
-        { label: 'Stack', value: 'Astro, Svelte, TypeScript, Directus' },
       ],
     },
     contact: {
@@ -538,7 +522,6 @@ export const content: Record<Lang, SiteContent> = {
         langNames: { en: 'Inglês', pt: 'Português' },
       },
     },
-    ticker,
     work: {
       label: '/trabalhos',
       title: 'Trabalhos selecionados',
@@ -604,7 +587,6 @@ export const content: Record<Lang, SiteContent> = {
         { label: 'Atuação', value: 'Desenvolvedor web freelancer' },
         { label: 'Localização', value: 'Brasil — trabalho remoto' },
         { label: 'Idiomas', value: 'Inglês, português' },
-        { label: 'Stack', value: 'Astro, Svelte, TypeScript, Directus' },
       ],
     },
     contact: {

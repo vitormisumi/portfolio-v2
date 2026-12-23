@@ -526,16 +526,21 @@ export const HelpAndContentCommands = {
       expect(outputTexts(terminal), `services output includes ${line}`).toContain(line);
     }
 
+    const outputsBeforeAbout = outputTexts(terminal).length;
     await runCommand(terminal, 'about');
+    const aboutOutputs = outputTexts(terminal).slice(outputsBeforeAbout);
     for (const line of [
       'Modern stack, direct communication.',
       'Role: Freelance web developer',
       'Location: Brazil — working remotely',
       'Languages: English, Portuguese',
-      'Stack: Astro, Svelte, TypeScript, Directus',
     ]) {
-      expect(outputTexts(terminal), `about output includes ${line}`).toContain(line);
+      expect(aboutOutputs, `about output includes ${line}`).toContain(line);
     }
+    expect(
+      aboutOutputs.some((output) => output.includes('Stack:')),
+      'about output omits the Stack fact',
+    ).toBe(false);
 
     await runCommand(terminal, 'contact');
     for (const line of [
