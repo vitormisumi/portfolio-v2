@@ -5,8 +5,11 @@ import { expect, screen, userEvent, within } from 'storybook/test';
 import Header from './Header.astro';
 import {
   darkGlobals,
+  desktopGlobals,
   expectDarkTheme,
+  expectGridColumns,
   expectNoHorizontalOverflow,
+  expectNoOverlaps,
   expectPalette,
   expectViewport,
   expectVisible,
@@ -189,20 +192,22 @@ export const Portuguese = {
   args: { lang: 'pt' as Lang },
 };
 
-function headerParts() {
-  const t = content.en;
+function headerParts(lang: Lang = 'en') {
+  const t = content[lang];
   const header = screen.getByRole('banner');
   const inner = header.querySelector<HTMLElement>('.site-header-inner');
   const tools = header.querySelector<HTMLElement>('.site-tools');
+  const langSwitch = header.querySelector<HTMLElement>('.lang-switch');
   const trigger = header.querySelector<HTMLButtonElement>('.theme-trigger');
   const panel = header.querySelector<HTMLElement>('.theme-panel');
-  if (!inner || !tools || !trigger || !panel) {
+  if (!inner || !tools || !langSwitch || !trigger || !panel) {
     throw new Error('Header is missing its layout or theme picker elements');
   }
   const brand = within(header).getByRole('link', { name: 'Vitor Misumi' });
   const nav = within(header).getByRole('navigation', { name: t.nav.navLabel });
   const links = within(nav).getAllByRole('link');
-  return { t, header, inner, brand, nav, links, tools, trigger, panel };
+  const langLinks = Array.from(langSwitch.querySelectorAll<HTMLAnchorElement>('a'));
+  return { t, header, inner, brand, nav, links, langSwitch, langLinks, tools, trigger, panel };
 }
 
 function mobileMenuParts() {
@@ -463,15 +468,42 @@ function expectPanelWithinViewport(panel: HTMLElement): DOMRect {
   return rect;
 }
 
-function expectSingleRowHeader() {
-  const { t, header, inner, brand, nav, links, tools } = headerParts();
+function expectFullWidthHeaderBorder(header: HTMLElement, inner: HTMLElement): void {
+  const headerRect = header.getBoundingClientRect();
+  const headerStyle = getComputedStyle(header);
+  const innerStyle = getComputedStyle(inner);
+
+  expect(parseFloat(headerStyle.borderBottomWidth), 'site header bottom border is 1px').toBeCloseTo(
+    1,
+    1,
+  );
+  expect(headerStyle.borderBottomStyle, 'site header bottom border is solid').toBe('solid');
+  expect(innerStyle.borderBottomStyle, 'site header inner has no bottom border').toBe('none');
+  expect(
+    parseFloat(innerStyle.borderBottomWidth),
+    'site header inner bottom border width is 0',
+  ).toBe(0);
+  expect(headerRect.left, 'header border starts at viewport left').toBeCloseTo(0, 0);
+  expect(
+    Math.abs(headerRect.width - window.innerWidth),
+    'header border spans the viewport width',
+  ).toBeLessThanOrEqual(1);
+}
+
+function expectSingleRowHeader(lang: Lang = 'en') {
+  const { t, header, inner, brand, nav, links, langSwitch, langLinks, tools, trigger } =
+    headerParts(lang);
 
   expectNoHorizontalOverflow();
   expectVisibleInViewport(header);
   expectVisibleInViewport(brand);
   expectVisibleInViewport(nav);
+  expectVisibleInViewport(langSwitch);
   expectVisibleInViewport(tools);
   for (const link of links) {
+    expectVisibleInViewport(link);
+  }
+  for (const link of langLinks) {
     expectVisibleInViewport(link);
   }
   expect(links.map((link) => link.textContent)).toEqual([
@@ -480,17 +512,61 @@ function expectSingleRowHeader() {
     t.nav.about,
     t.nav.contact,
   ]);
+  expect(langLinks.map((link) => link.textContent?.trim())).toEqual(['EN', 'PT']);
 
-  expect(getComputedStyle(inner).flexWrap, 'header stays on one flex line').toBe('nowrap');
+  expectNoOverlaps([brand, nav, langSwitch, tools], 'header items');
+
+  const headerRect = header.getBoundingClientRect();
+  const innerRect = inner.getBoundingClientRect();
+  const innerStyle = getComputedStyle(inner);
+  const contentLeft =
+    innerRect.left + parseFloat(innerStyle.borderLeftWidth) + parseFloat(innerStyle.paddingLeft);
+  const contentRight =
+    innerRect.right - parseFloat(innerStyle.borderRightWidth) - parseFloat(innerStyle.paddingRight);
+  const headerCenter = headerRect.left + headerRect.width / 2;
 
   const brandRect = brand.getBoundingClientRect();
   const navRect = nav.getBoundingClientRect();
+  const langRect = langSwitch.getBoundingClientRect();
   const toolsRect = tools.getBoundingClientRect();
-  const centers = [brandRect, navRect, toolsRect].map((rect) => rect.top + rect.height / 2);
+  const triggerRect = trigger.getBoundingClientRect();
+
+  const centers = [brandRect, navRect, langRect, toolsRect].map(
+    (rect) => rect.top + rect.height / 2,
+  );
   const spread = Math.max(...centers) - Math.min(...centers);
-  expect(spread, 'brand, nav and tools are centered on one row').toBeLessThanOrEqual(2);
-  expect(navRect.left, 'nav sits after brand').toBeGreaterThanOrEqual(brandRect.right - 1);
-  expect(toolsRect.left, 'tools sit after nav').toBeGreaterThanOrEqual(navRect.right - 1);
+  expect(spread, 'brand, nav and right controls share one row').toBeLessThanOrEqual(2);
+
+  expect(
+    Math.abs(brandRect.left - contentLeft),
+    'brand aligns left in the header',
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(toolsRect.right - contentRight),
+    'right controls align to the right edge of header content',
+  ).toBeLessThanOrEqual(1);
+  expect(brandRect.right, 'brand stays left of nav').toBeLessThan(navRect.left);
+  expect(navRect.right, 'nav stays left of the right controls').toBeLessThan(langRect.left);
+  expect(langRect.left, 'language switch sits in the right header cluster').toBeGreaterThan(
+    headerCenter,
+  );
+
+  const navCenter = navRect.left + navRect.width / 2;
+  expect(
+    Math.abs(navCenter - headerCenter),
+    'navigation is horizontally centered in the header',
+  ).toBeLessThanOrEqual(1);
+
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const langGap = triggerRect.left - langRect.right;
+  expect(langGap, 'language switch sits left of the theme trigger').toBeGreaterThan(0);
+  expect(
+    Math.abs(langGap - rem),
+    'language switch keeps a ~1rem gap to the theme trigger',
+  ).toBeLessThanOrEqual(1);
+
+  expectGridColumns(inner, 3);
+  expectFullWidthHeaderBorder(header, inner);
   expectNoHorizontalOverflow();
 }
 
@@ -517,14 +593,12 @@ export const Mobile = {
       44,
     );
     const headerRect = header.getBoundingClientRect();
+    const headerBorder = parseFloat(getComputedStyle(header).borderBottomWidth);
+    expect(headerRect.height, 'mobile header total height stays 56px').toBeCloseTo(56, 0);
     expect(
-      Math.abs(headerRect.height - 56),
-      'mobile header height is about 56px',
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(innerRect.height - 56),
-      'mobile header row height is about 56px',
-    ).toBeLessThanOrEqual(2);
+      Math.abs(innerRect.height - (56 - headerBorder)),
+      'mobile header row height accounts for the header border',
+    ).toBeLessThanOrEqual(1);
 
     const brandRect = brand.getBoundingClientRect();
     const triggerRect = trigger.getBoundingClientRect();
@@ -689,7 +763,37 @@ export const Tablet = {
   play: async () => {
     await settleLayout();
     expectViewport('tablet');
-    expectSingleRowHeader();
+    expectSingleRowHeader('en');
+  },
+};
+
+export const TabletPtBr = {
+  args: { lang: 'pt' as Lang },
+  globals: tabletGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('tablet');
+    expectSingleRowHeader('pt');
+  },
+};
+
+export const Desktop = {
+  args: { lang: 'en' as Lang },
+  globals: desktopGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectSingleRowHeader('en');
+  },
+};
+
+export const DesktopPtBr = {
+  args: { lang: 'pt' as Lang },
+  globals: desktopGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectSingleRowHeader('pt');
   },
 };
 
@@ -1235,33 +1339,9 @@ export const Dark = {
     expectViewport('desktop');
     await waitForComponentScripts();
     expectDarkTheme();
-    expectNoHorizontalOverflow();
+    expectSingleRowHeader('en');
 
-    const { t, header, inner, brand, nav, links, tools, trigger, panel } = headerParts();
-
-    expectVisibleInViewport(header);
-    expectVisibleInViewport(brand);
-    expectVisibleInViewport(nav);
-    expectVisibleInViewport(tools);
-    for (const link of links) {
-      expectVisibleInViewport(link);
-    }
-    expect(links.map((link) => link.textContent)).toEqual([
-      t.nav.work,
-      t.nav.services,
-      t.nav.about,
-      t.nav.contact,
-    ]);
-
-    expect(getComputedStyle(inner).flexWrap, 'desktop header stays on one line').toBe('nowrap');
-    const brandRect = brand.getBoundingClientRect();
-    const navRect = nav.getBoundingClientRect();
-    const toolsRect = tools.getBoundingClientRect();
-    const centers = [brandRect, navRect, toolsRect].map((rect) => rect.top + rect.height / 2);
-    const spread = Math.max(...centers) - Math.min(...centers);
-    expect(spread, 'brand, nav and tools are centered on one row').toBeLessThanOrEqual(2);
-    expect(navRect.left, 'nav sits after brand').toBeGreaterThanOrEqual(brandRect.right - 1);
-    expect(toolsRect.left, 'tools sit after nav').toBeGreaterThanOrEqual(navRect.right - 1);
+    const { t, header, trigger, panel } = headerParts();
 
     expect(trigger).toHaveAttribute('aria-label', t.theme.label);
     expect(trigger).toHaveAttribute('title', t.theme.label);

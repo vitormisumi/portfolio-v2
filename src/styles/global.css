@@ -394,18 +394,21 @@ button {
   top: 0;
   z-index: 50;
   background: var(--bg);
-}
-
-.site-header-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding-block: 1.25rem;
   border-bottom: 1px solid var(--line);
 }
 
+.site-header-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(0.75rem, 2vw, 1.5rem);
+  padding-block: 1.25rem;
+}
+
 .brand {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -447,6 +450,9 @@ button {
 }
 
 .site-nav {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
   order: 1;
   display: flex;
   align-items: center;
@@ -497,13 +503,14 @@ button {
 }
 
 .site-tools {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
   order: 3;
   display: flex;
   align-items: center;
   gap: 1rem;
   flex-shrink: 0;
-  /* Compensate the 1.5rem header gap so lang-switch stays 1rem from the theme trigger. */
-  margin-left: -0.5rem;
 }
 
 .menu-toggle {
@@ -511,6 +518,10 @@ button {
 }
 
 .lang-switch {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  margin-right: calc(2.1rem + 1rem);
   order: 2;
   display: flex;
   align-items: center;
@@ -759,17 +770,27 @@ button {
 
 @media (max-width: 759.98px) {
   .site-header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     flex-wrap: nowrap;
     gap: 0.75rem;
-    min-height: 3.5rem;
+    /* Subtract the 1px border on .site-header so the total header height stays 3.5rem. */
+    min-height: calc(3.5rem - 1px);
     padding-block: 0;
   }
 
   .brand {
+    grid-column: auto;
+    grid-row: auto;
+    justify-self: auto;
     order: 1;
   }
 
   .site-tools {
+    grid-column: auto;
+    grid-row: auto;
+    justify-self: auto;
     order: 2;
     gap: 0.5rem;
     margin-left: auto;
@@ -815,6 +836,10 @@ button {
   }
 
   .lang-switch {
+    grid-column: auto;
+    grid-row: auto;
+    justify-self: auto;
+    margin-right: 0;
     gap: 0.25rem;
     padding-block: 0.35rem 0.75rem;
     padding-inline: clamp(1.25rem, 4vw, 3.5rem);
