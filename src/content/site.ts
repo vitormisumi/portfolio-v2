@@ -53,6 +53,7 @@ export interface SiteContent {
   };
   hero: {
     tag: string;
+    headline: string;
     name: string;
     lead: string;
     ctaPrimary: string;
@@ -206,8 +207,9 @@ export const content: Record<Lang, SiteContent> = {
     },
     hero: {
       tag: '/// WEB DESIGN & DEVELOPMENT',
+      headline: 'Fast, reliable websites & web apps',
       name: 'VITOR MISUMI',
-      lead: 'I help small businesses turn ideas into fast, reliable websites and web apps — from first sketch to launch.',
+      lead: 'Built for small businesses. From first sketch to launch.',
       ctaPrimary: 'Start a project ↓',
       ctaSecondary: 'See recent work',
     },
@@ -434,8 +436,9 @@ export const content: Record<Lang, SiteContent> = {
     },
     hero: {
       tag: '/// DESIGN E DESENVOLVIMENTO WEB',
+      headline: 'Websites e apps rápidos e confiáveis',
       name: 'VITOR MISUMI',
-      lead: 'Ajudo pequenos negócios a transformar ideias em websites e aplicativos web rápidos e confiáveis — do primeiro rascunho ao lançamento.',
+      lead: 'Feitos para pequenos negócios. Do primeiro rascunho ao lançamento.',
       ctaPrimary: 'Iniciar um projeto ↓',
       ctaSecondary: 'Ver trabalhos recentes',
     },

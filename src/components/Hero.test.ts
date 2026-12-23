@@ -7,15 +7,19 @@ import { terminalStoryProjects } from './terminal-fixtures';
 
 const { English, Portuguese } = composeStories(stories);
 
-test('Hero English renders heading, copy, CTAs and terminal card', async () => {
+test('Hero English renders heading, name, copy, CTAs and terminal card', async () => {
   await renderStory(English);
   const t = content.en;
 
   const heading = screen.getByRole('heading', { level: 1 });
-  expect(heading).toHaveAccessibleName(t.hero.name);
-  expect(heading).toHaveTextContent(t.hero.name);
+  expect(heading).toHaveAccessibleName(t.hero.headline);
+  expect(heading).toHaveTextContent(t.hero.headline);
 
-  const hero = screen.getByRole('region', { name: t.hero.name });
+  const subheading = screen.getByRole('heading', { level: 2 });
+  expect(subheading).toHaveAccessibleName(t.hero.name);
+  expect(subheading).toHaveTextContent(t.hero.name);
+
+  const hero = screen.getByRole('region', { name: t.hero.headline });
   expect(hero).toBeInTheDocument();
   expect(within(hero).getByText(t.hero.tag)).toBeInTheDocument();
   expect(within(hero).getByText(t.hero.lead)).toBeInTheDocument();
@@ -38,15 +42,19 @@ test('Hero English renders heading, copy, CTAs and terminal card', async () => {
   expect(terminal).not.toHaveTextContent(content.pt.terminal.statusOut);
 });
 
-test('Hero Portuguese renders translated heading, copy, CTAs and terminal card', async () => {
+test('Hero Portuguese renders translated heading, name, copy, CTAs and terminal card', async () => {
   await renderStory(Portuguese);
   const t = content.pt;
 
   const heading = screen.getByRole('heading', { level: 1 });
-  expect(heading).toHaveAccessibleName(t.hero.name);
-  expect(heading).toHaveTextContent(t.hero.name);
+  expect(heading).toHaveAccessibleName(t.hero.headline);
+  expect(heading).toHaveTextContent(t.hero.headline);
 
-  const hero = screen.getByRole('region', { name: t.hero.name });
+  const subheading = screen.getByRole('heading', { level: 2 });
+  expect(subheading).toHaveAccessibleName(t.hero.name);
+  expect(subheading).toHaveTextContent(t.hero.name);
+
+  const hero = screen.getByRole('region', { name: t.hero.headline });
   expect(hero).toBeInTheDocument();
   expect(within(hero).getByText(t.hero.tag)).toBeInTheDocument();
   expect(within(hero).getByText(t.hero.lead)).toBeInTheDocument();

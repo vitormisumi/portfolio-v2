@@ -958,19 +958,30 @@ button {
 .hero-title {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(3.25rem, 9vw, 6.75rem);
-  line-height: 0.88;
-  letter-spacing: -0.04em;
+  font-size: clamp(2.5rem, 5.2vw, 4.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .hero-title .cursor {
   color: var(--accent);
 }
 
+.hero-name {
+  margin-top: 1.25rem;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
 .hero-lead {
   max-width: 34ch;
-  margin-top: 1.5rem;
+  margin-top: 1rem;
   font-family: var(--font-body);
   font-size: clamp(1rem, 1.4vw, 1.15rem);
   line-height: 1.65;

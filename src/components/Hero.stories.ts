@@ -45,6 +45,7 @@ export const English = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    expectHeroHeadings('en');
     expectTerminalWiderThanCopy('en');
     expectEqualCtaWidths('en');
     expectNoHorizontalOverflow();
@@ -56,6 +57,7 @@ export const Portuguese = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    expectHeroHeadings('pt');
     expectTerminalWiderThanCopy('pt');
     expectEqualCtaWidths('pt');
     expectNoHorizontalOverflow();
@@ -90,16 +92,25 @@ export const EdgeDesktop = {
 
 function heroParts(lang: Lang = 'en') {
   const t = content[lang];
-  const hero = screen.getByRole('region', { name: t.hero.name });
+  const hero = screen.getByRole('region', { name: t.hero.headline });
   const copy = hero.querySelector<HTMLElement>('.hero-copy');
   if (!copy) {
     throw new Error('Hero is missing its copy column');
   }
   const heading = within(hero).getByRole('heading', { level: 1 });
+  const subheading = within(hero).getByRole('heading', { level: 2 });
   const terminal = within(hero).getByRole('complementary', { name: 'Terminal' });
   const ctaPrimary = within(hero).getByRole('link', { name: t.hero.ctaPrimary });
   const ctaSecondary = within(hero).getByRole('link', { name: t.hero.ctaSecondary });
-  return { t, hero, copy, heading, terminal, ctaPrimary, ctaSecondary };
+  return { t, hero, copy, heading, subheading, terminal, ctaPrimary, ctaSecondary };
+}
+
+function expectHeroHeadings(lang: Lang = 'en') {
+  const { t, heading, subheading } = heroParts(lang);
+  expect(heading).toHaveAccessibleName(t.hero.headline);
+  expect(heading).toHaveTextContent(t.hero.headline);
+  expect(subheading).toHaveAccessibleName(t.hero.name);
+  expect(subheading).toHaveTextContent(t.hero.name);
 }
 
 function expectEqualCtaWidths(lang: Lang = 'en') {
