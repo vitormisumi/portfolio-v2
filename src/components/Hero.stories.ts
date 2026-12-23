@@ -66,6 +66,8 @@ export const English = {
     await settleLayout();
     expectViewport('desktop');
     expectDesktopHero('en');
+    expectLeadSentencesOnSeparateLines('en');
+    expectLeadSentencesOnSingleLine('en');
   },
 };
 
@@ -75,6 +77,8 @@ export const Portuguese = {
     await settleLayout();
     expectViewport('desktop');
     expectDesktopHero('pt');
+    expectLeadSentencesOnSeparateLines('pt');
+    expectLeadSentencesOnSingleLine('pt');
   },
 };
 
@@ -90,6 +94,8 @@ export const EdgeDesktop = {
     await settleLayout();
     expect(window.innerWidth, 'edge desktop viewport width').toBe(960);
     expectDesktopHero('en');
+    expectLeadSentencesOnSeparateLines('en');
+    expectLeadSentencesOnSingleLine('en');
   },
 };
 
@@ -128,6 +134,64 @@ function expectHeroHeadings(lang: Lang = 'en') {
   expect(heading).toHaveTextContent(t.hero.headline);
   expect(subheading).toHaveAccessibleName(t.hero.name);
   expect(subheading).toHaveTextContent(t.hero.name);
+}
+
+function sentenceRects(lead: HTMLElement, sentence: string): DOMRect[] {
+  const walker = document.createTreeWalker(lead, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text;
+    const index = text.data.indexOf(sentence);
+    if (index === -1) continue;
+    const range = document.createRange();
+    range.setStart(text, index);
+    range.setEnd(text, index + sentence.length);
+    const rects = Array.from(range.getClientRects()).filter(
+      (rect) => rect.width > 0 && rect.height > 0,
+    );
+    if (rects.length > 0) return rects;
+  }
+  throw new Error(`Hero lead sentence not found: ${sentence}`);
+}
+
+function expectLeadSentencesOnSeparateLines(lang: Lang = 'en') {
+  const { t, hero } = heroParts(lang);
+  const lead = hero.querySelector<HTMLElement>('.hero-lead');
+  if (!lead) {
+    throw new Error('Hero is missing its lead paragraph');
+  }
+
+  const normalizedText = (lead.textContent ?? '').replace(/\s+/g, ' ').trim();
+  expect(normalizedText, 'hero lead text keeps both sentences and their separating space').toBe(
+    t.hero.lead,
+  );
+
+  const sentences = t.hero.lead.split(/(?<=\.)\s+/);
+  expect(sentences, 'hero lead has two sentences').toHaveLength(2);
+
+  const firstRects = sentenceRects(lead, sentences[0]!);
+  const secondRects = sentenceRects(lead, sentences[1]!);
+  const firstBottom = Math.max(...firstRects.map((rect) => rect.bottom));
+  const secondTop = Math.min(...secondRects.map((rect) => rect.top));
+  expect(
+    secondTop,
+    'second lead sentence starts on a new line below the first sentence',
+  ).toBeGreaterThanOrEqual(firstBottom - 1);
+}
+
+function expectLeadSentencesOnSingleLine(lang: Lang = 'en') {
+  const { t, hero } = heroParts(lang);
+  const lead = hero.querySelector<HTMLElement>('.hero-lead');
+  if (!lead) {
+    throw new Error('Hero is missing its lead paragraph');
+  }
+
+  const sentences = t.hero.lead.split(/(?<=\.)\s+/);
+  expect(sentences, 'hero lead has two sentences').toHaveLength(2);
+
+  sentences.forEach((sentence, index) => {
+    const tops = new Set(sentenceRects(lead, sentence).map((rect) => Math.round(rect.top)));
+    expect(tops.size, `desktop lead sentence ${index + 1} stays on a single line`).toBe(1);
+  });
 }
 
 function expectEqualCtaWidths(lang: Lang = 'en') {
@@ -351,6 +415,7 @@ export const Mobile = {
     await settleLayout();
     expectViewport('mobile');
     expectStackedHero('en', 'mobile');
+    expectLeadSentencesOnSeparateLines('en');
   },
 };
 
@@ -361,6 +426,7 @@ export const Tablet = {
     await settleLayout();
     expectViewport('tablet');
     expectStackedHero('en', 'tablet');
+    expectLeadSentencesOnSeparateLines('en');
   },
 };
 
@@ -371,6 +437,7 @@ export const PortugueseMobile = {
     await settleLayout();
     expectViewport('mobile');
     expectStackedHero('pt', 'mobile');
+    expectLeadSentencesOnSeparateLines('pt');
   },
 };
 
@@ -381,6 +448,7 @@ export const PortugueseTablet = {
     await settleLayout();
     expectViewport('tablet');
     expectStackedHero('pt', 'tablet');
+    expectLeadSentencesOnSeparateLines('pt');
   },
 };
 

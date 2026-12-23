@@ -1009,7 +1009,7 @@ button {
 }
 
 .hero-lead {
-  max-width: 34ch;
+  max-width: 38ch;
   margin-top: 1rem;
   font-family: var(--font-body);
   font-size: clamp(1rem, 1.4vw, 1.15rem);
@@ -1358,55 +1358,6 @@ button {
   }
 }
 
-/* Ticker ----------------------------------------------------------------- */
-
-.ticker {
-  overflow: hidden;
-  padding-block: 0.85rem;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.ticker-track {
-  display: flex;
-  width: max-content;
-  animation: ticker-scroll 45s linear infinite;
-}
-
-.ticker-list {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  white-space: nowrap;
-}
-
-.ticker-list li {
-  color: var(--accent);
-  font-weight: 400;
-}
-
-.ticker-list li::after {
-  content: '/';
-  margin-inline: 1.1rem;
-  color: var(--muted);
-  opacity: 0.55;
-}
-
-@keyframes ticker-scroll {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* Section heading pattern ----------------------------------------------- */
 
 .section-head {
@@ -1453,11 +1404,6 @@ button {
 }
 
 /* Work ------------------------------------------------------------------- */
-
-/* The ticker above already supplies the rule between it and this section. */
-.work-section {
-  border-top: 0;
-}
 
 .work-list {
   min-width: 0;
@@ -1618,7 +1564,7 @@ button {
 }
 
 .work-gallery-body {
-  padding: 0.7rem 0 1.15rem;
+  padding: 0 0 1.15rem;
 }
 
 .embedded-gallery {
@@ -1638,19 +1584,6 @@ button {
     var(--panel-shadow);
 }
 
-.gallery-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 1.1rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.gallery-heading {
-  min-width: 0;
-}
-
 .gallery-kicker {
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -1665,13 +1598,6 @@ button {
   font-size: clamp(1.1rem, 2vw, 1.4rem);
   line-height: 1.15;
   overflow-wrap: break-word;
-}
-
-.gallery-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.55rem;
 }
 
 .gallery-visit,
@@ -1960,12 +1886,7 @@ html.lightbox-open {
 
 @media (max-width: 759.98px) {
   .work-gallery-body {
-    padding: 0.6rem 0 0.9rem;
-  }
-
-  .gallery-head {
-    flex-wrap: wrap;
-    padding: 0.72rem 0.85rem;
+    padding: 0 0 0.9rem;
   }
 
   .gallery-stage {
@@ -2105,13 +2026,6 @@ html.lightbox-open {
   height: 1.25rem;
 }
 
-.service-id {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-}
-
 .service-title {
   margin: 0.95rem 0 0.45rem;
   font-family: var(--font-display);
@@ -2130,7 +2044,6 @@ html.lightbox-open {
 .service-items {
   margin-top: 1.05rem;
   margin-bottom: 1rem;
-  border-top: 1px solid var(--line);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.5;
@@ -2138,10 +2051,6 @@ html.lightbox-open {
 
 .service-items li {
   padding-block: 0.55rem;
-}
-
-.service-items li + li {
-  border-top: 1px solid var(--line);
 }
 
 .service-items li:last-child {
@@ -2566,8 +2475,7 @@ textarea.form-input {
     scroll-behavior: auto;
   }
 
-  .brand-cursor,
-  .ticker-track {
+  .brand-cursor {
     animation: none;
   }
 

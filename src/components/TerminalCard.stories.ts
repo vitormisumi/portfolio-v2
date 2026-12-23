@@ -526,15 +526,34 @@ export const HelpAndContentCommands = {
       expect(outputTexts(terminal), `services output includes ${line}`).toContain(line);
     }
 
+    const outputsBeforeAbout = outputTexts(terminal).length;
     await runCommand(terminal, 'about');
+    const aboutOutputs = outputTexts(terminal).slice(outputsBeforeAbout);
     for (const line of [
       'Modern stack, direct communication.',
       'Role: Freelance web developer',
       'Location: Brazil — working remotely',
       'Languages: English, Portuguese',
-      'Stack: Astro, Svelte, TypeScript, Directus',
     ]) {
-      expect(outputTexts(terminal), `about output includes ${line}`).toContain(line);
+      expect(aboutOutputs, `about output includes ${line}`).toContain(line);
+    }
+    expect(
+      aboutOutputs.some((output) => output.includes('Stack:')),
+      'about output omits the Stack fact',
+    ).toBe(false);
+
+    await runCommand(terminal, 'stack');
+    for (const line of [
+      'frameworks: Astro, Svelte',
+      'languages: TypeScript, JavaScript, Python',
+      'styling: Tailwind CSS',
+      'cms: Directus',
+      'baas: Supabase',
+      'database: PostgreSQL',
+      'deployment: Netlify',
+      'design: Figma',
+    ]) {
+      expect(outputTexts(terminal), `stack output includes ${line}`).toContain(line);
     }
 
     await runCommand(terminal, 'contact');
@@ -1017,6 +1036,21 @@ export const PortugueseInteractive = {
       );
       expect(outputs, 'theme usage message is localized').toContain('uso: theme [modo|paleta]');
       expect(outputs).not.toContain('mode: Dark · palette: Ink & Copper');
+
+      await runCommand(terminal, 'stack', 'pt');
+      const stackOutputs = outputTexts(terminal);
+      for (const line of [
+        'frameworks: Astro, Svelte',
+        'linguagens: TypeScript, JavaScript, Python',
+        'estilização: Tailwind CSS',
+        'cms: Directus',
+        'baas: Supabase',
+        'banco de dados: PostgreSQL',
+        'deploy: Netlify',
+        'design: Figma',
+      ]) {
+        expect(stackOutputs, `stack pt output includes ${line}`).toContain(line);
+      }
     } finally {
       restoreRootTheme(previous);
     }

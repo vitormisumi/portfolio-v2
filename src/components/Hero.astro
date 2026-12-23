@@ -11,6 +11,7 @@ interface Props {
 const { lang, projects } = Astro.props;
 const t = content[lang];
 const hasImages = projects.some((project) => project.images.length > 0);
+const leadSentences = t.hero.lead.split(/(?<=\.)\s+/);
 ---
 
 <section
@@ -26,7 +27,17 @@ const hasImages = projects.some((project) => project.images.length > 0);
       </span>
     </h1>
     <h2 class="hero-name">{t.hero.name}</h2>
-    <p class="hero-lead">{t.hero.lead}</p>
+    <p class="hero-lead">
+      {leadSentences.map((sentence, index) =>
+        index === 0 ? (
+          sentence
+        ) : (
+          <>
+            <br /> {sentence}
+          </>
+        ),
+      )}
+    </p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="#contact">
         {t.hero.ctaPrimary}

@@ -9,6 +9,7 @@ export type TerminalCommand =
   | 'work'
   | 'services'
   | 'about'
+  | 'stack'
   | 'contact'
   | 'theme'
   | 'lang'
@@ -107,7 +108,6 @@ export interface SiteContent {
       langNames: Record<Lang, string>;
     };
   };
-  ticker: string[];
   work: {
     label: string;
     title: string;
@@ -137,6 +137,7 @@ export interface SiteContent {
     paragraphs: string[];
     facts: { label: string; value: string }[];
   };
+  stack: { label: string; items: string[] }[];
   contact: {
     label: string;
     title: string;
@@ -161,19 +162,6 @@ export interface SiteContent {
     backToTop: string;
   };
 }
-
-const ticker: string[] = [
-  'ASTRO',
-  'SVELTE',
-  'TYPESCRIPT',
-  'JAVASCRIPT',
-  'TAILWIND CSS',
-  'DIRECTUS',
-  'SUPABASE',
-  'POSTGRESQL',
-  'PYTHON',
-  'FIGMA',
-];
 
 export const content: Record<Lang, SiteContent> = {
   en: {
@@ -259,6 +247,10 @@ export const content: Record<Lang, SiteContent> = {
           usage: 'about',
           description: 'show a short bio and facts',
         },
+        stack: {
+          usage: 'stack',
+          description: 'list the tools and technologies I use, by category',
+        },
         contact: {
           usage: 'contact',
           description: 'show the contact note and social links',
@@ -320,7 +312,6 @@ export const content: Record<Lang, SiteContent> = {
         langNames: { en: 'English', pt: 'Portuguese' },
       },
     },
-    ticker,
     work: {
       label: '/work',
       title: 'Selected work',
@@ -382,9 +373,18 @@ export const content: Record<Lang, SiteContent> = {
         { label: 'Role', value: 'Freelance web developer' },
         { label: 'Location', value: 'Brazil — working remotely' },
         { label: 'Languages', value: 'English, Portuguese' },
-        { label: 'Stack', value: 'Astro, Svelte, TypeScript, Directus' },
       ],
     },
+    stack: [
+      { label: 'frameworks', items: ['Astro', 'Svelte'] },
+      { label: 'languages', items: ['TypeScript', 'JavaScript', 'Python'] },
+      { label: 'styling', items: ['Tailwind CSS'] },
+      { label: 'cms', items: ['Directus'] },
+      { label: 'baas', items: ['Supabase'] },
+      { label: 'database', items: ['PostgreSQL'] },
+      { label: 'deployment', items: ['Netlify'] },
+      { label: 'design', items: ['Figma'] },
+    ],
     contact: {
       label: '/contact',
       title: "Let's build something.",
@@ -492,6 +492,10 @@ export const content: Record<Lang, SiteContent> = {
           usage: 'about',
           description: 'mostra uma breve biografia e fatos',
         },
+        stack: {
+          usage: 'stack',
+          description: 'lista as ferramentas e tecnologias que uso, por categoria',
+        },
         contact: {
           usage: 'contact',
           description: 'mostra a nota de contato e os links sociais',
@@ -553,7 +557,6 @@ export const content: Record<Lang, SiteContent> = {
         langNames: { en: 'Inglês', pt: 'Português' },
       },
     },
-    ticker,
     work: {
       label: '/trabalhos',
       title: 'Trabalhos selecionados',
@@ -619,9 +622,18 @@ export const content: Record<Lang, SiteContent> = {
         { label: 'Atuação', value: 'Desenvolvedor web freelancer' },
         { label: 'Localização', value: 'Brasil — trabalho remoto' },
         { label: 'Idiomas', value: 'Inglês, português' },
-        { label: 'Stack', value: 'Astro, Svelte, TypeScript, Directus' },
       ],
     },
+    stack: [
+      { label: 'frameworks', items: ['Astro', 'Svelte'] },
+      { label: 'linguagens', items: ['TypeScript', 'JavaScript', 'Python'] },
+      { label: 'estilização', items: ['Tailwind CSS'] },
+      { label: 'cms', items: ['Directus'] },
+      { label: 'baas', items: ['Supabase'] },
+      { label: 'banco de dados', items: ['PostgreSQL'] },
+      { label: 'deploy', items: ['Netlify'] },
+      { label: 'design', items: ['Figma'] },
+    ],
     contact: {
       label: '/contato',
       title: 'Vamos construir algo?',

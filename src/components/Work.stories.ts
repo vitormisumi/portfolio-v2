@@ -414,7 +414,6 @@ function inlineGallery(project: WorkProject, lang: Lang = 'en') {
     throw new Error(`Work is missing the inline gallery for project ${project.id}`);
   }
   const region = panel.querySelector<HTMLElement>('.embedded-gallery');
-  const title = panel.querySelector<HTMLElement>('.gallery-title');
   const expand = panel.querySelector<HTMLButtonElement>('.gallery-expand');
   const image = panel.querySelector<HTMLImageElement>('.gallery-image');
   const counter = panel.querySelector<HTMLElement>('.gallery-counter');
@@ -422,8 +421,7 @@ function inlineGallery(project: WorkProject, lang: Lang = 'en') {
   const next = panel.querySelector<HTMLButtonElement>('.gallery-next');
   const hint = panel.querySelector<HTMLElement>('.gallery-expand-hint');
   const thumbs = Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-gallery-thumb]'));
-  const visit = panel.querySelector<HTMLAnchorElement>('.gallery-visit');
-  if (!region || !title || !expand || !image || !counter || !hint) {
+  if (!region || !expand || !image || !counter || !hint) {
     throw new Error(`Inline gallery for project ${project.id} is missing its core controls`);
   }
   return {
@@ -431,7 +429,6 @@ function inlineGallery(project: WorkProject, lang: Lang = 'en') {
     row,
     panel,
     region,
-    title,
     expand,
     image,
     counter,
@@ -439,8 +436,48 @@ function inlineGallery(project: WorkProject, lang: Lang = 'en') {
     next,
     hint,
     thumbs,
-    visit,
   };
+}
+
+function expectNoInlineHeader(
+  panel: HTMLElement,
+  project: WorkProject,
+  index: string,
+  lang: Lang = 'en',
+) {
+  const wrapper = content[lang].work;
+  expect(panel.querySelector('.gallery-head'), 'inline gallery has no header block').toBeNull();
+  expect(panel.querySelector('.gallery-kicker'), 'inline gallery has no kicker').toBeNull();
+  expect(panel.querySelector('.gallery-title'), 'inline gallery has no title heading').toBeNull();
+  expect(panel.querySelector('h3'), 'inline gallery has no heading element').toBeNull();
+  expect(panel.querySelector('a.gallery-visit'), 'inline gallery has no visit link').toBeNull();
+  expect(panel).toHaveAttribute('data-kicker', `${wrapper.label} · ${index}`);
+  if (project.link) {
+    expect(panel).toHaveAttribute('data-link', project.link);
+  } else {
+    expect(panel).not.toHaveAttribute('data-link');
+  }
+}
+
+function expectGalleryBodyFlushWithTrigger(
+  inline: ReturnType<typeof inlineGallery>,
+  expectedBottomPadding: number,
+) {
+  const body = inline.panel.querySelector<HTMLElement>('.work-gallery-body');
+  expect(body, 'inline gallery has a body wrapper').not.toBeNull();
+  const style = getComputedStyle(body!);
+  expect(style.paddingTop, 'gallery body has no top padding').toBe('0px');
+  expect(
+    Number.parseFloat(style.paddingBottom),
+    'gallery body retains its bottom spacing',
+  ).toBeCloseTo(expectedBottomPadding, 1);
+
+  const rowRect = inline.row.getBoundingClientRect();
+  const regionRect = inline.region.getBoundingClientRect();
+  expect(
+    Math.abs(regionRect.top - rowRect.bottom),
+    'embedded gallery top edge aligns with the trigger row bottom edge',
+  ).toBeLessThanOrEqual(1);
 }
 
 function lightboxParts(lang: Lang = 'en') {
@@ -745,6 +782,10 @@ function expectWorkRows(
   const { data, section, heading, rows, categories } = workParts(projects, lang);
   const columnCount = viewport === 'mobile' ? 4 : 5;
 
+  expect(section).toHaveClass('work-section');
+  expect(getComputedStyle(section).borderTopWidth, 'work section keeps its top divider').toBe(
+    '1px',
+  );
   expectVisibleInViewport(section);
   expectVisibleInViewport(heading);
   expect(categories.map((category) => category.textContent)).toEqual(
@@ -820,7 +861,7 @@ export const InlineGallery = {
     const t = content.en.work;
     const g = t.gallery;
     const project = enProjects[0]!;
-    const { row, panel, region, expand, image, counter, prev, next, hint, thumbs, visit, title } =
+    const { row, panel, region, expand, image, counter, prev, next, hint, thumbs } =
       inlineGallery(project);
 
     expect(row).toHaveAttribute('aria-expanded', 'true');
@@ -830,9 +871,10 @@ export const InlineGallery = {
     expect(panel).not.toHaveAttribute('inert');
     expect(panel).not.toHaveAttribute('aria-hidden');
     expect(region).toHaveAttribute('role', 'region');
-    expect(region).toHaveAttribute('aria-labelledby', title.id);
-    expect(title).toHaveTextContent(project.title);
+    expect(region).toHaveAttribute('aria-label', project.title);
+    expect(region).not.toHaveAttribute('aria-labelledby');
     expect(screen.getByRole('region', { name: project.title })).toBe(region);
+    expectNoInlineHeader(panel, project, '01');
 
     expect(screen.queryByRole('dialog'), 'inline gallery is not a dialog').toBeNull();
     expect(panel.querySelector('.gallery-close'), 'inline gallery has no close button').toBeNull();
@@ -845,7 +887,10 @@ export const InlineGallery = {
     expect(screen.getByRole('button', { name: `${g.enlargeLabel} ${project.title}` })).toBe(expand);
     expect(hint).toHaveTextContent(`${g.enlarge} ⤢`);
     expect(hint).toHaveAttribute('aria-hidden', 'true');
-    expect(visit, 'unlinked project has no inline visit link').toBeNull();
+    expect(
+      within(panel).queryByRole('link', { name: new RegExp(g.visit) }),
+      'unlinked project has no inline visit link',
+    ).toBeNull();
 
     expand.focus();
     await userEvent.keyboard('{Escape}');
@@ -922,6 +967,36 @@ export const InlineGallery = {
     expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
 
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const GallerySpacing = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: desktopGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('desktop');
+    const inline = inlineGallery(enProjects[0]!);
+    expect(inline.row).toHaveAttribute('aria-expanded', 'true');
+    expect(inline.panel).toHaveClass('is-open');
+    expectGalleryBodyFlushWithTrigger(inline, 18.4);
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const GallerySpacingMobile = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: mobileGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('mobile');
+    const inline = inlineGallery(enProjects[0]!);
+    expect(inline.row).toHaveAttribute('aria-expanded', 'true');
+    expect(inline.panel).toHaveClass('is-open');
+    expectGalleryBodyFlushWithTrigger(inline, 14.4);
     expectNoHorizontalOverflow();
   },
 };
@@ -1293,6 +1368,7 @@ export const Lightbox = {
     const inline = inlineGallery(project);
     const lb = lightboxParts('en');
 
+    expectNoInlineHeader(inline.panel, project, '01');
     expect(lb.dialog.open, 'lightbox starts closed').toBe(false);
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -1303,6 +1379,9 @@ export const Lightbox = {
     expect(lb.title).toHaveTextContent(project.title);
     expect(lb.title).toHaveAttribute('id', 'work-lightbox-title');
     expect(lb.kicker).toHaveTextContent(`${t.label} · 01`);
+    expect(lb.kicker.textContent, 'lightbox kicker comes from the panel data').toBe(
+      inline.panel.dataset.kicker,
+    );
     expect(document.documentElement).toHaveClass('lightbox-open');
     expect(getComputedStyle(document.documentElement).overflow).toBe('hidden');
     expect(document.activeElement, 'close button receives focus').toBe(lb.close);
@@ -1714,7 +1793,7 @@ export const GalleryLinks = {
     );
 
     const unlinkedInline = inlineGallery(unlinked);
-    expect(unlinkedInline.visit, 'unlinked inline gallery has no visit link').toBeNull();
+    expectNoInlineHeader(unlinkedInline.panel, unlinked, '01');
     expect(
       within(unlinkedInline.panel).queryByRole('link', { name: new RegExp(t.gallery.visit) }),
     ).toBeNull();
@@ -1733,20 +1812,23 @@ export const GalleryLinks = {
     const linkedInline = inlineGallery(linked);
     expect(linkedInline.row.querySelectorAll('a, [href]')).toHaveLength(0);
     await switchProject(linked);
-    expect(linkedInline.visit, 'linked inline gallery renders a visit link').not.toBeNull();
-    expect(linkedInline.visit).toHaveAttribute('href', 'https://maria-bonita.it/');
-    expect(linkedInline.visit).toHaveAttribute('target', '_blank');
-    expect(linkedInline.visit).toHaveAttribute('rel', 'noopener');
-    expect(linkedInline.visit).toHaveTextContent(t.gallery.visit);
+    expectNoInlineHeader(linkedInline.panel, linked, '03');
     expect(
-      within(linkedInline.panel).getByRole('link', { name: new RegExp(t.gallery.visit) }),
-    ).toBe(linkedInline.visit);
+      within(linkedInline.panel).queryByRole('link', { name: new RegExp(t.gallery.visit) }),
+      'linked project keeps its visit link out of the inline panel',
+    ).toBeNull();
 
     await userEvent.click(linkedInline.expand);
     lb = lightboxParts('en');
     expect(lb.dialog.open, 'linked lightbox opens').toBe(true);
+    expect(lb.title).toHaveTextContent(linked.title);
+    expect(lb.kicker).toHaveTextContent(`${t.label} · 03`);
+    expect(lb.kicker.textContent, 'linked lightbox kicker comes from the panel data').toBe(
+      linkedInline.panel.dataset.kicker,
+    );
     expect(lb.visit.hidden, 'linked lightbox shows its visit link').toBe(false);
     expect(lb.visit).toHaveAttribute('href', 'https://maria-bonita.it/');
+    expect(lb.visit).toHaveAttribute('href', linkedInline.panel.dataset.link ?? '');
     expect(lb.visit).toHaveAttribute('target', '_blank');
     expect(lb.visit).toHaveAttribute('rel', 'noopener');
     expect(lb.visit).toHaveTextContent(t.gallery.visit);
@@ -1761,10 +1843,10 @@ export const GalleryLinks = {
 
     const unlinkedAgain = inlineGallery(unlinked);
     await switchProject(unlinked);
-    expect(
-      unlinkedAgain.visit,
-      'switching back to an unlinked project removes the link',
-    ).toBeNull();
+    expectNoInlineHeader(unlinkedAgain.panel, unlinked, '01');
+    expect(unlinkedAgain.panel, 'switching back clears the panel link').not.toHaveAttribute(
+      'data-link',
+    );
     await userEvent.click(unlinkedAgain.expand);
     lb = lightboxParts('en');
     expect(lb.dialog.open).toBe(true);
@@ -1796,8 +1878,11 @@ export const GalleryPortuguese = {
     expect(linkedInline.hint).toHaveTextContent('Ampliar ⤢');
     expect(linkedInline.prev).toHaveAttribute('aria-label', 'Imagem anterior');
     expect(linkedInline.next).toHaveAttribute('aria-label', 'Próxima imagem');
-    expect(linkedInline.visit).toHaveAttribute('href', 'https://www.planenrac.com.br');
-    expect(linkedInline.visit).toHaveTextContent('Visitar site');
+    expectNoInlineHeader(linkedInline.panel, project, '06', 'pt');
+    expect(
+      within(linkedInline.panel).queryByRole('link', { name: /Visitar site/ }),
+      'Portuguese inline panel has no visit link',
+    ).toBeNull();
     expect(within(linkedInline.panel).getByRole('group', { name: 'Imagens do projeto' })).toBe(
       linkedInline.panel.querySelector('.gallery-thumbs'),
     );
@@ -1814,6 +1899,9 @@ export const GalleryPortuguese = {
     expect(lb.close).toHaveAttribute('aria-label', 'Fechar imagem ampliada');
     expect(lb.title).toHaveTextContent(project.title);
     expect(lb.kicker).toHaveTextContent('/trabalhos · 06');
+    expect(lb.kicker.textContent, 'Portuguese lightbox kicker comes from the panel data').toBe(
+      linkedInline.panel.dataset.kicker,
+    );
     expect(lb.prev).toHaveAttribute('aria-label', 'Imagem anterior');
     expect(lb.next).toHaveAttribute('aria-label', 'Próxima imagem');
     expect(within(lb.dialog).getByRole('button', { name: 'Fechar imagem ampliada' })).toBe(

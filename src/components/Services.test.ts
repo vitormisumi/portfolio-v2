@@ -18,13 +18,10 @@ function assertServices(lang: Lang, otherLang: Lang) {
   expect(within(section).getByText(t.services.label)).toBeInTheDocument();
   expect(within(section).getByText(t.services.intro)).toBeInTheDocument();
 
-  const firstService = t.services.items[0]!;
-  const lastService = t.services.items[t.services.items.length - 1]!;
-  const range = `${firstService.id} — ${lastService.id}`;
   const headRow = section.querySelector('.section-head-row');
-  expect(headRow, 'services label and range share the section head row').not.toBeNull();
+  expect(headRow, 'services label sits in the section head row').not.toBeNull();
   expect(within(headRow as HTMLElement).getByText(t.services.label)).toBeInTheDocument();
-  expect(within(headRow as HTMLElement).getByText(range)).toBeInTheDocument();
+  expect(section.querySelector('.section-range'), 'services section has no range label').toBeNull();
 
   const cards = Array.from(section.querySelectorAll('.service-card'));
   expect(cards).toHaveLength(t.services.items.length);
@@ -33,7 +30,11 @@ function assertServices(lang: Lang, otherLang: Lang) {
     const card = cards[i]!;
     const cardQueries = within(card as HTMLElement);
     expect(card.tagName).toBe('ARTICLE');
-    expect(cardQueries.getByText(service.id)).toBeInTheDocument();
+    expect(
+      card.querySelector('.service-id'),
+      `${service.id} card has no service id label`,
+    ).toBeNull();
+    expect(cardQueries.queryByText(service.id)).not.toBeInTheDocument();
     expect(cardQueries.getByRole('heading', { level: 3, name: service.title })).toBeInTheDocument();
     expect(cardQueries.getByText(service.summary)).toBeInTheDocument();
 
