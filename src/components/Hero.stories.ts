@@ -2,7 +2,7 @@ import type { Lang } from '../content/site';
 import { content } from '../content/site';
 import { expect, screen, within } from 'storybook/test';
 import Hero from './Hero.astro';
-import { terminalStoryProjects } from './terminal-fixtures';
+import { heroNoImageProjects, heroPtProjects, heroWorkProjects } from './hero-fixtures';
 import {
   darkGlobals,
   expectDarkTheme,
@@ -29,7 +29,7 @@ const edgeDesktopGlobals = {
 const meta = {
   title: 'Components/Hero',
   component: Hero,
-  args: { lang: 'en' as Lang, projects: terminalStoryProjects },
+  args: { lang: 'en' as Lang, projects: heroWorkProjects },
   argTypes: {
     lang: {
       control: 'inline-radio' as const,
@@ -41,31 +41,31 @@ const meta = {
 export default meta;
 
 export const English = {
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: heroWorkProjects },
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
     expectHeroHeadings('en');
-    expectTerminalWiderThanCopy('en');
+    expectPreviewWiderThanCopy('en');
     expectEqualCtaWidths('en');
     expectNoHorizontalOverflow();
   },
 };
 
 export const Portuguese = {
-  args: { lang: 'pt' as Lang },
+  args: { lang: 'pt' as Lang, projects: heroPtProjects },
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
     expectHeroHeadings('pt');
-    expectTerminalWiderThanCopy('pt');
+    expectPreviewWiderThanCopy('pt');
     expectEqualCtaWidths('pt');
     expectNoHorizontalOverflow();
   },
 };
 
 export const EdgeDesktop = {
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: heroWorkProjects },
   globals: edgeDesktopGlobals,
   parameters: {
     viewport: {
@@ -76,16 +76,17 @@ export const EdgeDesktop = {
     await settleLayout();
     expect(window.innerWidth, 'edge desktop viewport width').toBe(960);
 
-    const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts('en');
+    const { hero, copy, heading, preview, ctaPrimary, ctaSecondary } = heroParts('en');
     expectGridColumns(hero, 2);
-    expectTerminalWiderThanCopy('en');
+    expectPreviewWiderThanCopy('en');
     expectVisibleInViewport(hero);
     expectVisibleInViewport(copy);
     expectVisibleInViewport(heading);
-    expectVisibleInViewport(terminal);
+    expectVisibleInViewport(preview);
     expectVisibleInViewport(ctaPrimary);
     expectVisibleInViewport(ctaSecondary);
-    expectNoOverlaps([copy, terminal], 'hero copy and terminal');
+    expectNoOverlaps([copy, preview], 'hero copy and work preview');
+    expectAlignedRow(copy, preview, 'copy and work preview');
     expectNoHorizontalOverflow();
   },
 };
@@ -99,10 +100,10 @@ function heroParts(lang: Lang = 'en') {
   }
   const heading = within(hero).getByRole('heading', { level: 1 });
   const subheading = within(hero).getByRole('heading', { level: 2 });
-  const terminal = within(hero).getByRole('complementary', { name: 'Terminal' });
+  const preview = within(hero).getByRole('complementary', { name: t.hero.workPreview.label });
   const ctaPrimary = within(hero).getByRole('link', { name: t.hero.ctaPrimary });
   const ctaSecondary = within(hero).getByRole('link', { name: t.hero.ctaSecondary });
-  return { t, hero, copy, heading, subheading, terminal, ctaPrimary, ctaSecondary };
+  return { t, hero, copy, heading, subheading, preview, ctaPrimary, ctaSecondary };
 }
 
 function expectHeroHeadings(lang: Lang = 'en') {
@@ -114,7 +115,10 @@ function expectHeroHeadings(lang: Lang = 'en') {
 }
 
 function expectEqualCtaWidths(lang: Lang = 'en') {
-  const { hero, ctaPrimary, ctaSecondary } = heroParts(lang);
+  const t = content[lang];
+  const hero = screen.getByRole('region', { name: t.hero.headline });
+  const ctaPrimary = within(hero).getByRole('link', { name: t.hero.ctaPrimary });
+  const ctaSecondary = within(hero).getByRole('link', { name: t.hero.ctaSecondary });
   const actions = Array.from(hero.querySelectorAll<HTMLElement>('.hero-actions .btn'));
   expect(actions, 'hero actions contain both CTA buttons').toHaveLength(2);
   expect(actions[0], 'primary CTA is a hero action button').toBe(ctaPrimary);
@@ -130,46 +134,62 @@ function expectEqualCtaWidths(lang: Lang = 'en') {
   ).toBeLessThanOrEqual(1);
 }
 
-function expectTerminalWiderThanCopy(lang: Lang = 'en') {
-  const { hero, copy, terminal } = heroParts(lang);
+function expectPreviewWiderThanCopy(lang: Lang = 'en') {
+  const { hero, copy, preview } = heroParts(lang);
   expectGridColumns(hero, 2);
   const copyWidth = copy.getBoundingClientRect().width;
-  const terminalWidth = terminal.getBoundingClientRect().width;
+  const previewWidth = preview.getBoundingClientRect().width;
   expect(copyWidth, 'hero copy column has a rendered width').toBeGreaterThan(0);
   expect(
-    terminalWidth,
-    'desktop terminal column is wider than the hero copy column',
+    previewWidth,
+    'desktop work preview column is wider than the hero copy column',
   ).toBeGreaterThan(copyWidth);
 }
 
+function expectAlignedRow(left: Element, right: Element, label: string) {
+  const leftRect = left.getBoundingClientRect();
+  const rightRect = right.getBoundingClientRect();
+  expect(rightRect.left, `${label} sit beside each other`).toBeGreaterThanOrEqual(
+    leftRect.right - 1,
+  );
+  const leftCenter = leftRect.top + leftRect.height / 2;
+  const rightCenter = rightRect.top + rightRect.height / 2;
+  expect(
+    Math.abs(leftCenter - rightCenter),
+    `${label} align in the two-column row`,
+  ).toBeLessThanOrEqual(2);
+}
+
 function expectStackedHero(lang: Lang = 'en') {
-  const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts(lang);
+  const { hero, copy, heading, preview, ctaPrimary, ctaSecondary } = heroParts(lang);
 
   expectGridColumns(hero, 1);
   expectVisibleInViewport(hero);
   expectVisibleInViewport(copy);
   expectVisibleInViewport(heading);
-  expectVisibleInViewport(terminal);
+  expectVisibleInViewport(preview);
   expectVisibleInViewport(ctaPrimary);
   expectVisibleInViewport(ctaSecondary);
 
   const copyRect = copy.getBoundingClientRect();
-  const terminalRect = terminal.getBoundingClientRect();
-  expect(terminalRect.top, 'terminal stacks below hero copy').toBeGreaterThanOrEqual(
+  const previewRect = preview.getBoundingClientRect();
+  expect(previewRect.top, 'work preview stacks below hero copy').toBeGreaterThanOrEqual(
     copyRect.bottom - 1,
   );
-  expect(terminalRect.left, 'terminal shares the hero column').toBeGreaterThanOrEqual(
-    copyRect.left - 1,
-  );
-  expect(terminalRect.right, 'terminal shares the hero column').toBeLessThanOrEqual(
-    copyRect.right + 1,
-  );
+  expect(
+    Math.abs(previewRect.left - copyRect.left),
+    'work preview shares the hero copy left edge',
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(previewRect.right - copyRect.right),
+    'work preview shares the hero copy right edge',
+  ).toBeLessThanOrEqual(1);
 
   expectNoHorizontalOverflow();
 }
 
 export const Mobile = {
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: heroWorkProjects },
   globals: mobileGlobals,
   play: async () => {
     await settleLayout();
@@ -180,7 +200,7 @@ export const Mobile = {
 };
 
 export const Tablet = {
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: heroWorkProjects },
   globals: tabletGlobals,
   play: async () => {
     await settleLayout();
@@ -191,7 +211,7 @@ export const Tablet = {
 };
 
 export const PortugueseMobile = {
-  args: { lang: 'pt' as Lang },
+  args: { lang: 'pt' as Lang, projects: heroPtProjects },
   globals: mobileGlobals,
   play: async () => {
     await settleLayout();
@@ -202,7 +222,7 @@ export const PortugueseMobile = {
 };
 
 export const PortugueseTablet = {
-  args: { lang: 'pt' as Lang },
+  args: { lang: 'pt' as Lang, projects: heroPtProjects },
   globals: tabletGlobals,
   play: async () => {
     await settleLayout();
@@ -213,7 +233,7 @@ export const PortugueseTablet = {
 };
 
 export const Dark = {
-  args: { lang: 'en' as Lang },
+  args: { lang: 'en' as Lang, projects: heroWorkProjects },
   globals: darkGlobals,
   play: async () => {
     await settleLayout();
@@ -221,32 +241,58 @@ export const Dark = {
     expectDarkTheme();
     expectNoHorizontalOverflow();
 
-    const { hero, copy, heading, terminal, ctaPrimary, ctaSecondary } = heroParts('en');
+    const { hero, copy, heading, preview, ctaPrimary, ctaSecondary } = heroParts('en');
 
     expectGridColumns(hero, 2);
-    expectTerminalWiderThanCopy('en');
+    expectPreviewWiderThanCopy('en');
     expectVisibleInViewport(hero);
     expectVisibleInViewport(copy);
     expectVisibleInViewport(heading);
-    expectVisibleInViewport(terminal);
+    expectVisibleInViewport(preview);
     expectVisibleInViewport(ctaPrimary);
     expectVisibleInViewport(ctaSecondary);
-
-    const copyRect = copy.getBoundingClientRect();
-    const terminalRect = terminal.getBoundingClientRect();
-    expect(terminalRect.left, 'terminal sits beside hero copy').toBeGreaterThanOrEqual(
-      copyRect.right - 1,
-    );
-    const copyCenter = copyRect.top + copyRect.height / 2;
-    const terminalCenter = terminalRect.top + terminalRect.height / 2;
+    expectAlignedRow(copy, preview, 'copy and work preview');
     expect(
-      Math.abs(copyCenter - terminalCenter),
-      'copy and terminal align in the two-column row',
-    ).toBeLessThanOrEqual(2);
-    expect(getComputedStyle(terminal).backgroundColor, 'terminal uses the dark surface token').toBe(
-      'rgb(20, 18, 15)',
-    );
+      getComputedStyle(preview).backgroundColor,
+      'work preview uses the dark panel token',
+    ).toBe('rgb(35, 31, 27)');
 
+    expectEqualCtaWidths('en');
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const NoProjectImages = {
+  args: { lang: 'en' as Lang, projects: heroNoImageProjects },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const t = content.en;
+    const hero = screen.getByRole('region', { name: t.hero.headline });
+    expect(hero).toHaveClass('hero--solo');
+    expectGridColumns(hero, 1);
+    expect(
+      within(hero).queryByRole('complementary', { name: t.hero.workPreview.label }),
+    ).toBeNull();
+    expect(within(hero).queryByRole('complementary', { name: 'Terminal' })).toBeNull();
+    expect(hero.querySelector('.hero-work-preview')).toBeNull();
+    expect(hero.querySelector('.terminal-card')).toBeNull();
+    expect(hero.querySelectorAll('img')).toHaveLength(0);
+
+    const copy = hero.querySelector<HTMLElement>('.hero-copy');
+    if (!copy) {
+      throw new Error('Hero is missing its copy column');
+    }
+    const heading = within(hero).getByRole('heading', { level: 1 });
+    const subheading = within(hero).getByRole('heading', { level: 2 });
+    const ctaPrimary = within(hero).getByRole('link', { name: t.hero.ctaPrimary });
+    const ctaSecondary = within(hero).getByRole('link', { name: t.hero.ctaSecondary });
+    expectVisibleInViewport(hero);
+    expectVisibleInViewport(copy);
+    expectVisibleInViewport(heading);
+    expectVisibleInViewport(subheading);
+    expectVisibleInViewport(ctaPrimary);
+    expectVisibleInViewport(ctaSecondary);
     expectEqualCtaWidths('en');
     expectNoHorizontalOverflow();
   },
