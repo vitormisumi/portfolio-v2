@@ -2245,19 +2245,29 @@ html.lightbox-open {
 
 .contact-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: clamp(2rem, 5vw, 4rem);
-  align-items: start;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 .contact-form,
 .contact-aside {
   min-width: 0;
+  padding: 1.5rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
 }
 
 .contact-form {
   display: flex;
   flex-direction: column;
+  gap: 1rem;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -2279,7 +2289,7 @@ html.lightbox-open {
   width: 100%;
   min-width: 0;
   padding: 0.75rem 0.85rem;
-  background: var(--panel);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 2px;
   color: var(--text);
@@ -2300,6 +2310,14 @@ html.lightbox-open {
 
 textarea.form-input {
   resize: vertical;
+}
+
+.contact-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-top: auto;
 }
 
 .contact-submit {
@@ -2329,6 +2347,7 @@ textarea.form-input {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.1rem 1.4rem;
+  margin-top: auto;
 }
 
 .contact-social {
@@ -2386,12 +2405,22 @@ textarea.form-input {
   .contact-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .contact-socials {
+    margin-top: 0;
+  }
 }
 
 @media (max-width: 759.98px) {
   .contact-submit {
     align-self: stretch;
     width: 100%;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
