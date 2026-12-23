@@ -459,6 +459,27 @@ function expectNoInlineHeader(
   }
 }
 
+function expectGalleryBodyFlushWithTrigger(
+  inline: ReturnType<typeof inlineGallery>,
+  expectedBottomPadding: number,
+) {
+  const body = inline.panel.querySelector<HTMLElement>('.work-gallery-body');
+  expect(body, 'inline gallery has a body wrapper').not.toBeNull();
+  const style = getComputedStyle(body!);
+  expect(style.paddingTop, 'gallery body has no top padding').toBe('0px');
+  expect(
+    Number.parseFloat(style.paddingBottom),
+    'gallery body retains its bottom spacing',
+  ).toBeCloseTo(expectedBottomPadding, 1);
+
+  const rowRect = inline.row.getBoundingClientRect();
+  const regionRect = inline.region.getBoundingClientRect();
+  expect(
+    Math.abs(regionRect.top - rowRect.bottom),
+    'embedded gallery top edge aligns with the trigger row bottom edge',
+  ).toBeLessThanOrEqual(1);
+}
+
 function lightboxParts(lang: Lang = 'en') {
   const data = content[lang];
   const section = screen.getByRole('region', { name: data.work.title });
@@ -946,6 +967,36 @@ export const InlineGallery = {
     expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
 
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const GallerySpacing = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: desktopGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('desktop');
+    const inline = inlineGallery(enProjects[0]!);
+    expect(inline.row).toHaveAttribute('aria-expanded', 'true');
+    expect(inline.panel).toHaveClass('is-open');
+    expectGalleryBodyFlushWithTrigger(inline, 18.4);
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const GallerySpacingMobile = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: mobileGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('mobile');
+    const inline = inlineGallery(enProjects[0]!);
+    expect(inline.row).toHaveAttribute('aria-expanded', 'true');
+    expect(inline.panel).toHaveClass('is-open');
+    expectGalleryBodyFlushWithTrigger(inline, 14.4);
     expectNoHorizontalOverflow();
   },
 };

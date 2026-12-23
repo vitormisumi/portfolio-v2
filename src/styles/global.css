@@ -1407,7 +1407,7 @@ button {
 }
 
 .work-gallery-body {
-  padding: 0.7rem 0 1.15rem;
+  padding: 0 0 1.15rem;
 }
 
 .embedded-gallery {
@@ -1441,13 +1441,6 @@ button {
   font-size: clamp(1.1rem, 2vw, 1.4rem);
   line-height: 1.15;
   overflow-wrap: break-word;
-}
-
-.gallery-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.55rem;
 }
 
 .gallery-visit,
@@ -1736,7 +1729,7 @@ html.lightbox-open {
 
 @media (max-width: 759.98px) {
   .work-gallery-body {
-    padding: 0.6rem 0 0.9rem;
+    padding: 0 0 0.9rem;
   }
 
   .gallery-stage {
