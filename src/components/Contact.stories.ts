@@ -398,6 +398,73 @@ export const KeyboardFocus = {
   },
 };
 
+export const ContactFocusFromLinks = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await waitForComponentScripts();
+    const { name } = contactFormParts();
+    expect(name.id, 'contact name input uses the #contact-name id').toBe('contact-name');
+
+    const initialUrl = location.href;
+    const cleanUrl = new URL(initialUrl);
+    cleanUrl.hash = '';
+    const contactedUrl = new URL(initialUrl);
+    contactedUrl.hash = '#contact';
+
+    const probe = document.createElement('div');
+    probe.dataset.contactFocusProbe = 'true';
+    const navLink = document.createElement('a');
+    navLink.className = 'nav-link';
+    navLink.href = '#contact';
+    navLink.textContent = 'Contact';
+    const ctaLink = document.createElement('a');
+    ctaLink.className = 'btn btn-primary hero-cta';
+    ctaLink.href = '#contact';
+    ctaLink.textContent = 'Start a project';
+    probe.append(navLink, ctaLink);
+    document.body.append(probe);
+
+    // Prevent the synthetic anchor navigation at the window bubble phase, after the
+    // document click handler under test has focused the contact input.
+    const preventProbeNavigation = (event: Event) => {
+      if (event.target instanceof Node && probe.contains(event.target)) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('click', preventProbeNavigation);
+
+    try {
+      history.replaceState(null, '', cleanUrl.toString());
+      expect(location.hash, 'story starts without a hash').toBe('');
+
+      await userEvent.click(navLink);
+      await waitFor(() => {
+        expect(document.activeElement, 'nav link click focuses the name input').toBe(name);
+      });
+
+      history.replaceState(null, '', contactedUrl.toString());
+      expect(location.hash, 'repeat click starts with the #contact hash').toBe('#contact');
+
+      navLink.focus();
+      expect(document.activeElement, 'focus moves off the input before the repeat click').toBe(
+        navLink,
+      );
+
+      await userEvent.click(ctaLink);
+      await waitFor(() => {
+        expect(
+          document.activeElement,
+          'CTA link click focuses the name input when the hash is already #contact',
+        ).toBe(name);
+      });
+    } finally {
+      window.removeEventListener('click', preventProbeNavigation);
+      probe.remove();
+      history.replaceState(null, '', initialUrl);
+    }
+  },
+};
+
 export const SocialLinks = {
   args: { lang: 'en' as Lang },
   play: async () => {
