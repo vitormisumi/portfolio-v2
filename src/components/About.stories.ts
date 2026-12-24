@@ -182,8 +182,8 @@ export const AccentBackground = {
       'rgb(248, 246, 238)',
     );
     expect(getComputedStyle(label).color, 'about label uses accent ink').toBe('rgb(248, 246, 238)');
-    expect(getComputedStyle(paragraph).color, 'about paragraph is not muted on accent').not.toBe(
-      'rgb(95, 92, 80)',
+    expect(getComputedStyle(paragraph).color, 'about paragraph uses accent ink mix').toBe(
+      'color(srgb 0.972549 0.964706 0.933333 / 0.86)',
     );
     expect(
       getComputedStyle(terminal).backgroundColor,
@@ -203,7 +203,7 @@ export const AccentBackgroundDark = {
     expectViewport('desktop');
     expectDarkTheme();
     const { terminal } = expectDesktopAbout('en');
-    const { section, heading, label } = aboutTextParts('en');
+    const { section, heading, label, paragraph } = aboutTextParts('en');
 
     const sectionStyle = getComputedStyle(section);
     expect(sectionStyle.backgroundColor, 'about section uses the dark accent band').toBe(
@@ -217,6 +217,9 @@ export const AccentBackgroundDark = {
     );
     expect(getComputedStyle(label).color, 'about label uses dark accent ink').toBe(
       'rgb(19, 32, 27)',
+    );
+    expect(getComputedStyle(paragraph).color, 'about paragraph uses dark accent ink mix').toBe(
+      'color(srgb 0.0745098 0.12549 0.105882 / 0.86)',
     );
     expect(
       getComputedStyle(terminal).backgroundColor,
