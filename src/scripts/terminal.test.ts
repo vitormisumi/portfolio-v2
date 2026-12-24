@@ -384,7 +384,7 @@ describe('open', () => {
     });
     expect(executeTerminalCommand('open', state('en'))).toEqual({
       lines: [
-        { kind: 'error', text: 'usage: open <section|social|project>' },
+        { kind: 'error', text: 'usage: open <target>' },
         { kind: 'hint', text: 'try: open work, open github, or open <project>' },
       ],
     });
@@ -402,7 +402,7 @@ describe('open', () => {
     });
     expect(executeTerminalCommand('open', state('pt'))).toEqual({
       lines: [
-        { kind: 'error', text: 'uso: open <seção|rede|projeto>' },
+        { kind: 'error', text: 'uso: open <alvo>' },
         { kind: 'hint', text: 'tente: open work, open github ou open <projeto>' },
       ],
     });
