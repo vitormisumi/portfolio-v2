@@ -1204,19 +1204,74 @@ export const GallerySlide = {
     expectSlideStart('next', previousSrc, previousRect, 'next wrap');
     await expectSlideIdle();
 
-    await userEvent.click(inline.thumbs[1]!);
-    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
-    expectImageSrc(secondImage!, 'thumbnail selects the second image');
-    expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
-    expect(frame, 'thumbnail click does not clip the frame').not.toHaveClass('is-sliding');
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(inline.thumbs[0]!);
+    expect(
+      inline.counter,
+      'clicking the active thumbnail keeps the current image',
+    ).toHaveTextContent(`1 / ${count}`);
+    expectImageSrc(firstImage!, 'same-index thumbnail click keeps the first image');
+    expect(inline.image.getAttribute('src')).toBe(previousSrc);
+    expect(frame, 'same-index thumbnail click does not clip the frame').not.toHaveClass(
+      'is-sliding',
+    );
     expect(
       frame.querySelectorAll('.gallery-slide-ghost'),
-      'thumbnail click creates no ghost',
+      'same-index thumbnail click creates no ghost',
     ).toHaveLength(0);
     expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
     expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
     expect(getComputedStyle(inline.image).animationName).not.toContain('gallery-slide');
     expect(frame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(inline.thumbs[1]!);
+    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+    expectImageSrc(secondImage!, 'thumbnail selects the second image');
+    expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+    expectSlideStart('next', previousSrc, previousRect, 'thumbnail forward');
+    await expectSlideIdle();
+
+    await userEvent.click(inline.thumbs[1]!);
+    expect(
+      inline.counter,
+      'clicking the active second thumbnail keeps the image',
+    ).toHaveTextContent(`2 / ${count}`);
+    expect(frame, 'active second thumbnail click does not slide').not.toHaveClass('is-sliding');
+    expect(
+      frame.querySelectorAll('.gallery-slide-ghost'),
+      'active second thumbnail click creates no ghost',
+    ).toHaveLength(0);
+    expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+    expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(inline.thumbs[0]!);
+    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+    expectImageSrc(firstImage!, 'backward thumbnail selects the first image');
+    expect(inline.thumbs[0]).toHaveAttribute('aria-current', 'true');
+    expectSlideStart('prev', previousSrc, previousRect, 'thumbnail backward');
+    await expectSlideIdle();
+
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(inline.thumbs[2]!);
+    expect(inline.counter).toHaveTextContent(`3 / ${count}`);
+    expectImageSrc(thirdImage!, 'multi-step thumbnail selects the third image');
+    expect(inline.thumbs[2]).toHaveAttribute('aria-current', 'true');
+    expectSlideStart('next', previousSrc, previousRect, 'thumbnail multi-step forward');
+    await expectSlideIdle();
+
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(inline.thumbs[1]!);
+    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+    expectImageSrc(secondImage!, 'thumbnail returns to the second image');
+    expectSlideStart('prev', previousSrc, previousRect, 'thumbnail backward to second');
+    await expectSlideIdle();
 
     next.click();
     expect(inline.counter).toHaveTextContent(`3 / ${count}`);
@@ -1254,9 +1309,13 @@ export const GallerySlide = {
     expectImageSrc(thirdImage!, 'rapid navigation settles on the expected image');
     expect(inline.thumbs[2]).toHaveAttribute('aria-current', 'true');
 
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
     inline.thumbs[0]!.click();
     expect(inline.counter).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'thumbnail reset before reduced motion');
+    expectImageSrc(firstImage!, 'multi-step backward thumbnail resets before reduced motion');
+    expectSlideStart('prev', previousSrc, previousRect, 'thumbnail multi-step backward');
+    await expectSlideIdle();
 
     const reducedRuleText = reducedMotionSlideRules().join('\n');
     expect(reducedRuleText, 'stylesheet disables slide animations under reduced motion').toContain(
@@ -2119,24 +2178,106 @@ export const LightboxSlide = {
         lb.thumbs.querySelectorAll<HTMLButtonElement>('[data-lightbox-thumb]'),
       );
       expect(lbThumbs).toHaveLength(count);
+
+      await userEvent.click(lbThumbs[0]!);
+      expect(
+        lb.counter,
+        'clicking the active lightbox thumbnail keeps the current image',
+      ).toHaveTextContent(`1 / ${count}`);
+      expect(lightboxFrame, 'active lightbox thumbnail click does not slide').not.toHaveClass(
+        'is-sliding',
+      );
+      expect(
+        lightboxFrame.querySelectorAll('.gallery-slide-ghost'),
+        'active lightbox thumbnail click creates no ghost',
+      ).toHaveLength(0);
+      expect(lb.image).not.toHaveClass('gallery-slide-enter-next');
+      expect(lb.image).not.toHaveClass('gallery-slide-enter-prev');
+      expect(lightboxFrame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+      expect(getComputedStyle(lightboxFrame).overflow).not.toBe('hidden');
+      expectInlineSynced(0, 'lightbox same-index thumbnail');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
       await userEvent.click(lbThumbs[1]!);
       expect(lb.counter).toHaveTextContent(`2 / ${count}`);
       expectImageSrc(lb.image, secondImage, 'lightbox thumbnail selects the second image');
       expect(lbThumbs[1]).toHaveAttribute('aria-current', 'true');
       expect(lbThumbs[0]).not.toHaveAttribute('aria-current');
-      expectInlineSynced(1, 'lightbox thumbnail click');
-      expect(lightboxFrame, 'lightbox thumbnail click does not clip the frame').not.toHaveClass(
-        'is-sliding',
-      );
+      expectInlineSynced(1, 'lightbox thumbnail forward');
+      expectLightboxSlide('next', previousSrc, previousRect, 'lightbox thumbnail forward');
+      await expectLightboxIdle();
+      expectInlineSynced(1, 'lightbox thumbnail forward settled');
+
+      await userEvent.click(lbThumbs[1]!);
+      expect(
+        lb.counter,
+        'clicking the active second lightbox thumbnail keeps the image',
+      ).toHaveTextContent(`2 / ${count}`);
+      expect(
+        lightboxFrame,
+        'active second lightbox thumbnail click does not slide',
+      ).not.toHaveClass('is-sliding');
       expect(
         lightboxFrame.querySelectorAll('.gallery-slide-ghost'),
-        'lightbox thumbnail click creates no ghost',
+        'active second lightbox thumbnail click creates no ghost',
       ).toHaveLength(0);
       expect(lb.image).not.toHaveClass('gallery-slide-enter-next');
       expect(lb.image).not.toHaveClass('gallery-slide-enter-prev');
-      expect(getComputedStyle(lb.image).animationName).not.toContain('gallery-slide');
-      expect(lightboxFrame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
-      expect(getComputedStyle(lightboxFrame).overflow).not.toBe('hidden');
+      expectInlineSynced(1, 'lightbox same-index second thumbnail');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lbThumbs[0]!);
+      expect(lb.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(lb.image, firstImage, 'lightbox thumbnail selects the first image');
+      expect(lbThumbs[0]).toHaveAttribute('aria-current', 'true');
+      expectInlineSynced(0, 'lightbox thumbnail backward');
+      expectLightboxSlide('prev', previousSrc, previousRect, 'lightbox thumbnail backward');
+      await expectLightboxIdle();
+      expectInlineSynced(0, 'lightbox thumbnail backward settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lbThumbs[2]!);
+      expect(lb.counter).toHaveTextContent(`3 / ${count}`);
+      expectImageSrc(lb.image, thirdImage, 'lightbox multi-step thumbnail selects the third image');
+      expect(lbThumbs[2]).toHaveAttribute('aria-current', 'true');
+      expectInlineSynced(2, 'lightbox thumbnail multi-step forward');
+      expectLightboxSlide(
+        'next',
+        previousSrc,
+        previousRect,
+        'lightbox thumbnail multi-step forward',
+      );
+      await expectLightboxIdle();
+      expectInlineSynced(2, 'lightbox thumbnail multi-step forward settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lbThumbs[0]!);
+      expect(lb.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(lb.image, firstImage, 'lightbox multi-step thumbnail selects the first image');
+      expect(lbThumbs[0]).toHaveAttribute('aria-current', 'true');
+      expectInlineSynced(0, 'lightbox thumbnail multi-step backward');
+      expectLightboxSlide(
+        'prev',
+        previousSrc,
+        previousRect,
+        'lightbox thumbnail multi-step backward',
+      );
+      await expectLightboxIdle();
+      expectInlineSynced(0, 'lightbox thumbnail multi-step backward settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lbThumbs[1]!);
+      expect(lb.counter).toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(lb.image, secondImage, 'lightbox thumbnail returns to the second image');
+      expectInlineSynced(1, 'lightbox thumbnail return forward');
+      expectLightboxSlide('next', previousSrc, previousRect, 'lightbox thumbnail return forward');
+      await expectLightboxIdle();
+      expectInlineSynced(1, 'lightbox thumbnail return forward settled');
 
       lb.next.click();
       expect(lb.counter).toHaveTextContent(`3 / ${count}`);

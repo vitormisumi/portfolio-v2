@@ -921,7 +921,8 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       });
       gallery.thumbs.forEach((thumb, thumbIndex) => {
         thumb.addEventListener('click', () => {
-          if (activeId === gallery.id) setImageIndex(thumbIndex);
+          if (activeId !== gallery.id || thumbIndex === activeIndex) return;
+          setImageIndex(thumbIndex, thumbIndex > activeIndex ? 'next' : 'prev');
         });
       });
     }
@@ -945,7 +946,14 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         const thumb = target?.closest<HTMLButtonElement>('[data-lightbox-thumb]');
         if (!thumb) return;
         const index = Number(thumb.dataset.lightboxThumb);
-        if (Number.isFinite(index)) setImageIndex(index);
+        if (!Number.isFinite(index)) return;
+        const gallery = galleries.get(activeId);
+        if (!gallery) return;
+        const count = gallery.images.length;
+        if (count === 0) return;
+        const nextIndex = ((index % count) + count) % count;
+        if (nextIndex === activeIndex) return;
+        setImageIndex(nextIndex, nextIndex > activeIndex ? 'next' : 'prev', 'lightbox');
       });
 
       lightbox.dialog.addEventListener('click', (event) => {
