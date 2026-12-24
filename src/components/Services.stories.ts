@@ -162,7 +162,7 @@ function expectCardPanels(cards: HTMLElement[]) {
 const revealReadyClass = 'is-reveal-ready';
 const revealedClass = 'is-revealed';
 const revealTransitionProperties = ['background-color', 'border-color', 'transform', 'opacity'];
-const revealTransitionDurations = ['0.2s', '0.2s', '0.55s', '0.55s'];
+const revealTransitionDurations = ['0.2s', '0.2s', '1.1s', '1.1s'];
 
 function transitionList(value: string): string[] {
   return value.split(',').map((part) => part.trim());
