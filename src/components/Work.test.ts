@@ -86,6 +86,12 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
     expect(lightbox!.querySelector('.lightbox-visit')).toHaveTextContent(g.visit);
     expect(lightbox!.querySelector('.lightbox-prev')).toHaveAttribute('aria-label', g.previous);
     expect(lightbox!.querySelector('.lightbox-next')).toHaveAttribute('aria-label', g.next);
+    const lightboxRotate = lightbox!.querySelector('button[data-lightbox-rotate]');
+    expect(lightboxRotate).not.toBeNull();
+    expect(lightboxRotate).toHaveAttribute('type', 'button');
+    expect(lightboxRotate).toHaveClass('gallery-nav', 'lightbox-rotate');
+    expect(lightboxRotate).toHaveAttribute('aria-label', g.rotate);
+    expect(lightboxRotate).toHaveTextContent('⟳');
     const lightboxThumbs = lightbox!.querySelector('.lightbox-thumbs');
     expect(lightboxThumbs).toHaveAttribute('role', 'group');
     expect(lightboxThumbs).toHaveAttribute('aria-label', g.imagesLabel);
@@ -320,6 +326,7 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
   expect(within(section).queryByText(other.work.label)).not.toBeInTheDocument();
   for (const text of [
     other.work.gallery.closeImage,
+    other.work.gallery.rotate,
     other.work.gallery.visit,
     other.work.gallery.imagesLabel,
     other.work.gallery.enlarge,
@@ -329,6 +336,7 @@ function assertWork(lang: Lang, otherLang: Lang, projects: typeof enProjects) {
   }
   for (const label of [
     other.work.gallery.closeImage,
+    other.work.gallery.rotate,
     other.work.gallery.previous,
     other.work.gallery.next,
     other.work.gallery.imagesLabel,
@@ -358,6 +366,7 @@ test('Gallery copy is localized in English and Portuguese', () => {
     enlarge: 'Enlarge',
     enlargeLabel: 'Enlarge screenshot of',
     closeImage: 'Close enlarged image',
+    rotate: 'Rotate image',
   });
   expect(content.pt.work.gallery).toEqual({
     previous: 'Imagem anterior',
@@ -369,6 +378,7 @@ test('Gallery copy is localized in English and Portuguese', () => {
     enlarge: 'Ampliar',
     enlargeLabel: 'Ampliar captura de',
     closeImage: 'Fechar imagem ampliada',
+    rotate: 'Girar imagem',
   });
   expect('close' in content.en.work.gallery).toBe(false);
   expect('close' in content.pt.work.gallery).toBe(false);

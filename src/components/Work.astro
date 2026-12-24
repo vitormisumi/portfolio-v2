@@ -358,6 +358,14 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
               {t.gallery.visit} <span aria-hidden="true">↗</span>
             </a>
             <button
+              class="gallery-nav lightbox-rotate"
+              type="button"
+              aria-label={t.gallery.rotate}
+              data-lightbox-rotate
+            >
+              ⟳
+            </button>
+            <button
               class="gallery-close lightbox-close"
               type="button"
               aria-label={t.gallery.closeImage}
@@ -460,6 +468,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     close: HTMLButtonElement;
     prev: HTMLButtonElement;
     next: HTMLButtonElement;
+    rotate: HTMLButtonElement;
     image: HTMLImageElement;
     counter: HTMLElement;
     thumbs: HTMLElement;
@@ -549,10 +558,22 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       const close = dialog.querySelector<HTMLButtonElement>('[data-lightbox-close]');
       const prev = dialog.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
       const next = dialog.querySelector<HTMLButtonElement>('[data-lightbox-next]');
+      const rotate = dialog.querySelector<HTMLButtonElement>('[data-lightbox-rotate]');
       const image = dialog.querySelector<HTMLImageElement>('[data-lightbox-image]');
       const counter = dialog.querySelector<HTMLElement>('[data-lightbox-counter]');
       const thumbs = dialog.querySelector<HTMLElement>('[data-lightbox-thumbs]');
-      if (kicker && title && visit && close && prev && next && image && counter && thumbs) {
+      if (
+        kicker &&
+        title &&
+        visit &&
+        close &&
+        prev &&
+        next &&
+        rotate &&
+        image &&
+        counter &&
+        thumbs
+      ) {
         lightbox = {
           dialog,
           kicker,
@@ -561,6 +582,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
           close,
           prev,
           next,
+          rotate,
           image,
           counter,
           thumbs,
@@ -571,6 +593,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
 
     let opener: HTMLButtonElement | null = null;
     let lightboxThumbs: HTMLButtonElement[] = [];
+    let rotation = 0;
     let busy = false;
     let transitionTimer: number | undefined;
     let transitionPanel: HTMLElement | null = null;
@@ -614,6 +637,13 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       }
       const ratio = item.width > 0 && item.height > 0 ? item.width / item.height : 16 / 9;
       element.style.setProperty('--gallery-ratio', String(ratio));
+    };
+
+    const setRotation = (value: number) => {
+      rotation = ((value % 360) + 360) % 360;
+      if (lightbox) {
+        lightbox.image.dataset.rotation = String(rotation);
+      }
     };
 
     const renderPanel = (gallery: Gallery, index: number) => {
@@ -701,6 +731,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       renderPanel(gallery, activeIndex);
       if (lightbox?.dialog.open) {
         renderLightbox(gallery, activeIndex);
+        setRotation(0);
       }
     };
 
@@ -708,6 +739,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       if (!lightbox || lightbox.dialog.open || gallery.id !== activeId) return;
       opener = gallery.expand;
       buildLightboxThumbs(gallery);
+      setRotation(0);
       renderLightbox(gallery, activeIndex);
       lightbox.dialog.showModal();
       document.documentElement.classList.add('lightbox-open');
@@ -797,6 +829,9 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
 
     if (lightbox) {
       lightbox.close.addEventListener('click', () => lightbox.dialog.close());
+      lightbox.rotate.addEventListener('click', () => {
+        setRotation(rotation + 90);
+      });
 
       lightbox.prev.addEventListener('click', () => {
         const gallery = galleries.get(activeId);
@@ -832,6 +867,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       });
 
       lightbox.dialog.addEventListener('close', () => {
+        setRotation(0);
         document.documentElement.classList.remove('lightbox-open');
         if (list) {
           list.removeAttribute('inert');

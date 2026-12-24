@@ -122,6 +122,7 @@ export interface SiteContent {
       enlarge: string;
       enlargeLabel: string;
       closeImage: string;
+      rotate: string;
     };
   };
   services: {
@@ -326,6 +327,7 @@ export const content: Record<Lang, SiteContent> = {
         enlarge: 'Enlarge',
         enlargeLabel: 'Enlarge screenshot of',
         closeImage: 'Close enlarged image',
+        rotate: 'Rotate image',
       },
     },
     services: {
@@ -571,6 +573,7 @@ export const content: Record<Lang, SiteContent> = {
         enlarge: 'Ampliar',
         enlargeLabel: 'Ampliar captura de',
         closeImage: 'Fechar imagem ampliada',
+        rotate: 'Girar imagem',
       },
     },
     services: {

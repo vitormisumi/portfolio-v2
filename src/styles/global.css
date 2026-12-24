@@ -1853,6 +1853,10 @@ html.lightbox-open {
   gap: 0.55rem;
 }
 
+.lightbox-rotate {
+  display: none;
+}
+
 .lightbox-stage {
   flex: 1;
   overflow: hidden;
@@ -1872,6 +1876,29 @@ html.lightbox-open {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+.lightbox-image[data-rotation='90'] {
+  rotate: 90deg;
+}
+
+.lightbox-image[data-rotation='180'] {
+  rotate: 180deg;
+}
+
+.lightbox-image[data-rotation='270'] {
+  rotate: 270deg;
+}
+
+/* The element is still the same source image, so it keeps its source
+   aspect ratio. Only the layout width constraint swaps to the frame height
+   for 90/270, letting the rotated visual box fit the frame; the layout box
+   may overflow the frame width or height and is clipped by the stage. */
+.lightbox-image[data-rotation='90'],
+.lightbox-image[data-rotation='270'] {
+  width: min(100cqh, calc(100cqw * var(--gallery-ratio, 16 / 9)));
+  max-width: none;
+  max-height: none;
 }
 
 .lightbox-nav {
@@ -1965,6 +1992,12 @@ html.lightbox-open {
 
   .lightbox-next {
     right: 0.4rem;
+  }
+
+  .lightbox-rotate {
+    display: inline-flex;
+    width: 2.2rem;
+    height: 2.2rem;
   }
 
   .lightbox-image {
