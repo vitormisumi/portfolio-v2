@@ -2214,6 +2214,32 @@ html.lightbox-open {
 
 /* About ------------------------------------------------------------------ */
 
+.about-section {
+  background-color: var(--accent);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent-ink) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent-ink) 6%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 56px 56px;
+  border-top-color: var(--accent);
+  border-bottom: 1px solid var(--accent);
+}
+
+.about-section .section-label {
+  color: var(--accent-ink);
+}
+
+.about-section .section-title {
+  color: var(--accent-ink);
+}
+
+.about-section .about-paragraph {
+  color: color-mix(in srgb, var(--accent-ink) 86%, transparent);
+}
+
 .about-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
