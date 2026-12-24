@@ -1663,7 +1663,12 @@ button {
   overflow: hidden;
 }
 
-.gallery-frame.is-sliding .gallery-expand {
+.gallery-frame.is-loading {
+  position: relative;
+}
+
+.gallery-frame.is-sliding .gallery-expand,
+.gallery-frame.is-loading .gallery-expand {
   z-index: 1;
 }
 
@@ -1673,6 +1678,46 @@ button {
   margin: 0;
   pointer-events: none;
   user-select: none;
+}
+
+.gallery-skeleton,
+.gallery-skeleton-ghost {
+  position: absolute;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  pointer-events: none;
+  user-select: none;
+}
+
+.gallery-skeleton::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 16%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: gallery-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.gallery-skeleton.is-error::before {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes gallery-skeleton-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
 }
 
 .gallery-slide-enter-next {
@@ -1792,6 +1837,10 @@ button {
 .gallery-image--mobile {
   --gallery-max-width: min(100%, 15rem);
   --gallery-max-height: min(29rem, 56vh);
+}
+
+.gallery-image.is-loading {
+  opacity: 0;
 }
 
 .gallery-nav {
@@ -2591,6 +2640,11 @@ textarea.form-input {
   .gallery-slide-exit-next,
   .gallery-slide-exit-prev,
   .gallery-slide-ghost {
+    animation: none;
+  }
+
+  .gallery-skeleton,
+  .gallery-skeleton::before {
     animation: none;
   }
 

@@ -258,6 +258,29 @@ const unloadedImageProjects: WorkProject[] = enProjects.map((project, index) =>
     : project,
 );
 
+const loadingImageProjects: WorkProject[] = enProjects.map((project) => {
+  if (project.id === 9) {
+    return {
+      ...project,
+      images: [
+        { id: '00000000-0000-0000-0000-000000000010', width: 4096, height: 2304 },
+        { id: '00000000-0000-0000-0000-000000000011', width: 4096, height: 2304 },
+        { id: '00000000-0000-0000-0000-000000000012', width: 4096, height: 2304 },
+      ],
+    };
+  }
+  if (project.id === 8) {
+    return {
+      ...project,
+      images: [
+        { id: '00000000-0000-0000-0000-000000000020', width: 3520, height: 2200 },
+        { id: '00000000-0000-0000-0000-000000000021', width: 3520, height: 2200 },
+      ],
+    };
+  }
+  return project;
+});
+
 const noCategoryProjects: WorkProject[] = [
   {
     id: 12,
@@ -425,6 +448,93 @@ function reducedMotionSlideRules(): string[] {
   return rules;
 }
 
+function reducedMotionSkeletonRules(): string[] {
+  const rules: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let sheetRules: CSSRuleList;
+    try {
+      sheetRules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(sheetRules)) {
+      if (!(rule instanceof CSSMediaRule)) continue;
+      if (!rule.conditionText.includes('prefers-reduced-motion')) continue;
+      if (!rule.conditionText.includes('reduce')) continue;
+      for (const inner of Array.from(rule.cssRules)) {
+        if (!(inner instanceof CSSStyleRule)) continue;
+        const selector = inner.selectorText;
+        if (!selector.includes('.gallery-skeleton')) continue;
+        const disablesAnimation =
+          inner.style.animation === 'none' ||
+          inner.style.animationName === 'none' ||
+          inner.style.getPropertyValue('animation') === 'none' ||
+          /animation:\s*none/.test(inner.cssText);
+        if (disablesAnimation) {
+          rules.push(inner.cssText);
+        }
+      }
+    }
+  }
+  return rules;
+}
+
+function trackEventListeners(target: EventTarget, types: string[]) {
+  const active = new Map<string, Set<EventListenerOrEventListenerObject>>();
+  for (const type of types) {
+    active.set(type, new Set());
+  }
+  const originalAdd = target.addEventListener;
+  const originalRemove = target.removeEventListener;
+  const add = (
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ) => {
+    if (listener && active.has(type)) {
+      active.get(type)!.add(listener);
+    }
+    (originalAdd as typeof add).call(target, type, listener, options);
+  };
+  const remove = (
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ) => {
+    if (listener && active.has(type)) {
+      active.get(type)!.delete(listener);
+    }
+    (originalRemove as typeof remove).call(target, type, listener, options);
+  };
+  Object.defineProperty(target, 'addEventListener', {
+    value: add,
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(target, 'removeEventListener', {
+    value: remove,
+    configurable: true,
+    writable: true,
+  });
+  return {
+    count(type: string) {
+      return active.get(type)?.size ?? 0;
+    },
+    restore() {
+      Object.defineProperty(target, 'addEventListener', {
+        value: originalAdd,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(target, 'removeEventListener', {
+        value: originalRemove,
+        configurable: true,
+        writable: true,
+      });
+    },
+  };
+}
+
 function slideAnimationFor(element: Element, label: string): Animation {
   const animations = element.getAnimations();
   const animation =
@@ -446,8 +556,8 @@ function transformXAt(element: Element, animation: Animation, time: number): num
 }
 
 function expectSlideOffsets(
-  image: HTMLImageElement,
-  ghost: HTMLImageElement,
+  image: Element,
+  ghost: Element,
   distance: number,
   direction: 'next' | 'prev',
   label: string,
@@ -2496,6 +2606,634 @@ export const LightboxSlide = {
       if (lb.dialog.open) {
         lb.dialog.close();
       }
+    }
+  },
+};
+
+export const GalleryLoading = {
+  args: { lang: 'en' as Lang, projects: loadingImageProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    const project = loadingImageProjects[0]!;
+    const inline = inlineGallery(project);
+    const frame = inline.panel.querySelector<HTMLElement>('.gallery-frame');
+    const lb = lightboxParts('en');
+    const lightboxFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+    if (!frame || !lightboxFrame) {
+      throw new Error('Work gallery is missing a slide frame');
+    }
+    if (!inline.next || !inline.prev) {
+      throw new Error('Loading gallery fixture needs inline navigation');
+    }
+    const count = project.images.length;
+    const [firstImage, secondImage, thirdImage] = project.images;
+    if (!firstImage || !secondImage || !thirdImage) {
+      throw new Error('Loading gallery fixture needs three images');
+    }
+    const frameWidth = frameWidthFor(project);
+
+    const realErrorBlocker = (event: Event) => {
+      if (!event.isTrusted) return;
+      if (event.target instanceof HTMLImageElement && event.target.closest('[data-work]')) {
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('error', realErrorBlocker, true);
+    const inlineListeners = trackEventListeners(inline.image, ['load', 'error']);
+    const lightboxListeners = trackEventListeners(lb.image, ['load', 'error']);
+    const resizeListeners = trackEventListeners(window, ['resize']);
+    const resizeBaseline = resizeListeners.count('resize');
+
+    const expectSrc = (image: HTMLImageElement, source: ProjectImage, label: string) => {
+      expect(image, label).toHaveAttribute(
+        'src',
+        directusAssetUrl(source.id, { width: frameWidth }),
+      );
+    };
+
+    const skeletonsIn = (targetFrame: HTMLElement) =>
+      Array.from(targetFrame.querySelectorAll<HTMLElement>('.gallery-skeleton'));
+
+    const expectSkeletonMatchesImage = (
+      targetFrame: HTMLElement,
+      image: HTMLImageElement,
+      label: string,
+    ) => {
+      const skeletons = skeletonsIn(targetFrame);
+      expect(skeletons, `${label}: exactly one skeleton exists`).toHaveLength(1);
+      const skeleton = skeletons[0]!;
+      expect(skeleton.parentElement, `${label}: skeleton sits inside the frame`).toBe(targetFrame);
+      expect(skeleton, `${label}: skeleton is hidden from assistive tech`).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      expect(
+        getComputedStyle(skeleton).pointerEvents,
+        `${label}: skeleton ignores pointer input`,
+      ).toBe('none');
+      expect(getComputedStyle(skeleton).position, `${label}: skeleton is positioned`).toBe(
+        'absolute',
+      );
+      const imageRect = image.getBoundingClientRect();
+      const skeletonRect = skeleton.getBoundingClientRect();
+      expect(
+        Math.abs(skeletonRect.left - imageRect.left),
+        `${label}: skeleton left matches the image box`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(skeletonRect.top - imageRect.top),
+        `${label}: skeleton top matches the image box`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(skeletonRect.width - imageRect.width),
+        `${label}: skeleton width matches the image box`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(skeletonRect.height - imageRect.height),
+        `${label}: skeleton height matches the image box`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        getComputedStyle(skeleton).backgroundColor,
+        `${label}: skeleton uses the panel token`,
+      ).toBe(getComputedStyle(image).backgroundColor);
+      expect(
+        getComputedStyle(skeleton).borderTopColor,
+        `${label}: skeleton uses the line token`,
+      ).toBe(getComputedStyle(image).borderTopColor);
+      expect(targetFrame, `${label}: frame is busy while loading`).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      expect(targetFrame, `${label}: frame positions the skeleton`).toHaveClass('is-loading');
+      expect(image, `${label}: live image is hidden while loading`).toHaveClass('is-loading');
+      expect(getComputedStyle(image).opacity, `${label}: live image opacity is zero`).toBe('0');
+      return skeleton;
+    };
+
+    const expectLoadingCleared = (
+      targetFrame: HTMLElement,
+      image: HTMLImageElement,
+      label: string,
+    ) => {
+      expect(skeletonsIn(targetFrame), `${label}: skeleton is removed`).toHaveLength(0);
+      expect(targetFrame, `${label}: frame is no longer busy`).not.toHaveAttribute('aria-busy');
+      expect(targetFrame, `${label}: frame loading class is removed`).not.toHaveClass('is-loading');
+      expect(image, `${label}: image loading class is removed`).not.toHaveClass('is-loading');
+      expect(getComputedStyle(image).opacity, `${label}: image is revealed`).toBe('1');
+    };
+
+    const expectGhost = (
+      targetFrame: HTMLElement,
+      source: { kind: 'image'; src: string } | { kind: 'skeleton' },
+      previousRect: DOMRect,
+      direction: 'next' | 'prev',
+      label: string,
+    ) => {
+      const ghosts = Array.from(targetFrame.querySelectorAll<HTMLElement>('.gallery-slide-ghost'));
+      expect(ghosts, `${label}: exactly one ghost exists`).toHaveLength(1);
+      const ghost = ghosts[0]!;
+      expect(ghost.parentElement, `${label}: ghost sits inside the frame`).toBe(targetFrame);
+      expect(ghost, `${label}: ghost is hidden from assistive tech`).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      expect(getComputedStyle(ghost).pointerEvents, `${label}: ghost ignores pointer input`).toBe(
+        'none',
+      );
+      if (source.kind === 'image') {
+        expect(ghost.tagName, `${label}: ghost is the previous image`).toBe('IMG');
+        expect(ghost, `${label}: ghost shows the previous image`).toHaveAttribute(
+          'src',
+          source.src,
+        );
+        expect(ghost.getAttribute('alt'), `${label}: image ghost has empty alt`).toBe('');
+      } else {
+        expect(ghost.tagName, `${label}: skeleton ghost is not the hidden image`).not.toBe('IMG');
+        expect(ghost, `${label}: ghost keeps skeleton styling`).toHaveClass(
+          'gallery-skeleton-ghost',
+        );
+        expect(ghost, `${label}: ghost is not an active skeleton`).not.toHaveClass(
+          'gallery-skeleton',
+        );
+      }
+      expect(ghost, `${label}: ghost exits in the right direction`).toHaveClass(
+        `gallery-slide-exit-${direction}`,
+      );
+      expect(getComputedStyle(ghost).animationName, `${label}: ghost exit animation`).toBe(
+        `gallery-slide-out-${direction}`,
+      );
+      const frameRect = targetFrame.getBoundingClientRect();
+      const ghostStyle = getComputedStyle(ghost);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.left) - (previousRect.left - frameRect.left)),
+        `${label}: ghost left matches the previous rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.top) - (previousRect.top - frameRect.top)),
+        `${label}: ghost top matches the previous rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.width) - previousRect.width),
+        `${label}: ghost width matches the previous rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.height) - previousRect.height),
+        `${label}: ghost height matches the previous rect`,
+      ).toBeLessThanOrEqual(1);
+      return ghost;
+    };
+
+    const expectDirectionalEnter = (
+      targetFrame: HTMLElement,
+      skeleton: HTMLElement,
+      ghost: HTMLElement,
+      image: HTMLImageElement,
+      direction: 'next' | 'prev',
+      label: string,
+    ) => {
+      const distance = Number.parseFloat(
+        targetFrame.style.getPropertyValue('--gallery-slide-distance'),
+      );
+      expect(targetFrame, `${label}: frame clips during the slide`).toHaveClass('is-sliding');
+      expect(Number.isFinite(distance), `${label}: slide distance is set`).toBe(true);
+      expect(skeleton, `${label}: skeleton has the enter class`).toHaveClass(
+        `gallery-slide-enter-${direction}`,
+      );
+      expect(image, `${label}: image shares the enter class`).toHaveClass(
+        `gallery-slide-enter-${direction}`,
+      );
+      const skeletonStyle = getComputedStyle(skeleton);
+      expect(skeletonStyle.animationName, `${label}: skeleton enter animation`).toBe(
+        `gallery-slide-in-${direction}`,
+      );
+      expect(skeletonStyle.animationDuration, `${label}: skeleton slide duration`).toBe('0.28s');
+      expect(skeletonStyle.animationTimingFunction, `${label}: skeleton slide easing`).toMatch(
+        /cubic-bezier\(0\.22,\s*0\.8,\s*0\.25,\s*1\)/,
+      );
+      expect(getComputedStyle(image).animationName, `${label}: image enter animation`).toBe(
+        `gallery-slide-in-${direction}`,
+      );
+      expectSlideOffsets(skeleton, ghost, distance, direction, label);
+    };
+
+    const expectNoSlide = (targetFrame: HTMLElement, image: HTMLImageElement, label: string) => {
+      expect(targetFrame, `${label}: frame is not sliding`).not.toHaveClass('is-sliding');
+      expect(
+        targetFrame.querySelectorAll('.gallery-slide-ghost'),
+        `${label}: no ghost exists`,
+      ).toHaveLength(0);
+      expect(targetFrame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+      expect(image, `${label}: image has no enter-next class`).not.toHaveClass(
+        'gallery-slide-enter-next',
+      );
+      expect(image, `${label}: image has no enter-prev class`).not.toHaveClass(
+        'gallery-slide-enter-prev',
+      );
+      expect(getComputedStyle(image).animationName).not.toContain('gallery-slide');
+    };
+
+    try {
+      expect(skeletonsIn(frame), 'initial server-rendered image has no skeleton').toHaveLength(0);
+      expect(frame, 'initial frame is not busy').not.toHaveAttribute('aria-busy');
+      expect(inline.image, 'initial image is not hidden').not.toHaveClass('is-loading');
+      expect(getComputedStyle(inline.image).opacity).not.toBe('0');
+
+      const firstSrc = inline.image.getAttribute('src')!;
+      const firstRect = inline.image.getBoundingClientRect();
+      inline.next.click();
+      expect(inline.counter, 'inline next advances immediately').toHaveTextContent(`2 / ${count}`);
+      expectSrc(inline.image, secondImage, 'inline next target');
+      expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+      let skeleton = expectSkeletonMatchesImage(frame, inline.image, 'inline next');
+      let ghost = expectGhost(
+        frame,
+        { kind: 'image', src: firstSrc },
+        firstRect,
+        'next',
+        'inline next',
+      );
+      expectDirectionalEnter(frame, skeleton, ghost, inline.image, 'next', 'inline next');
+      expect(inlineListeners.count('load'), 'inline next attaches one load listener').toBe(1);
+      expect(inlineListeners.count('error'), 'inline next attaches one error listener').toBe(1);
+      expect(resizeListeners.count('resize'), 'inline next attaches a resize listener').toBe(
+        resizeBaseline + 1,
+      );
+
+      inline.image.style.width = '320px';
+      window.dispatchEvent(new Event('resize'));
+      const resizedSkeletonRect = skeleton.getBoundingClientRect();
+      const resizedImageRect = inline.image.getBoundingClientRect();
+      expect(
+        Math.abs(resizedSkeletonRect.width - resizedImageRect.width),
+        'skeleton refreshes its width on resize',
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(resizedSkeletonRect.height - resizedImageRect.height),
+        'skeleton refreshes its height on resize',
+      ).toBeLessThanOrEqual(1);
+      inline.image.style.removeProperty('width');
+      window.dispatchEvent(new Event('resize'));
+
+      inline.image.dispatchEvent(new Event('load'));
+      expectLoadingCleared(frame, inline.image, 'inline next load');
+      expect(frame, 'slide is still running when load resolves').toHaveClass('is-sliding');
+      expect(ghost.isConnected, 'ghost remains until the slide ends').toBe(true);
+      expect(inline.image, 'image keeps the shared enter animation').toHaveClass(
+        'gallery-slide-enter-next',
+      );
+      expect(inlineListeners.count('load')).toBe(0);
+      expect(inlineListeners.count('error')).toBe(0);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline);
+      await waitFor(() => {
+        expect(frame).not.toHaveClass('is-sliding');
+        expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+      });
+      expect(getComputedStyle(inline.image).opacity, 'image stays revealed after the slide').toBe(
+        '1',
+      );
+
+      const secondSrc = inline.image.getAttribute('src')!;
+      const secondRect = inline.image.getBoundingClientRect();
+      inline.thumbs[0]!.click();
+      expect(inline.counter, 'thumbnail selects the first image').toHaveTextContent(`1 / ${count}`);
+      expectSrc(inline.image, firstImage, 'thumbnail target');
+      skeleton = expectSkeletonMatchesImage(frame, inline.image, 'thumbnail prev');
+      ghost = expectGhost(
+        frame,
+        { kind: 'image', src: secondSrc },
+        secondRect,
+        'prev',
+        'thumbnail prev',
+      );
+      expectDirectionalEnter(frame, skeleton, ghost, inline.image, 'prev', 'thumbnail prev');
+      await waitFor(() => {
+        expect(frame).not.toHaveClass('is-sliding');
+        expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+      });
+      expect(skeletonsIn(frame), 'skeleton remains after the slide ends').toHaveLength(1);
+      expect(frame, 'frame stays busy after the slide ends').toHaveAttribute('aria-busy', 'true');
+      expect(frame, 'frame keeps loading positioning after the slide').toHaveClass('is-loading');
+      expect(inline.image, 'image stays hidden after the slide ends').toHaveClass('is-loading');
+      expect(getComputedStyle(inline.image).opacity, 'hidden image stays transparent').toBe('0');
+      expect(getComputedStyle(skeletonsIn(frame)[0]!).animationName).not.toContain('gallery-slide');
+      inline.image.dispatchEvent(new Event('load'));
+      expectLoadingCleared(frame, inline.image, 'thumbnail load after slide');
+      expect(inlineListeners.count('load')).toBe(0);
+      expect(inlineListeners.count('error')).toBe(0);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline);
+      expect(inline.image, 'image reveals centered without an enter class').not.toHaveClass(
+        'gallery-slide-enter-prev',
+      );
+
+      inline.next.click();
+      expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+      expectSkeletonMatchesImage(frame, inline.image, 'loading before opening lightbox');
+      inline.expand.click();
+      expect(lb.dialog.open, 'lightbox opens while the inline image is loading').toBe(true);
+      expectLoadingCleared(frame, inline.image, 'opening lightbox clears inline loading');
+      expect(lb.counter, 'lightbox opens on the synced image').toHaveTextContent(`2 / ${count}`);
+      expectSrc(lb.image, secondImage, 'lightbox opened image');
+      expect(skeletonsIn(lightboxFrame), 'opening lightbox adds no skeleton').toHaveLength(0);
+      expect(lightboxFrame, 'opening lightbox does not mark the frame busy').not.toHaveAttribute(
+        'aria-busy',
+      );
+      expect(lb.image, 'opening lightbox does not hide the image').not.toHaveClass('is-loading');
+      expect(inlineListeners.count('load')).toBe(0);
+      expect(inlineListeners.count('error')).toBe(0);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline);
+      lb.close.click();
+      await waitFor(() => {
+        expect(lb.dialog.open).toBe(false);
+        expect(document.documentElement).not.toHaveClass('lightbox-open');
+      });
+
+      inline.expand.click();
+      expect(lb.dialog.open, 'lightbox reopens for navigation').toBe(true);
+      expect(lb.counter).toHaveTextContent(`2 / ${count}`);
+      const lbFirstSrc = lb.image.getAttribute('src')!;
+      const lbFirstRect = lb.image.getBoundingClientRect();
+      lb.next.click();
+      expect(lb.counter, 'lightbox next advances').toHaveTextContent(`3 / ${count}`);
+      expectSrc(lb.image, thirdImage, 'lightbox next target');
+      expect(inline.counter, 'inline sync advances').toHaveTextContent(`3 / ${count}`);
+      expectSrc(inline.image, thirdImage, 'inline sync target');
+      const lbSkeleton = expectSkeletonMatchesImage(lightboxFrame, lb.image, 'lightbox next');
+      const lbGhost = expectGhost(
+        lightboxFrame,
+        { kind: 'image', src: lbFirstSrc },
+        lbFirstRect,
+        'next',
+        'lightbox next',
+      );
+      expectDirectionalEnter(lightboxFrame, lbSkeleton, lbGhost, lb.image, 'next', 'lightbox next');
+      const inlineSkeleton = expectSkeletonMatchesImage(frame, inline.image, 'inline sync');
+      expectNoSlide(frame, inline.image, 'inline sync');
+      expect(inlineSkeleton, 'inline sync skeleton is static').not.toHaveClass(
+        'gallery-slide-enter-next',
+      );
+      expect(getComputedStyle(inlineSkeleton).animationName).not.toContain('gallery-slide');
+      expect(
+        frame.querySelectorAll('.gallery-slide-ghost'),
+        'inline sync creates no ghost',
+      ).toHaveLength(0);
+      expect(inlineListeners.count('load'), 'both surfaces listen for load').toBe(1);
+      expect(lightboxListeners.count('load'), 'lightbox listens for load').toBe(1);
+      expect(resizeListeners.count('resize'), 'both surfaces listen for resize').toBe(
+        resizeBaseline + 2,
+      );
+
+      lb.image.dispatchEvent(new Event('load'));
+      expectLoadingCleared(lightboxFrame, lb.image, 'lightbox load');
+      expect(lightboxFrame, 'lightbox slide still runs when load resolves').toHaveClass(
+        'is-sliding',
+      );
+      expect(lb.image, 'lightbox image keeps shared enter animation').toHaveClass(
+        'gallery-slide-enter-next',
+      );
+      expect(lightboxListeners.count('load')).toBe(0);
+      expect(lightboxListeners.count('error')).toBe(0);
+      expect(skeletonsIn(frame), 'inline remains loading until its own load').toHaveLength(1);
+      expect(inlineListeners.count('load')).toBe(1);
+      inline.image.dispatchEvent(new Event('load'));
+      expectLoadingCleared(frame, inline.image, 'inline sync load');
+      expectNoSlide(frame, inline.image, 'inline sync load');
+      expect(inlineListeners.count('load')).toBe(0);
+      expect(inlineListeners.count('error')).toBe(0);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline);
+      await waitFor(() => {
+        expect(lightboxFrame).not.toHaveClass('is-sliding');
+        expect(lightboxFrame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(lb.image).not.toHaveClass('gallery-slide-enter-next');
+      });
+      expect(getComputedStyle(lb.image).opacity).toBe('1');
+
+      lb.next.click();
+      expect(lb.counter, 'lightbox next wraps to the first image').toHaveTextContent(
+        `1 / ${count}`,
+      );
+      expectSrc(lb.image, firstImage, 'lightbox wrap target');
+      expectSkeletonMatchesImage(lightboxFrame, lb.image, 'lightbox close mid-load');
+      expectSkeletonMatchesImage(frame, inline.image, 'inline close mid-load');
+      expect(lightboxListeners.count('load')).toBe(1);
+      expect(inlineListeners.count('load')).toBe(1);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline + 2);
+      const lbSkeletonRef = skeletonsIn(lightboxFrame)[0]!;
+      const inlineSkeletonRef = skeletonsIn(frame)[0]!;
+      lb.close.click();
+      await waitFor(() => {
+        expect(lb.dialog.open).toBe(false);
+        expect(document.documentElement).not.toHaveClass('lightbox-open');
+        expect(lightboxFrame).not.toHaveClass('is-sliding');
+      });
+      expectLoadingCleared(lightboxFrame, lb.image, 'lightbox close cleanup');
+      expectLoadingCleared(frame, inline.image, 'inline close cleanup');
+      expect(lbSkeletonRef.isConnected, 'lightbox close removes its skeleton').toBe(false);
+      expect(inlineSkeletonRef.isConnected, 'lightbox close removes inline skeleton').toBe(false);
+      expect(lightboxListeners.count('load')).toBe(0);
+      expect(lightboxListeners.count('error')).toBe(0);
+      expect(inlineListeners.count('load')).toBe(0);
+      expect(inlineListeners.count('error')).toBe(0);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline);
+
+      const skeletonRuleText = reducedMotionSkeletonRules().join('\n');
+      expect(
+        skeletonRuleText,
+        'stylesheet disables skeleton animation under reduced motion',
+      ).toContain('.gallery-skeleton');
+      const probe = document.createElement('style');
+      probe.dataset.reducedMotionProbe = 'true';
+      probe.textContent = skeletonRuleText;
+      document.head.append(probe);
+      const originalMatchMedia = window.matchMedia;
+      try {
+        window.matchMedia = ((query: string) =>
+          ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList) as typeof window.matchMedia;
+
+        inline.next.click();
+        expect(inline.counter, 'reduced motion advances immediately').toHaveTextContent(
+          `2 / ${count}`,
+        );
+        expectSrc(inline.image, secondImage, 'reduced motion target');
+        const reducedSkeleton = expectSkeletonMatchesImage(frame, inline.image, 'reduced motion');
+        expectNoSlide(frame, inline.image, 'reduced motion');
+        expect(reducedSkeleton, 'reduced motion skeleton has no enter class').not.toHaveClass(
+          'gallery-slide-enter-next',
+        );
+        expect(
+          getComputedStyle(reducedSkeleton).animationName,
+          'reduced motion skeleton has no slide animation',
+        ).not.toContain('gallery-slide');
+        expect(
+          getComputedStyle(reducedSkeleton, '::before').animationName,
+          'reduced motion skeleton shimmer is disabled',
+        ).toBe('none');
+        inline.image.dispatchEvent(new Event('load'));
+        expectLoadingCleared(frame, inline.image, 'reduced motion load');
+        expectNoSlide(frame, inline.image, 'reduced motion after load');
+        expect(inlineListeners.count('load')).toBe(0);
+        expect(inlineListeners.count('error')).toBe(0);
+        expect(resizeListeners.count('resize')).toBe(resizeBaseline);
+      } finally {
+        probe.remove();
+        window.matchMedia = originalMatchMedia;
+      }
+
+      const staleSrc = inline.image.getAttribute('src')!;
+      inline.next.click();
+      expect(inline.counter).toHaveTextContent(`3 / ${count}`);
+      expectSrc(inline.image, thirdImage, 'rapid navigation first target');
+      const firstSkeleton = skeletonsIn(frame)[0]!;
+      expect(firstSkeleton, 'rapid navigation first skeleton exists').toBeDefined();
+      expect(inlineListeners.count('load'), 'rapid navigation first load listener').toBe(1);
+      inline.next.click();
+      expect(inline.counter, 'rapid navigation wraps to the first image').toHaveTextContent(
+        `1 / ${count}`,
+      );
+      expectSrc(inline.image, firstImage, 'rapid navigation second target');
+      expect(firstSkeleton.isConnected, 'rapid navigation removes the old skeleton').toBe(false);
+      expect(skeletonsIn(frame), 'rapid navigation leaves one active skeleton').toHaveLength(1);
+      const secondSkeleton = skeletonsIn(frame)[0]!;
+      expect(secondSkeleton).not.toBe(firstSkeleton);
+      expect(secondSkeleton, 'new skeleton enters next').toHaveClass('gallery-slide-enter-next');
+      const rapidGhosts = Array.from(frame.querySelectorAll<HTMLElement>('.gallery-slide-ghost'));
+      expect(rapidGhosts, 'rapid navigation leaves one ghost').toHaveLength(1);
+      const rapidGhost = rapidGhosts[0]!;
+      expect(rapidGhost, 'rapid navigation clones the skeleton as ghost').toHaveClass(
+        'gallery-skeleton-ghost',
+      );
+      expect(rapidGhost.tagName, 'rapid navigation ghost is not the hidden image').not.toBe('IMG');
+      expect(rapidGhost).toHaveClass('gallery-slide-exit-next');
+      expect(getComputedStyle(rapidGhost).animationName).toBe('gallery-slide-out-next');
+      expect(
+        inlineListeners.count('load'),
+        'rapid navigation cancels the stale load listener',
+      ).toBe(1);
+      expect(
+        inlineListeners.count('error'),
+        'rapid navigation cancels the stale error listener',
+      ).toBe(1);
+      expect(
+        resizeListeners.count('resize'),
+        'rapid navigation cancels the stale resize listener',
+      ).toBe(resizeBaseline + 1);
+      inline.image.dispatchEvent(new Event('load'));
+      expectLoadingCleared(frame, inline.image, 'rapid navigation load');
+      expectSrc(inline.image, firstImage, 'load reveals the current target');
+      expect(
+        inline.image.getAttribute('src'),
+        'stale load does not reveal the previous target',
+      ).not.toBe(staleSrc);
+      expect(inlineListeners.count('load')).toBe(0);
+      expect(inlineListeners.count('error')).toBe(0);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline);
+      await waitFor(() => {
+        expect(frame).not.toHaveClass('is-sliding');
+        expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+      });
+
+      inline.next.click();
+      expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+      expectSkeletonMatchesImage(frame, inline.image, 'error navigation');
+      expect(inlineListeners.count('load')).toBe(1);
+      expect(inlineListeners.count('error')).toBe(1);
+      inline.image.dispatchEvent(new Event('error'));
+      expect(skeletonsIn(frame), 'error keeps a static placeholder skeleton').toHaveLength(1);
+      const errorSkeleton = skeletonsIn(frame)[0]!;
+      expect(errorSkeleton, 'error skeleton is marked as failed').toHaveClass('is-error');
+      expect(frame, 'error clears aria-busy').not.toHaveAttribute('aria-busy');
+      expect(frame, 'error frame keeps skeleton positioning').toHaveClass('is-loading');
+      expect(inline.image, 'error keeps the live image hidden').toHaveClass('is-loading');
+      expect(getComputedStyle(inline.image).opacity, 'error does not flash the old bitmap').toBe(
+        '0',
+      );
+      expect(inlineListeners.count('load'), 'error removes the stale load listener').toBe(0);
+      expect(inlineListeners.count('error'), 'error removes the stale error listener').toBe(0);
+      expect(resizeListeners.count('resize'), 'error removes the resize listener').toBe(
+        resizeBaseline,
+      );
+      inline.image.dispatchEvent(new Event('load'));
+      expect(skeletonsIn(frame), 'stale load after error keeps the placeholder').toHaveLength(1);
+      expect(inline.image, 'stale load after error keeps the image hidden').toHaveClass(
+        'is-loading',
+      );
+      expect(getComputedStyle(inline.image).opacity).toBe('0');
+      await waitFor(() => {
+        expect(frame).not.toHaveClass('is-sliding');
+        expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+      });
+      expect(skeletonsIn(frame), 'error placeholder persists after the slide').toHaveLength(1);
+      expect(frame).not.toHaveAttribute('aria-busy');
+
+      inline.next.click();
+      expect(inline.counter).toHaveTextContent(`3 / ${count}`);
+      expect(errorSkeleton.isConnected, 'new navigation replaces the error placeholder').toBe(
+        false,
+      );
+      expect(skeletonsIn(frame), 'new navigation after error leaves one skeleton').toHaveLength(1);
+      expect(inlineListeners.count('load')).toBe(1);
+      expect(inlineListeners.count('error')).toBe(1);
+      inline.image.dispatchEvent(new Event('load'));
+      expectLoadingCleared(frame, inline.image, 'load after error placeholder');
+      await waitFor(() => {
+        expect(frame).not.toHaveClass('is-sliding');
+        expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+      });
+
+      inline.next.click();
+      expect(inline.counter, 'loading navigation wraps before project switch').toHaveTextContent(
+        `1 / ${count}`,
+      );
+      expectSkeletonMatchesImage(frame, inline.image, 'loading before project switch');
+      expect(inlineListeners.count('load')).toBe(1);
+      expect(resizeListeners.count('resize')).toBe(resizeBaseline + 1);
+      const switchSkeleton = skeletonsIn(frame)[0]!;
+      const secondProject = loadingImageProjects[1]!;
+      const second = inlineGallery(secondProject);
+      second.row.scrollIntoView({ block: 'center', behavior: 'instant' });
+      second.row.click();
+      expect(second.row, 'project switch activates the target row').toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(second.panel, 'project switch opens the target panel').toHaveClass('is-open');
+      expect(switchSkeleton.isConnected, 'project switch removes the previous skeleton').toBe(
+        false,
+      );
+      expectLoadingCleared(frame, inline.image, 'project switch previous panel');
+      expect(inlineListeners.count('load'), 'project switch removes the load listener').toBe(0);
+      expect(inlineListeners.count('error'), 'project switch removes the error listener').toBe(0);
+      expect(resizeListeners.count('resize'), 'project switch removes the resize listener').toBe(
+        resizeBaseline,
+      );
+      const secondFrame = second.panel.querySelector<HTMLElement>('.gallery-frame');
+      expect(secondFrame, 'project switch target has a frame').not.toBeNull();
+      expect(skeletonsIn(secondFrame!), 'project switch adds no skeleton').toHaveLength(0);
+      expect(second.image, 'project switch does not hide the target image').not.toHaveClass(
+        'is-loading',
+      );
+      expect(getComputedStyle(second.image).opacity).not.toBe('0');
+      await waitForTransitionEnd(inline.section);
+      expectNoHorizontalOverflow();
+    } finally {
+      if (lb.dialog.open) {
+        lb.dialog.close();
+      }
+      inlineListeners.restore();
+      lightboxListeners.restore();
+      resizeListeners.restore();
+      window.removeEventListener('error', realErrorBlocker, true);
     }
   },
 };
