@@ -837,6 +837,42 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     const slideController = createSlideController();
     const loadingController = createLoadingController();
 
+    const prefetchImage = (item: GalleryImage) => {
+      if (!item.src) return;
+      const key = `${item.src}\n${item.srcset}\n${item.sizes}`;
+      const existing = Array.from(
+        document.head.querySelectorAll<HTMLLinkElement>('link[data-gallery-preload]'),
+      );
+      const alreadyPresent = existing.some(
+        (link) =>
+          `${link.getAttribute('href') ?? ''}\n${link.getAttribute('imagesrcset') ?? ''}\n${link.getAttribute('imagesizes') ?? ''}` ===
+          key,
+      );
+      if (alreadyPresent) return;
+      const link = document.createElement('link');
+      link.setAttribute('rel', 'preload');
+      link.setAttribute('as', 'image');
+      link.setAttribute('href', item.src);
+      if (item.srcset) {
+        link.setAttribute('imagesrcset', item.srcset);
+      }
+      if (item.sizes) {
+        link.setAttribute('imagesizes', item.sizes);
+      }
+      link.dataset.galleryPreload = 'true';
+      document.head.append(link);
+    };
+
+    const prefetchGalleryIndex = (gallery: Gallery, index: number) => {
+      const count = gallery.images.length;
+      if (count === 0) return;
+      const target = ((index % count) + count) % count;
+      const item = gallery.images[target];
+      if (item) {
+        prefetchImage(item);
+      }
+    };
+
     const prefersReducedMotion = () =>
       typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
 
@@ -926,6 +962,13 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         thumb.dataset.lightboxThumb = String(index);
         thumb.setAttribute('aria-label', `${lightbox!.imageLabel} ${index + 1}`);
         thumb.append(panelThumbImage.cloneNode(true));
+        const prefetchThumb = () => {
+          const gallery = galleries.get(activeId);
+          if (!gallery || index === activeIndex) return;
+          prefetchGalleryIndex(gallery, index);
+        };
+        thumb.addEventListener('pointerenter', prefetchThumb);
+        thumb.addEventListener('focus', prefetchThumb);
         lightbox!.thumbs.append(thumb);
         lightboxThumbs.push(thumb);
       });
@@ -1079,15 +1122,29 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     };
 
     for (const gallery of galleries.values()) {
+      const prefetchInline = (offset: number) => {
+        if (activeId !== gallery.id || gallery.images.length <= 1) return;
+        prefetchGalleryIndex(gallery, activeIndex + offset);
+      };
       gallery.row.addEventListener('click', () => selectProject(gallery.id));
       gallery.expand.addEventListener('click', () => openLightbox(gallery));
+      gallery.prev?.addEventListener('pointerenter', () => prefetchInline(-1));
+      gallery.prev?.addEventListener('focus', () => prefetchInline(-1));
       gallery.prev?.addEventListener('click', () => {
         if (activeId === gallery.id) setImageIndex(activeIndex - 1, 'prev');
       });
+      gallery.next?.addEventListener('pointerenter', () => prefetchInline(1));
+      gallery.next?.addEventListener('focus', () => prefetchInline(1));
       gallery.next?.addEventListener('click', () => {
         if (activeId === gallery.id) setImageIndex(activeIndex + 1, 'next');
       });
       gallery.thumbs.forEach((thumb, thumbIndex) => {
+        const prefetchThumb = () => {
+          if (activeId !== gallery.id || thumbIndex === activeIndex) return;
+          prefetchGalleryIndex(gallery, thumbIndex);
+        };
+        thumb.addEventListener('pointerenter', prefetchThumb);
+        thumb.addEventListener('focus', prefetchThumb);
         thumb.addEventListener('click', () => {
           if (activeId !== gallery.id || thumbIndex === activeIndex) return;
           setImageIndex(thumbIndex, thumbIndex > activeIndex ? 'next' : 'prev');
@@ -1096,13 +1153,22 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     }
 
     if (lightbox) {
+      const prefetchLightbox = (offset: number) => {
+        const gallery = galleries.get(activeId);
+        if (!gallery || gallery.images.length <= 1) return;
+        prefetchGalleryIndex(gallery, activeIndex + offset);
+      };
       lightbox.close.addEventListener('click', () => lightbox.dialog.close());
 
+      lightbox.prev.addEventListener('pointerenter', () => prefetchLightbox(-1));
+      lightbox.prev.addEventListener('focus', () => prefetchLightbox(-1));
       lightbox.prev.addEventListener('click', () => {
         const gallery = galleries.get(activeId);
         if (!gallery || gallery.images.length <= 1) return;
         setImageIndex(activeIndex - 1, 'prev', 'lightbox');
       });
+      lightbox.next.addEventListener('pointerenter', () => prefetchLightbox(1));
+      lightbox.next.addEventListener('focus', () => prefetchLightbox(1));
       lightbox.next.addEventListener('click', () => {
         const gallery = galleries.get(activeId);
         if (!gallery || gallery.images.length <= 1) return;

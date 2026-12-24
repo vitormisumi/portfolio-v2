@@ -833,6 +833,7 @@ const meta = {
   },
   afterEach: async () => {
     await waitForComponentScripts();
+    document.head.querySelectorAll('link[data-gallery-preload]').forEach((link) => link.remove());
   },
 };
 
@@ -3258,6 +3259,225 @@ export const GalleryLoading = {
       lightboxListeners.restore();
       resizeListeners.restore();
       window.removeEventListener('error', realErrorBlocker, true);
+    }
+  },
+};
+
+export const GalleryPrefetch = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    const project = enProjects[0]!;
+    const inline = inlineGallery(project);
+    const frame = inline.panel.querySelector<HTMLElement>('.gallery-frame');
+    if (!frame) {
+      throw new Error('GalleryPrefetch story is missing the inline slide frame');
+    }
+    if (!inline.next || !inline.prev) {
+      throw new Error('GalleryPrefetch story needs inline navigation');
+    }
+    if (project.images.length < 3) {
+      throw new Error('GalleryPrefetch story needs at least three images');
+    }
+    const count = project.images.length;
+    const frameWidth = frameWidthFor(project);
+    const restores: Array<() => void> = [];
+
+    const overrideReadiness = (image: HTMLImageElement) => {
+      const savedComplete = Object.getOwnPropertyDescriptor(image, 'complete');
+      const savedNaturalWidth = Object.getOwnPropertyDescriptor(image, 'naturalWidth');
+      Object.defineProperty(image, 'complete', {
+        configurable: true,
+        get: () => true,
+      });
+      Object.defineProperty(image, 'naturalWidth', {
+        configurable: true,
+        get: () => frameWidth,
+      });
+      const restore = () => {
+        if (savedComplete) {
+          Object.defineProperty(image, 'complete', savedComplete);
+        } else {
+          Reflect.deleteProperty(image, 'complete');
+        }
+        if (savedNaturalWidth) {
+          Object.defineProperty(image, 'naturalWidth', savedNaturalWidth);
+        } else {
+          Reflect.deleteProperty(image, 'naturalWidth');
+        }
+      };
+      restores.push(restore);
+      return restore;
+    };
+
+    const preloadLinks = () =>
+      Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[data-gallery-preload]'));
+
+    const linksFor = (thumb: HTMLButtonElement) => {
+      const src = thumb.dataset.fullSrc ?? '';
+      return preloadLinks().filter((link) => link.getAttribute('href') === src);
+    };
+
+    const expectPreloadFor = (thumb: HTMLButtonElement, expectedCount: number, label: string) => {
+      const links = linksFor(thumb);
+      expect(links, `${label}: preload links for this target`).toHaveLength(expectedCount);
+      if (expectedCount === 0) return;
+      const link = links[0]!;
+      expect(link.getAttribute('rel'), `${label}: preload rel`).toBe('preload');
+      expect(link.getAttribute('as'), `${label}: preload as`).toBe('image');
+      expect(link.getAttribute('href'), `${label}: preload href`).toBe(thumb.dataset.fullSrc ?? '');
+      const srcset = thumb.dataset.fullSrcset ?? '';
+      if (srcset) {
+        expect(link.getAttribute('imagesrcset'), `${label}: preload imagesrcset`).toBe(srcset);
+      } else {
+        expect(link.hasAttribute('imagesrcset'), `${label}: no empty imagesrcset`).toBe(false);
+      }
+      const sizes = thumb.dataset.fullSizes ?? '';
+      if (sizes) {
+        expect(link.getAttribute('imagesizes'), `${label}: preload imagesizes`).toBe(sizes);
+      } else {
+        expect(link.hasAttribute('imagesizes'), `${label}: no empty imagesizes`).toBe(false);
+      }
+    };
+
+    const hover = (element: Element) => {
+      element.dispatchEvent(new Event('pointerenter'));
+    };
+
+    try {
+      expect(preloadLinks(), 'no preload links exist before any trigger').toHaveLength(0);
+
+      hover(inline.next);
+      expect(preloadLinks(), 'inline next hover adds one preload link').toHaveLength(1);
+      expectPreloadFor(inline.thumbs[1]!, 1, 'inline next hover');
+
+      hover(inline.next);
+      expect(preloadLinks(), 'repeated inline next hover dedupes').toHaveLength(1);
+
+      hover(inline.prev);
+      expect(preloadLinks(), 'inline prev hover adds the wrapped target').toHaveLength(2);
+      expectPreloadFor(inline.thumbs[2]!, 1, 'inline prev hover wrap');
+
+      hover(inline.prev);
+      expect(preloadLinks(), 'repeated inline prev hover dedupes').toHaveLength(2);
+
+      inline.next.focus();
+      expect(preloadLinks(), 'focusing next for an existing target dedupes').toHaveLength(2);
+
+      const restoreInlineReady = overrideReadiness(inline.image);
+      try {
+        inline.next.click();
+        expect(inline.counter, 'ready click advances the inline gallery').toHaveTextContent(
+          `2 / ${count}`,
+        );
+        expect(inline.image).toHaveAttribute(
+          'src',
+          directusAssetUrl(project.images[1]!.id, { width: frameWidth }),
+        );
+        expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+        expect(
+          frame.querySelectorAll('.gallery-skeleton'),
+          'ready target takes the slide path with no skeleton',
+        ).toHaveLength(0);
+        expect(frame, 'ready target does not mark the frame busy').not.toHaveAttribute('aria-busy');
+        expect(inline.image, 'ready target is not hidden').not.toHaveClass('is-loading');
+        expect(frame, 'ready target still slides normally').toHaveClass('is-sliding');
+        expect(
+          frame.querySelectorAll('.gallery-slide-ghost'),
+          'ready target creates the slide ghost',
+        ).toHaveLength(1);
+      } finally {
+        restoreInlineReady();
+      }
+
+      hover(inline.thumbs[0]!);
+      expect(preloadLinks(), 'inline thumbnail hover adds its target').toHaveLength(3);
+      expectPreloadFor(inline.thumbs[0]!, 1, 'inline thumbnail hover');
+
+      hover(inline.thumbs[1]!);
+      expect(preloadLinks(), 'current inline thumbnail hover skips prefetch').toHaveLength(3);
+
+      hover(inline.thumbs[2]!);
+      expect(preloadLinks(), 'inline thumbnail hover dedupes existing target').toHaveLength(3);
+
+      inline.thumbs[0]!.focus();
+      expect(preloadLinks(), 'focusing a prefetched thumbnail dedupes').toHaveLength(3);
+
+      const focusProject = enProjects.find((entry) => entry.id === 7)!;
+      expect(focusProject.images, 'focus fixture project has three images').toHaveLength(3);
+      const focused = await switchProject(focusProject);
+      if (!focused.next || !focused.prev) {
+        throw new Error('GalleryPrefetch focus project needs inline navigation');
+      }
+      expect(preloadLinks(), 'switching project adds no preload links').toHaveLength(3);
+      focused.thumbs.forEach((thumb) => {
+        expect(linksFor(thumb), 'switching project does not prefetch its images').toHaveLength(0);
+      });
+
+      focused.next.focus();
+      expect(preloadLinks(), 'focus on inline next adds its target link').toHaveLength(4);
+      expectPreloadFor(focused.thumbs[1]!, 1, 'inline next focus');
+
+      hover(focused.next);
+      expect(preloadLinks(), 'hovering the focused inline next dedupes').toHaveLength(4);
+
+      const focusedLb = lightboxParts('en');
+      focused.expand.click();
+      expect(focusedLb.dialog.open, 'lightbox opens for prefetch checks').toBe(true);
+      const lbThumbs = Array.from(
+        focusedLb.thumbs.querySelectorAll<HTMLButtonElement>('[data-lightbox-thumb]'),
+      );
+      expect(lbThumbs, 'lightbox builds its thumbnails').toHaveLength(3);
+
+      hover(focusedLb.next);
+      expect(preloadLinks(), 'lightbox next hover dedupes the inline prefetch').toHaveLength(4);
+      expectPreloadFor(focused.thumbs[1]!, 1, 'lightbox next hover dedupe');
+
+      hover(focusedLb.prev);
+      expect(preloadLinks(), 'lightbox prev hover adds the wrapped target').toHaveLength(5);
+      expectPreloadFor(focused.thumbs[2]!, 1, 'lightbox prev hover wrap');
+
+      hover(focusedLb.prev);
+      expect(preloadLinks(), 'repeated lightbox prev hover dedupes').toHaveLength(5);
+
+      focusedLb.next.click();
+      expect(focusedLb.counter, 'lightbox advances before thumbnail prefetch').toHaveTextContent(
+        `2 / ${count}`,
+      );
+
+      hover(lbThumbs[0]!);
+      expect(preloadLinks(), 'lightbox thumbnail hover adds its target').toHaveLength(6);
+      expectPreloadFor(focused.thumbs[0]!, 1, 'lightbox thumbnail hover');
+
+      lbThumbs[0]!.focus();
+      expect(preloadLinks(), 'focusing the lightbox thumbnail dedupes').toHaveLength(6);
+
+      hover(lbThumbs[1]!);
+      expect(preloadLinks(), 'current lightbox thumbnail hover skips prefetch').toHaveLength(6);
+
+      hover(lbThumbs[2]!);
+      expect(preloadLinks(), 'lightbox thumbnail hover dedupes existing target').toHaveLength(6);
+
+      lbThumbs[2]!.focus();
+      expect(preloadLinks(), 'focusing a prefetched lightbox thumbnail dedupes').toHaveLength(6);
+
+      focusedLb.prev.focus();
+      expect(preloadLinks(), 'focus on lightbox prev dedupes existing target').toHaveLength(6);
+
+      focusedLb.next.focus();
+      expect(preloadLinks(), 'focus on lightbox next dedupes existing target').toHaveLength(6);
+    } finally {
+      const dialog = document.querySelector<HTMLDialogElement>('dialog[data-work-lightbox]');
+      if (dialog?.open) {
+        dialog.close();
+      }
+      for (const restore of restores) {
+        restore();
+      }
+      for (const link of preloadLinks()) {
+        link.remove();
+      }
     }
   },
 };
