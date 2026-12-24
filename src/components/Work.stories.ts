@@ -530,14 +530,16 @@ function expectLightboxImageFillsStage(
   const visibleNavs = [lb.prev, lb.next].filter(
     (nav) => !nav.hidden && getComputedStyle(nav).display !== 'none',
   );
+  // Absolutely positioned overlay navs do not consume flex columns or gaps.
+  const inFlowNavs = visibleNavs.filter((nav) => getComputedStyle(nav).position !== 'absolute');
   const gap = px(stageStyle.columnGap);
-  const navSpace = visibleNavs.reduce((total, nav) => {
+  const navSpace = inFlowNavs.reduce((total, nav) => {
     const navStyle = getComputedStyle(nav);
     return (
       total + nav.getBoundingClientRect().width + px(navStyle.marginLeft) + px(navStyle.marginRight)
     );
   }, 0);
-  const availableWidth = contentWidth - navSpace - gap * visibleNavs.length;
+  const availableWidth = contentWidth - navSpace - gap * inFlowNavs.length;
 
   expect(frameRect.width, `${label} frame has width`).toBeGreaterThan(0);
   expect(frameRect.height, `${label} frame has height`).toBeGreaterThan(0);
@@ -1396,6 +1398,42 @@ export const Lightbox = {
     expect(Math.abs(rect.left - 16)).toBeLessThanOrEqual(1);
     expect(Math.abs(rect.top - 16)).toBeLessThanOrEqual(1);
 
+    const desktopPrevStyle = getComputedStyle(lb.prev);
+    const desktopNextStyle = getComputedStyle(lb.next);
+    expect(desktopPrevStyle.position, 'desktop lightbox prev nav stays in flow').toBe('static');
+    expect(desktopNextStyle.position, 'desktop lightbox next nav stays in flow').toBe('static');
+    const desktopStage = lb.dialog.querySelector<HTMLElement>('.lightbox-stage');
+    const desktopFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+    expect(desktopStage, 'desktop lightbox has a stage').not.toBeNull();
+    expect(desktopFrame, 'desktop lightbox has a frame').not.toBeNull();
+    const desktopStageStyle = getComputedStyle(desktopStage!);
+    expect(desktopStageStyle.paddingTop, 'desktop lightbox stage keeps top padding').toBe('16px');
+    expect(desktopStageStyle.paddingLeft, 'desktop lightbox stage keeps left padding').toBe(
+      '18.4px',
+    );
+    expect(desktopStageStyle.paddingRight, 'desktop lightbox stage keeps right padding').toBe(
+      '18.4px',
+    );
+    const desktopStageRect = desktopStage!.getBoundingClientRect();
+    const desktopStageContentWidth =
+      desktopStageRect.width -
+      Number.parseFloat(desktopStageStyle.paddingLeft) -
+      Number.parseFloat(desktopStageStyle.paddingRight);
+    const desktopFrameRect = desktopFrame!.getBoundingClientRect();
+    expect(
+      desktopFrameRect.width,
+      'desktop lightbox frame is narrower than the stage content width because navs occupy flex lanes',
+    ).toBeLessThan(desktopStageContentWidth - 1);
+    const desktopGap = Number.parseFloat(desktopStageStyle.columnGap) || 0;
+    const desktopNavWidth =
+      lb.prev.getBoundingClientRect().width + lb.next.getBoundingClientRect().width;
+    expect(
+      Math.abs(
+        desktopFrameRect.width - (desktopStageContentWidth - desktopNavWidth - desktopGap * 2),
+      ),
+      'desktop lightbox frame takes the stage content width minus in-flow nav lanes and gaps',
+    ).toBeLessThanOrEqual(1);
+
     const [firstImage, secondImage, thirdImage] = project.images;
     const frameWidth = frameWidthFor(project);
     expect(lb.image).toHaveAttribute(
@@ -1615,6 +1653,69 @@ export const GalleryMobile = {
     expectVisibleInViewport(inline.prev!);
     expectVisibleInViewport(inline.next!);
     expectVisibleInViewport(inline.counter);
+    const inlineClip = inline.panel.querySelector<HTMLElement>('.work-gallery-collapse-inner');
+    expect(inlineClip, 'inline gallery has a collapsible clipping ancestor').not.toBeNull();
+    const inlineClipRect = inlineClip!.getBoundingClientRect();
+    expect(
+      inlineClipRect.left,
+      'inline clipping ancestor reaches the left viewport edge on mobile',
+    ).toBeLessThanOrEqual(1);
+    expect(
+      inlineClipRect.right,
+      'inline clipping ancestor reaches the right viewport edge on mobile',
+    ).toBeGreaterThanOrEqual(window.innerWidth - 1);
+    expect(
+      Math.abs(inlineClipRect.width - window.innerWidth),
+      'inline clipping ancestor spans the mobile viewport width',
+    ).toBeLessThanOrEqual(1);
+    const inlineRegionRect = inline.region.getBoundingClientRect();
+    expect(
+      Math.abs(inlineRegionRect.left),
+      'embedded gallery reaches the left viewport edge on mobile',
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(inlineRegionRect.right - window.innerWidth),
+      'embedded gallery reaches the right viewport edge on mobile',
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(inlineRegionRect.width - window.innerWidth),
+      'embedded gallery spans the mobile viewport width',
+    ).toBeLessThanOrEqual(1);
+    const inlineVisibleLeft = Math.max(inlineRegionRect.left, inlineClipRect.left);
+    const inlineVisibleRight = Math.min(inlineRegionRect.right, inlineClipRect.right);
+    expect(
+      inlineVisibleLeft,
+      'inline gallery is unclipped at the left viewport edge',
+    ).toBeLessThanOrEqual(1);
+    expect(
+      inlineVisibleRight,
+      'inline gallery is unclipped at the right viewport edge',
+    ).toBeGreaterThanOrEqual(window.innerWidth - 1);
+    expect(
+      inlineRegionRect.left,
+      'inline gallery stays inside its clipping ancestor on the left',
+    ).toBeGreaterThanOrEqual(inlineClipRect.left - 1);
+    expect(
+      inlineRegionRect.right,
+      'inline gallery stays inside its clipping ancestor on the right',
+    ).toBeLessThanOrEqual(inlineClipRect.right + 1);
+    expect(
+      inline.image.getBoundingClientRect().width,
+      'inline landscape image is wider than before on mobile',
+    ).toBeGreaterThan(window.innerWidth * 0.7);
+    inline.region.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await settleLayout();
+    for (const nav of [inline.prev!, inline.next!]) {
+      const navRect = nav.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        navRect.left + navRect.width / 2,
+        navRect.top + navRect.height / 2,
+      );
+      expect(
+        hit === nav || (hit !== null && nav.contains(hit)),
+        `inline nav ${nav.className} is hit-testable at its center on mobile`,
+      ).toBe(true);
+    }
     const hintStyle = getComputedStyle(inline.hint);
     expect(hintStyle.opacity, 'enlarge hint is visible on small screens').toBe('1');
     expect(inline.hint).toHaveTextContent(`${g.enlarge} ⤢`);
@@ -1630,10 +1731,10 @@ export const GalleryMobile = {
     await settleLayout();
 
     const rect = lb.dialog.getBoundingClientRect();
-    expect(Math.abs(rect.width - (window.innerWidth - 16))).toBeLessThanOrEqual(1);
-    expect(Math.abs(rect.height - (window.innerHeight - 16))).toBeLessThanOrEqual(1);
-    expect(Math.abs(rect.left - 8)).toBeLessThanOrEqual(1);
-    expect(Math.abs(rect.top - 8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.width - window.innerWidth)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.height - window.innerHeight)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.top)).toBeLessThanOrEqual(1);
     const mobileImageStyle = getComputedStyle(lb.image);
     expect(mobileImageStyle.maxHeight, 'mobile lightbox image is not capped below its stage').toBe(
       '100%',
@@ -1645,6 +1746,10 @@ export const GalleryMobile = {
     const mobileStageRect = mobileStage!.getBoundingClientRect();
     expect(mobileImageRect.width).toBeGreaterThan(0);
     expect(mobileImageRect.height).toBeGreaterThan(0);
+    expect(
+      mobileImageRect.width,
+      'mobile lightbox landscape image fills the viewport width',
+    ).toBeGreaterThanOrEqual(window.innerWidth - 2);
     expect(mobileImageRect.top).toBeGreaterThanOrEqual(mobileStageRect.top - 1);
     expect(mobileImageRect.bottom).toBeLessThanOrEqual(mobileStageRect.bottom + 1);
     expect(mobileImageRect.left).toBeGreaterThanOrEqual(mobileStageRect.left - 1);
