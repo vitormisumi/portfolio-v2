@@ -127,7 +127,7 @@ function serviceCardParts(card: HTMLElement) {
 
 function expectNoIconAnimations(card: HTMLElement) {
   for (const animated of card.querySelectorAll<SVGElement>(
-    '.icon-dot, .icon-tile, .icon-refresh',
+    '.icon-dot, .icon-layers .layer, .icon-refresh',
   )) {
     expect(getComputedStyle(animated).animationName, 'inactive card icon does not animate').toBe(
       'none',
@@ -358,23 +358,22 @@ export const FocusedIcons = {
     expectNoIconAnimations(websites);
     expectNoIconAnimations(care);
 
-    const tiles = Array.from(apps.querySelectorAll<SVGElement>('.icon-tile'));
-    expect(tiles, 'web apps icon has four dashboard tiles').toHaveLength(4);
-    const tileAnimations = [
-      'service-tile-long',
-      'service-tile-short',
-      'service-tile-long',
-      'service-tile-short',
-    ];
-    tiles.forEach((tile, i) => {
-      const style = getComputedStyle(tile);
-      expect(style.animationName, `tile ${i + 1} loops while card is active`).toBe(
-        tileAnimations[i],
-      );
-      expect(style.animationDuration, `tile ${i + 1} duration`).toBe('2.6s');
-      expect(style.animationTimingFunction, `tile ${i + 1} easing`).toBe('ease-in-out');
-      expect(style.animationIterationCount, `tile ${i + 1} repeats`).toBe('infinite');
-    });
+    const layers = Array.from(apps.querySelectorAll<SVGElement>('.icon-layers .layer'));
+    expect(layers, 'web apps icon has three stacked layers').toHaveLength(3);
+    const topStyle = getComputedStyle(layers[0]!);
+    const middleStyle = getComputedStyle(layers[1]!);
+    const bottomStyle = getComputedStyle(layers[2]!);
+    expect(topStyle.animationName, 'active top layer loops').toBe('service-layer-top');
+    expect(middleStyle.animationName, 'middle layer stays still').toBe('none');
+    expect(bottomStyle.animationName, 'active bottom layer loops').toBe('service-layer-bottom');
+    for (const [name, style] of [
+      ['top', topStyle],
+      ['bottom', bottomStyle],
+    ] as const) {
+      expect(style.animationDuration, `${name} layer duration`).toBe('2s');
+      expect(style.animationTimingFunction, `${name} layer easing`).toBe('ease-in-out');
+      expect(style.animationIterationCount, `${name} layer repeats`).toBe('infinite');
+    }
 
     await userEvent.tab();
     expect(document.activeElement, 'third tab focuses the care link').toBe(careParts.link);

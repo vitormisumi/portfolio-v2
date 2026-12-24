@@ -82,6 +82,7 @@ function serviceIcon(id: string): ServiceIcon {
                 )}
                 {icon === 'web-apps' && (
                   <svg
+                    class="icon-layers"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -89,38 +90,9 @@ function serviceIcon(id: string): ServiceIcon {
                     stroke-linecap="round"
                     stroke-linejoin="round"
                   >
-                    <rect
-                      class="icon-tile icon-tile--long icon-tile--top"
-                      x="3"
-                      y="3"
-                      width="7"
-                      height="9"
-                      rx="1"
-                    ></rect>
-                    <rect
-                      class="icon-tile icon-tile--short icon-tile--top"
-                      x="14"
-                      y="3"
-                      width="7"
-                      height="5"
-                      rx="1"
-                    ></rect>
-                    <rect
-                      class="icon-tile icon-tile--long icon-tile--bottom"
-                      x="14"
-                      y="12"
-                      width="7"
-                      height="9"
-                      rx="1"
-                    ></rect>
-                    <rect
-                      class="icon-tile icon-tile--short icon-tile--bottom"
-                      x="3"
-                      y="16"
-                      width="7"
-                      height="5"
-                      rx="1"
-                    ></rect>
+                    <path class="layer layer--top" d="M12 3 3 7.5l9 4.5 9-4.5z"></path>
+                    <path class="layer" d="M3 12l9 4.5 9-4.5"></path>
+                    <path class="layer layer--bottom" d="M3 16.5 12 21l9-4.5"></path>
                   </svg>
                 )}
                 {icon === 'care' && (
