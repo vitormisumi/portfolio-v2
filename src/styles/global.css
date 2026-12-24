@@ -2163,8 +2163,8 @@ html.lightbox-open {
     transition:
       background-color 0.2s ease,
       border-color 0.2s ease,
-      transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--reveal-index, 0) * 180ms),
-      opacity 1.6s ease calc(var(--reveal-index, 0) * 180ms);
+      transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--reveal-index, 0) * 300ms),
+      opacity 1.6s ease calc(var(--reveal-index, 0) * 300ms);
   }
 
   .services-grid.is-revealed .service-card {

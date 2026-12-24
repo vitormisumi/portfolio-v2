@@ -197,7 +197,7 @@ async function waitForRevealSettled() {
 function expectRevealTransitions(cards: HTMLElement[]) {
   cards.forEach((card, i) => {
     const style = getComputedStyle(card);
-    const delay = `${Number((i * 0.18).toFixed(2))}s`;
+    const delay = `${Number((i * 0.3).toFixed(2))}s`;
     expect(
       transitionList(style.transitionProperty),
       `service card ${i + 1} reveal transition properties`,
