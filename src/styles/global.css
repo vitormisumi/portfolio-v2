@@ -2098,26 +2098,23 @@ html.lightbox-open {
   transform: translateX(2px);
 }
 
-/* Looping icon animations while a card is active */
-
-.icon-tile {
-  transform-box: fill-box;
-  vector-effect: non-scaling-stroke;
-}
-
-.icon-tile--top {
-  transform-origin: 50% 0%;
-}
-
-.icon-tile--bottom {
-  transform-origin: 50% 100%;
-}
+/* Icon motion while a card is active */
 
 .icon-refresh {
   transform-origin: 12px 12px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .service-card:hover .layer--top,
+  .service-card:focus-within .layer--top {
+    animation: service-layer-top 2s ease-in-out infinite;
+  }
+
+  .service-card:hover .layer--bottom,
+  .service-card:focus-within .layer--bottom {
+    animation: service-layer-bottom 2s ease-in-out infinite;
+  }
+
   .service-card:hover .icon-dot,
   .service-card:focus-within .icon-dot {
     animation: service-dot 1.6s ease-in-out infinite;
@@ -2131,23 +2128,6 @@ html.lightbox-open {
   .service-card:hover .icon-dot--3,
   .service-card:focus-within .icon-dot--3 {
     animation-delay: 0.52s;
-  }
-
-  .service-card:hover .icon-tile,
-  .service-card:focus-within .icon-tile {
-    animation-duration: 2.6s;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-  }
-
-  .service-card:hover .icon-tile--long,
-  .service-card:focus-within .icon-tile--long {
-    animation-name: service-tile-long;
-  }
-
-  .service-card:hover .icon-tile--short,
-  .service-card:focus-within .icon-tile--short {
-    animation-name: service-tile-short;
   }
 
   .service-card:hover .icon-refresh,
@@ -2166,29 +2146,29 @@ html.lightbox-open {
   }
 }
 
-@keyframes service-tile-long {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.5556);
-  }
-}
-
-@keyframes service-tile-short {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(1.8);
-  }
-}
-
 @keyframes service-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes service-layer-top {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes service-layer-bottom {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(1.5px);
   }
 }
 
