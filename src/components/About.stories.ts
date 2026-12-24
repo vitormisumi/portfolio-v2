@@ -152,3 +152,81 @@ export const Dark = {
     );
   },
 };
+
+function aboutTextParts(lang: Lang = 'en') {
+  const parts = aboutParts(lang);
+  const label = parts.section.querySelector<HTMLElement>('.section-label');
+  const paragraph = parts.section.querySelector<HTMLElement>('.about-paragraph');
+  if (!label || !paragraph) {
+    throw new Error('About is missing its label or paragraph');
+  }
+  return { ...parts, label, paragraph };
+}
+
+export const AccentBackground = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const { terminal } = expectDesktopAbout('en');
+    const { section, heading, label, paragraph } = aboutTextParts('en');
+
+    const sectionStyle = getComputedStyle(section);
+    expect(sectionStyle.backgroundColor, 'about section uses the light accent band').toBe(
+      'rgb(31, 74, 58)',
+    );
+    expect(sectionStyle.backgroundImage, 'about section draws the accent grid texture').toContain(
+      'linear-gradient',
+    );
+    expect(getComputedStyle(heading).color, 'about heading uses accent ink').toBe(
+      'rgb(248, 246, 238)',
+    );
+    expect(getComputedStyle(label).color, 'about label uses accent ink').toBe('rgb(248, 246, 238)');
+    expect(getComputedStyle(paragraph).color, 'about paragraph uses accent ink mix').toBe(
+      'color(srgb 0.972549 0.964706 0.933333 / 0.86)',
+    );
+    expect(
+      getComputedStyle(terminal).backgroundColor,
+      'about terminal keeps the light surface token',
+    ).toBe('rgb(251, 250, 245)');
+    expect(getComputedStyle(terminal).color, 'about terminal keeps the light text token').toBe(
+      'rgb(31, 30, 24)',
+    );
+  },
+};
+
+export const AccentBackgroundDark = {
+  args: { lang: 'en' as Lang },
+  globals: darkGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectDarkTheme();
+    const { terminal } = expectDesktopAbout('en');
+    const { section, heading, label, paragraph } = aboutTextParts('en');
+
+    const sectionStyle = getComputedStyle(section);
+    expect(sectionStyle.backgroundColor, 'about section uses the dark accent band').toBe(
+      'rgb(143, 192, 169)',
+    );
+    expect(sectionStyle.backgroundImage, 'about section draws the accent grid texture').toContain(
+      'linear-gradient',
+    );
+    expect(getComputedStyle(heading).color, 'about heading uses dark accent ink').toBe(
+      'rgb(19, 32, 27)',
+    );
+    expect(getComputedStyle(label).color, 'about label uses dark accent ink').toBe(
+      'rgb(19, 32, 27)',
+    );
+    expect(getComputedStyle(paragraph).color, 'about paragraph uses dark accent ink mix').toBe(
+      'color(srgb 0.0745098 0.12549 0.105882 / 0.86)',
+    );
+    expect(
+      getComputedStyle(terminal).backgroundColor,
+      'about terminal keeps the dark surface token',
+    ).toBe('rgb(20, 18, 15)');
+    expect(getComputedStyle(terminal).color, 'about terminal keeps the dark text token').toBe(
+      'rgb(236, 231, 220)',
+    );
+  },
+};
