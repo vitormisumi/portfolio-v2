@@ -2234,7 +2234,11 @@ export const LightboxSlide = {
       });
       expectInlineSynced(0, 'mid-slide close');
 
-      inline.next.click();
+      const inlineNext = inline.next;
+      if (!inlineNext) {
+        throw new Error('Inline gallery is missing its next button');
+      }
+      inlineNext.click();
       expect(inline.counter, 'inline navigation before opening advances').toHaveTextContent(
         `2 / ${count}`,
       );
