@@ -527,6 +527,131 @@ function lightboxParts(lang: Lang = 'en') {
   };
 }
 
+function parseImageScale(image: HTMLImageElement): number {
+  const raw = image.style.scale || getComputedStyle(image).scale || '1';
+  if (raw === 'none') return 1;
+  const value = Number.parseFloat(raw.trim().split(/\s+/)[0] ?? '1');
+  return Number.isFinite(value) ? value : 1;
+}
+
+function parseImageTranslate(image: HTMLImageElement): { x: number; y: number } {
+  const raw = image.style.translate || getComputedStyle(image).translate || '0px';
+  if (raw === 'none') return { x: 0, y: 0 };
+  const parts = raw
+    .trim()
+    .split(/\s+/)
+    .map((part) => {
+      const value = Number.parseFloat(part);
+      return Number.isFinite(value) ? value : 0;
+    });
+  return { x: parts[0] ?? 0, y: parts[1] ?? 0 };
+}
+
+function expectUnzoomedImage(image: HTMLImageElement, label: string): void {
+  expect(parseImageScale(image), `${label} scale`).toBeCloseTo(1, 3);
+  const translate = parseImageTranslate(image);
+  expect(Math.abs(translate.x), `${label} translate X`).toBeLessThanOrEqual(0.01);
+  expect(Math.abs(translate.y), `${label} translate Y`).toBeLessThanOrEqual(0.01);
+}
+
+function dispatchLightboxPointer(
+  frame: HTMLElement,
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+  pointerId: number,
+  clientX: number,
+  clientY: number,
+): PointerEvent {
+  const event = new PointerEvent(type, {
+    pointerId,
+    pointerType: 'touch',
+    isPrimary: pointerId === 1,
+    clientX,
+    clientY,
+    bubbles: true,
+    cancelable: true,
+    buttons: type === 'pointerdown' || type === 'pointermove' ? 1 : 0,
+  });
+  frame.dispatchEvent(event);
+  return event;
+}
+
+function dispatchTouchDoubleTap(
+  frame: HTMLElement,
+  clientX: number,
+  clientY: number,
+  pointerId: number,
+): void {
+  dispatchLightboxPointer(frame, 'pointerdown', pointerId, clientX, clientY);
+  dispatchLightboxPointer(frame, 'pointerup', pointerId, clientX, clientY);
+  dispatchLightboxPointer(frame, 'pointerdown', pointerId, clientX, clientY);
+  dispatchLightboxPointer(frame, 'pointerup', pointerId, clientX, clientY);
+}
+
+function expectImageCoversFrame(
+  image: HTMLImageElement,
+  frame: HTMLElement,
+  axes: { x?: boolean; y?: boolean },
+  label: string,
+): void {
+  const imageRect = image.getBoundingClientRect();
+  const frameRect = frame.getBoundingClientRect();
+  if (axes.x) {
+    expect(imageRect.left, `${label} covers the frame left edge`).toBeLessThanOrEqual(
+      frameRect.left + 1,
+    );
+    expect(imageRect.right, `${label} covers the frame right edge`).toBeGreaterThanOrEqual(
+      frameRect.right - 1,
+    );
+  }
+  if (axes.y) {
+    expect(imageRect.top, `${label} covers the frame top edge`).toBeLessThanOrEqual(
+      frameRect.top + 1,
+    );
+    expect(imageRect.bottom, `${label} covers the frame bottom edge`).toBeGreaterThanOrEqual(
+      frameRect.bottom - 1,
+    );
+  }
+}
+
+function expectImageClampedToFrame(
+  image: HTMLImageElement,
+  frame: HTMLElement,
+  label: string,
+): void {
+  const imageRect = image.getBoundingClientRect();
+  const frameRect = frame.getBoundingClientRect();
+  if (imageRect.width >= frameRect.width - 1) {
+    expect(imageRect.left, `${label} covers the frame left edge`).toBeLessThanOrEqual(
+      frameRect.left + 1,
+    );
+    expect(imageRect.right, `${label} covers the frame right edge`).toBeGreaterThanOrEqual(
+      frameRect.right - 1,
+    );
+  } else {
+    expect(imageRect.left, `${label} stays inside the frame left edge`).toBeGreaterThanOrEqual(
+      frameRect.left - 1,
+    );
+    expect(imageRect.right, `${label} stays inside the frame right edge`).toBeLessThanOrEqual(
+      frameRect.right + 1,
+    );
+  }
+  if (imageRect.height >= frameRect.height - 1) {
+    expect(imageRect.top, `${label} covers the frame top edge`).toBeLessThanOrEqual(
+      frameRect.top + 1,
+    );
+    expect(imageRect.bottom, `${label} covers the frame bottom edge`).toBeGreaterThanOrEqual(
+      frameRect.bottom - 1,
+    );
+  } else {
+    expect(imageRect.top, `${label} stays inside the frame top edge`).toBeGreaterThanOrEqual(
+      frameRect.top - 1,
+    );
+    expect(imageRect.bottom, `${label} stays inside the frame bottom edge`).toBeLessThanOrEqual(
+      frameRect.bottom + 1,
+    );
+  }
+}
+
 function expectLightboxImageFillsStage(
   lb: ReturnType<typeof lightboxParts>,
   source: ProjectImage,
@@ -1435,6 +1560,11 @@ export const Lightbox = {
     const desktopFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
     expect(desktopStage, 'desktop lightbox has a stage').not.toBeNull();
     expect(desktopFrame, 'desktop lightbox has a frame').not.toBeNull();
+    expect(
+      getComputedStyle(desktopFrame!).touchAction,
+      'desktop lightbox frame does not force touch-action none',
+    ).not.toBe('none');
+    expectUnzoomedImage(lb.image, 'desktop lightbox');
     const desktopStageStyle = getComputedStyle(desktopStage!);
     expect(desktopStageStyle.paddingTop, 'desktop lightbox stage keeps top padding').toBe('16px');
     expect(desktopStageStyle.paddingLeft, 'desktop lightbox stage keeps left padding').toBe(
@@ -1914,6 +2044,328 @@ export const GalleryMobile = {
     expect(lb.image.dataset.rotation, 'reopening resets the image rotation').toBe('0');
     expectUnrotatedRotation();
     expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
+    expectNoHorizontalOverflow();
+
+    await userEvent.click(lb.close);
+    await waitFor(() => {
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(inline.expand);
+    });
+  },
+};
+
+export const GalleryMobileGestures = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  globals: mobileGlobals,
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    expectViewport('mobile');
+    const project = enProjects[0]!;
+    const inline = inlineGallery(project);
+    await userEvent.click(inline.expand);
+    const lb = lightboxParts('en');
+    expect(lb.dialog.open, 'mobile lightbox opens for gesture tests').toBe(true);
+    await settleLayout();
+    const frame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+    if (!frame) {
+      throw new Error('Mobile lightbox is missing its frame');
+    }
+    const frameRect = frame.getBoundingClientRect();
+    const cx = frameRect.left + frameRect.width / 2;
+    const cy = frameRect.top + frameRect.height / 2;
+
+    expect(
+      getComputedStyle(frame).touchAction,
+      'mobile lightbox frame captures touch gestures',
+    ).toBe('none');
+    expect(lb.image.style.scale, 'mobile lightbox opens at inline scale 1').toBe('1');
+    expectUnzoomedImage(lb.image, 'fresh mobile lightbox');
+    expect(lb.image.dataset.rotation, 'mobile lightbox opens unrotated').toBe('0');
+    const baseRect = lb.image.getBoundingClientRect();
+
+    const mouseDblClick = () =>
+      new MouseEvent('dblclick', {
+        bubbles: true,
+        cancelable: true,
+        clientX: cx,
+        clientY: cy,
+      });
+    const firstDblClick = mouseDblClick();
+    frame.dispatchEvent(firstDblClick);
+    expect(firstDblClick.defaultPrevented, 'frame handles mouse double-click zoom').toBe(true);
+    expect(parseImageScale(lb.image), 'mouse double-click zooms to 2x').toBeCloseTo(2, 3);
+    const mouseZoomedRect = lb.image.getBoundingClientRect();
+    expect(
+      Math.abs(mouseZoomedRect.width - baseRect.width * 2),
+      'mouse double-click doubles the rendered image width',
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(mouseZoomedRect.height - baseRect.height * 2),
+      'mouse double-click doubles the rendered image height',
+    ).toBeLessThanOrEqual(2);
+    frame.dispatchEvent(mouseDblClick());
+    expect(parseImageScale(lb.image), 'second mouse double-click restores 1x').toBeCloseTo(1, 3);
+    expectUnzoomedImage(lb.image, 'after mouse double-click reset');
+    const mouseResetRect = lb.image.getBoundingClientRect();
+    expect(Math.abs(mouseResetRect.width - baseRect.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(mouseResetRect.height - baseRect.height)).toBeLessThanOrEqual(1);
+
+    dispatchTouchDoubleTap(frame, cx, cy, 101);
+    expect(parseImageScale(lb.image), 'touch double-tap zooms to 2x').toBeCloseTo(2, 3);
+    const touchZoomedRect = lb.image.getBoundingClientRect();
+    expect(
+      Math.abs(touchZoomedRect.width - baseRect.width * 2),
+      'touch double-tap doubles the rendered image width',
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(touchZoomedRect.height - baseRect.height * 2),
+      'touch double-tap doubles the rendered image height',
+    ).toBeLessThanOrEqual(2);
+    frame.dispatchEvent(mouseDblClick());
+    expect(
+      parseImageScale(lb.image),
+      'synthesized dblclick right after touch double-tap does not toggle again',
+    ).toBeCloseTo(2, 3);
+    dispatchTouchDoubleTap(frame, cx, cy, 102);
+    expect(parseImageScale(lb.image), 'second touch double-tap restores 1x').toBeCloseTo(1, 3);
+    expectUnzoomedImage(lb.image, 'after touch double-tap reset');
+    const touchResetRect = lb.image.getBoundingClientRect();
+    expect(Math.abs(touchResetRect.width - baseRect.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(touchResetRect.height - baseRect.height)).toBeLessThanOrEqual(1);
+
+    dispatchLightboxPointer(frame, 'pointerdown', 1, cx - 50, cy);
+    dispatchLightboxPointer(frame, 'pointerdown', 2, cx + 50, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 1, cx - 150, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 2, cx + 150, cy);
+    expect(parseImageScale(lb.image), 'pinch outward zooms to 3x').toBeCloseTo(3, 2);
+    const pinchZoomedRect = lb.image.getBoundingClientRect();
+    expect(
+      Math.abs(pinchZoomedRect.width - baseRect.width * 3),
+      'pinch zoom scales the rendered image width',
+    ).toBeLessThanOrEqual(3);
+    expect(
+      Math.abs(pinchZoomedRect.height - baseRect.height * 3),
+      'pinch zoom scales the rendered image height',
+    ).toBeLessThanOrEqual(3);
+
+    dispatchLightboxPointer(frame, 'pointermove', 1, cx - 300, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 2, cx + 300, cy);
+    expect(parseImageScale(lb.image), 'pinch beyond max clamps at 4x').toBeCloseTo(4, 3);
+    expect(lb.image.style.scale, 'maximum zoom stores inline scale 4').toBe('4');
+    expectImageCoversFrame(lb.image, frame, { x: true, y: true }, 'pinched 4x image');
+
+    dispatchLightboxPointer(frame, 'pointermove', 1, cx - 10, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 2, cx + 10, cy);
+    expect(parseImageScale(lb.image), 'pinch inward clamps at 1x').toBeCloseTo(1, 3);
+    expectUnzoomedImage(lb.image, 'pinched below minimum');
+    dispatchLightboxPointer(frame, 'pointerup', 1, cx - 10, cy);
+    dispatchLightboxPointer(frame, 'pointerup', 2, cx + 10, cy);
+    expect(parseImageScale(lb.image), 'lifting pinch pointers does not toggle zoom').toBeCloseTo(
+      1,
+      3,
+    );
+
+    dispatchLightboxPointer(frame, 'pointerdown', 31, cx, cy);
+    dispatchLightboxPointer(frame, 'pointerup', 31, cx, cy);
+    dispatchLightboxPointer(frame, 'pointerdown', 32, cx, cy);
+    dispatchLightboxPointer(frame, 'pointercancel', 32, cx, cy);
+    expect(parseImageScale(lb.image), 'pointercancel does not toggle zoom').toBeCloseTo(1, 3);
+    dispatchLightboxPointer(frame, 'pointerdown', 33, cx, cy);
+    dispatchLightboxPointer(frame, 'pointerup', 33, cx, cy);
+    expect(
+      parseImageScale(lb.image),
+      'a cancelled tap is not recorded for double-tap detection',
+    ).toBeCloseTo(1, 3);
+
+    dispatchTouchDoubleTap(frame, cx, cy, 103);
+    expect(parseImageScale(lb.image), 'double-tap zooms before pan tests').toBeCloseTo(2, 3);
+
+    dispatchLightboxPointer(frame, 'pointerdown', 201, cx, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 201, cx + 500, cy + 500);
+    const panRight = parseImageTranslate(lb.image);
+    expect(panRight.x, 'single pointer drag pans the zoomed image').toBeGreaterThan(0);
+    expect(
+      Number.isFinite(panRight.x) && Number.isFinite(panRight.y),
+      'pan translate stays finite',
+    ).toBe(true);
+    expectImageCoversFrame(lb.image, frame, { x: true }, 'panned zoomed image');
+    const panFrameRect = frame.getBoundingClientRect();
+    const panRect = lb.image.getBoundingClientRect();
+    expect(panRect.top, 'vertical pan clamps to the frame top').toBeGreaterThanOrEqual(
+      panFrameRect.top - 1,
+    );
+    expect(panRect.bottom, 'vertical pan clamps to the frame bottom').toBeLessThanOrEqual(
+      panFrameRect.bottom + 1,
+    );
+    dispatchLightboxPointer(frame, 'pointermove', 201, cx + 1500, cy + 1500);
+    const panRightAgain = parseImageTranslate(lb.image);
+    expect(
+      Math.abs(panRightAgain.x - panRight.x),
+      'repeated huge right pans stay at the clamp',
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(panRightAgain.y - panRight.y),
+      'repeated huge down pans stay at the clamp',
+    ).toBeLessThanOrEqual(1);
+    dispatchLightboxPointer(frame, 'pointermove', 201, cx - 1500, cy - 1500);
+    const panLeft = parseImageTranslate(lb.image);
+    expect(panLeft.x, 'huge left pan moves to the opposite clamp').toBeLessThan(0);
+    expect(
+      Math.abs(panLeft.x + panRight.x),
+      'pan clamps symmetrically around the frame',
+    ).toBeLessThanOrEqual(1);
+    expectImageCoversFrame(lb.image, frame, { x: true }, 'left-clamped zoomed image');
+    dispatchLightboxPointer(frame, 'pointerup', 201, cx - 1500, cy - 1500);
+
+    dispatchTouchDoubleTap(frame, cx, cy, 104);
+    expect(
+      parseImageScale(lb.image),
+      'double-tap returns to 1x before pan reset check',
+    ).toBeCloseTo(1, 3);
+    expectUnzoomedImage(lb.image, 'reset before 1x pan');
+    dispatchLightboxPointer(frame, 'pointerdown', 202, cx, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 202, cx + 500, cy + 500);
+    dispatchLightboxPointer(frame, 'pointerup', 202, cx + 500, cy + 500);
+    expectUnzoomedImage(lb.image, 'pan at 1x stays centered');
+
+    dispatchTouchDoubleTap(frame, cx, cy, 105);
+    expect(parseImageScale(lb.image), 'double-tap zooms before rotate/pan test').toBeCloseTo(2, 3);
+    await userEvent.click(lb.rotate);
+    await settleLayout();
+    expect(lb.image.dataset.rotation, 'rotate button turns the zoomed image').toBe('90');
+    expect(parseImageScale(lb.image), 'rotation keeps the current zoom').toBeCloseTo(2, 3);
+    dispatchLightboxPointer(frame, 'pointerdown', 203, cx, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 203, cx + 800, cy + 800);
+    const rotatedPan = parseImageTranslate(lb.image);
+    expect(rotatedPan.x, 'rotated zoomed image pans horizontally').toBeGreaterThan(0);
+    expect(rotatedPan.y, 'rotated zoomed image pans vertically').toBeGreaterThan(0);
+    expectImageCoversFrame(lb.image, frame, { x: true, y: true }, 'rotated panned image max');
+    dispatchLightboxPointer(frame, 'pointermove', 203, cx - 800, cy - 800);
+    const rotatedPanMin = parseImageTranslate(lb.image);
+    expect(rotatedPanMin.x, 'rotated pan reaches the left clamp').toBeLessThan(0);
+    expect(rotatedPanMin.y, 'rotated pan reaches the top clamp').toBeLessThan(0);
+    expectImageCoversFrame(lb.image, frame, { x: true, y: true }, 'rotated panned image min');
+    dispatchLightboxPointer(frame, 'pointermove', 203, cx + 800, cy + 800);
+    dispatchLightboxPointer(frame, 'pointerup', 203, cx + 800, cy + 800);
+
+    await userEvent.click(lb.rotate);
+    await settleLayout();
+    expect(lb.image.dataset.rotation, 'second rotate keeps the zoomed image turning').toBe('180');
+    expect(parseImageScale(lb.image), 'rotation back keeps the current zoom').toBeCloseTo(2, 3);
+    const reclampedPan = parseImageTranslate(lb.image);
+    const rotatedOverflowX = Math.max(
+      0,
+      (lb.image.offsetWidth * parseImageScale(lb.image) - frame.clientWidth) / 2,
+    );
+    const rotatedOverflowY = Math.max(
+      0,
+      (lb.image.offsetHeight * parseImageScale(lb.image) - frame.clientHeight) / 2,
+    );
+    expect(
+      Number.isFinite(reclampedPan.x) && Number.isFinite(reclampedPan.y),
+      'rotation re-clamp keeps pan finite',
+    ).toBe(true);
+    expect(
+      Math.abs(reclampedPan.x),
+      'rotation re-clamps horizontal pan within the new overflow',
+    ).toBeLessThanOrEqual(rotatedOverflowX + 1);
+    expect(
+      Math.abs(reclampedPan.y),
+      'rotation re-clamps vertical pan within the new overflow',
+    ).toBeLessThanOrEqual(rotatedOverflowY + 1);
+    expectImageClampedToFrame(lb.image, frame, 're-clamped rotated image');
+
+    await userEvent.click(lb.next);
+    await settleLayout();
+    expect(lb.counter, 'next advances the lightbox image').toHaveTextContent(
+      `2 / ${project.images.length}`,
+    );
+    expect(lb.image.dataset.rotation, 'changing image resets rotation').toBe('0');
+    expect(lb.image.style.scale, 'changing image resets inline scale').toBe('1');
+    expectUnzoomedImage(lb.image, 'after changing image');
+    const afterNextRect = lb.image.getBoundingClientRect();
+    expect(Math.abs(afterNextRect.width - baseRect.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(afterNextRect.height - baseRect.height)).toBeLessThanOrEqual(1);
+
+    dispatchTouchDoubleTap(frame, cx, cy, 106);
+    expect(parseImageScale(lb.image), 'double-tap zooms image 2 before close').toBeCloseTo(2, 3);
+    dispatchLightboxPointer(frame, 'pointerdown', 204, cx, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 204, cx + 800, cy + 800);
+    dispatchLightboxPointer(frame, 'pointerup', 204, cx + 800, cy + 800);
+    expect(parseImageTranslate(lb.image).x, 'image 2 is panned before closing').toBeGreaterThan(0);
+    await userEvent.click(lb.close);
+    await waitFor(() => {
+      expect(lb.dialog.open).toBe(false);
+      expect(document.documentElement).not.toHaveClass('lightbox-open');
+      expect(document.activeElement).toBe(inline.expand);
+    });
+    expect(lb.image.dataset.rotation, 'closing resets rotation').toBe('0');
+    expect(lb.image.style.scale, 'closing resets inline scale').toBe('1');
+    expectUnzoomedImage(lb.image, 'closed lightbox');
+
+    await userEvent.click(inline.expand);
+    await settleLayout();
+    expect(lb.dialog.open, 'lightbox reopens for the resize test').toBe(true);
+    expect(lb.counter, 'reopened lightbox keeps the synced image').toHaveTextContent(
+      `2 / ${project.images.length}`,
+    );
+    expect(lb.image.dataset.rotation, 'reopening resets rotation').toBe('0');
+    expect(lb.image.style.scale, 'reopening resets inline scale').toBe('1');
+    expectUnzoomedImage(lb.image, 'reopened lightbox');
+
+    dispatchTouchDoubleTap(frame, cx, cy, 107);
+    expect(parseImageScale(lb.image), 'double-tap zooms before resize test').toBeCloseTo(2, 3);
+    dispatchLightboxPointer(frame, 'pointerdown', 205, cx, cy);
+    dispatchLightboxPointer(frame, 'pointermove', 205, cx + 800, cy + 800);
+    dispatchLightboxPointer(frame, 'pointerup', 205, cx + 800, cy + 800);
+    const panBeforeResize = parseImageTranslate(lb.image);
+    expect(panBeforeResize.x, 'image is panned before resize').toBeGreaterThan(0);
+    const originalFlex = frame.style.flex;
+    const originalWidth = frame.style.width;
+    try {
+      frame.style.flex = '0 0 120px';
+      frame.style.width = '120px';
+      await settleLayout();
+      expect(
+        () => window.dispatchEvent(new Event('resize')),
+        'window resize handler does not throw',
+      ).not.toThrow();
+      await settleLayout();
+      const resizedPan = parseImageTranslate(lb.image);
+      expect(Number.isFinite(resizedPan.x), 'resized pan stays finite').toBe(true);
+      expect(
+        Math.abs(resizedPan.x),
+        'resize re-clamps horizontal pan to the smaller frame',
+      ).toBeLessThanOrEqual(panBeforeResize.x + 0.5);
+      const resizedFrameRect = frame.getBoundingClientRect();
+      expect(resizedFrameRect.width, 'frame narrows for resize clamp test').toBeLessThanOrEqual(
+        121,
+      );
+      const resizedRect = lb.image.getBoundingClientRect();
+      expect(resizedRect.left, 'resized image covers frame left').toBeLessThanOrEqual(
+        resizedFrameRect.left + 1,
+      );
+      expect(resizedRect.right, 'resized image covers frame right').toBeGreaterThanOrEqual(
+        resizedFrameRect.right - 1,
+      );
+      const expectedOverflowX = Math.max(
+        0,
+        (lb.image.offsetWidth * parseImageScale(lb.image) - frame.clientWidth) / 2,
+      );
+      expect(
+        Math.abs(resizedPan.x),
+        'resized pan does not exceed the new overflow',
+      ).toBeLessThanOrEqual(expectedOverflowX + 1);
+    } finally {
+      frame.style.flex = originalFlex;
+      frame.style.width = originalWidth;
+      window.dispatchEvent(new Event('resize'));
+      await settleLayout();
+    }
+    expect(parseImageScale(lb.image), 'resize keeps zoom').toBeCloseTo(2, 3);
+    expectImageCoversFrame(lb.image, frame, { x: true }, 'image after restoring frame size');
     expectNoHorizontalOverflow();
 
     await userEvent.click(lb.close);

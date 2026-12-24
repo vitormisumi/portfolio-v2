@@ -1976,6 +1976,10 @@ html.lightbox-open {
     padding: 0;
   }
 
+  .lightbox-frame {
+    touch-action: none;
+  }
+
   .lightbox-prev,
   .lightbox-next {
     position: absolute;
