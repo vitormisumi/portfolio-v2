@@ -162,7 +162,7 @@ function expectCardPanels(cards: HTMLElement[]) {
 const revealReadyClass = 'is-reveal-ready';
 const revealedClass = 'is-revealed';
 const revealTransitionProperties = ['background-color', 'border-color', 'transform', 'opacity'];
-const revealTransitionDurations = ['0.2s', '0.2s', '1.1s', '1.1s'];
+const revealTransitionDurations = ['0.2s', '0.2s', '1.6s', '1.6s'];
 
 function transitionList(value: string): string[] {
   return value.split(',').map((part) => part.trim());
@@ -183,13 +183,13 @@ async function waitForRevealSettled() {
       expect(grid.classList.contains(revealReadyClass), 'services grid is reveal ready').toBe(true);
       expect(grid.classList.contains(revealedClass), 'services grid is revealed').toBe(true);
     },
-    { timeout: 2500 },
+    { timeout: 4000 },
   );
   await waitFor(
     () => {
       expectRevealSettled(cards);
     },
-    { timeout: 3000 },
+    { timeout: 4000 },
   );
   return { grid, cards };
 }
@@ -197,7 +197,7 @@ async function waitForRevealSettled() {
 function expectRevealTransitions(cards: HTMLElement[]) {
   cards.forEach((card, i) => {
     const style = getComputedStyle(card);
-    const delay = `${Number((i * 0.09).toFixed(2))}s`;
+    const delay = `${Number((i * 0.18).toFixed(2))}s`;
     expect(
       transitionList(style.transitionProperty),
       `service card ${i + 1} reveal transition properties`,
