@@ -392,6 +392,15 @@ export const FocusedIcons = {
     expect(refreshStyle.animationDuration, 'refresh icon duration').toBe('4s');
     expect(refreshStyle.animationTimingFunction, 'refresh icon easing').toBe('linear');
     expect(refreshStyle.animationIterationCount, 'refresh icon repeats').toBe('infinite');
+
+    const careSvg = care.querySelector<SVGSVGElement>('.service-icon svg');
+    if (!careSvg) {
+      throw new Error('Care service card is missing its service icon SVG');
+    }
+    expect(
+      getComputedStyle(careSvg).overflow,
+      'care icon SVG overflow is visible so the rotated refresh arrow is not clipped',
+    ).toBe('visible');
   },
 };
 
