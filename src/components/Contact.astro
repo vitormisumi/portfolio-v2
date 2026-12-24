@@ -117,6 +117,10 @@ const t = content[lang].contact;
 </section>
 
 <script>
+  import { setupContactFocus } from '../scripts/contact-focus';
+
+  setupContactFocus();
+
   const form = document.querySelector<HTMLFormElement>('.contact-form');
   const status = document.querySelector<HTMLElement>('.contact-status');
 
