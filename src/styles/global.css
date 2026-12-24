@@ -2156,6 +2156,23 @@ html.lightbox-open {
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .services-grid.is-reveal-ready .service-card {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--reveal-index, 0) * 90ms),
+      opacity 0.55s ease calc(var(--reveal-index, 0) * 90ms);
+  }
+
+  .services-grid.is-revealed .service-card {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes service-dot {
   0%,
   100% {

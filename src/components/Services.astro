@@ -37,10 +37,10 @@ function serviceIcon(id: string): ServiceIcon {
     </header>
 
     <div class="services-grid">
-      {t.items.map((service) => {
+      {t.items.map((service, index) => {
         const icon = serviceIcon(service.id);
         return (
-          <article class="service-card">
+          <article class="service-card" style={`--reveal-index: ${index}`}>
             <div class="service-top">
               <span class="service-icon" aria-hidden="true">
                 {icon === 'websites' && (
@@ -174,3 +174,9 @@ function serviceIcon(id: string): ServiceIcon {
     </div>
   </div>
 </section>
+
+<script>
+  import { setupServicesReveal } from '../scripts/services-reveal';
+
+  setupServicesReveal();
+</script>
