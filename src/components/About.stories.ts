@@ -1,6 +1,6 @@
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen, within } from 'storybook/test';
+import { expect, screen, waitFor, within } from 'storybook/test';
 import About from './About.astro';
 import { terminalStoryProjects } from './terminal-fixtures';
 import {
@@ -34,7 +34,7 @@ export const English = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
-    expectDesktopAbout('en');
+    await expectDesktopAbout('en');
   },
 };
 
@@ -43,7 +43,7 @@ export const Portuguese = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
-    expectDesktopAbout('pt');
+    await expectDesktopAbout('pt');
   },
 };
 
@@ -90,7 +90,7 @@ function expectStackedAbout(viewport: 'mobile' | 'tablet', lang: Lang = 'en') {
   expectNoHorizontalOverflow();
 }
 
-function expectDesktopAbout(lang: Lang = 'en') {
+async function expectDesktopAbout(lang: Lang = 'en') {
   expectNoHorizontalOverflow();
   const { section, heading, grid, copy, terminal } = aboutParts(lang);
 
@@ -109,6 +109,60 @@ function expectDesktopAbout(lang: Lang = 'en') {
     Math.abs(terminalRect.top - copyRect.top),
     'about columns align at the top',
   ).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(terminalRect.height - copyRect.height),
+    'about terminal stretches to the copy height',
+  ).toBeLessThanOrEqual(2);
+
+  const history = terminal.querySelector<HTMLElement>('.terminal-history');
+  const body = terminal.querySelector<HTMLElement>('.terminal-body');
+  const form = terminal.querySelector<HTMLFormElement>('.terminal-form');
+  if (!history || !body || !form) {
+    throw new Error('About terminal is missing its history, body or form');
+  }
+
+  await waitFor(() => {
+    expect(form.hidden, 'about terminal form is revealed after init').toBe(false);
+  });
+  await settleLayout();
+
+  const bodyStyle = getComputedStyle(body);
+  const bodyRect = body.getBoundingClientRect();
+  const historyRect = history.getBoundingClientRect();
+  const formRect = form.getBoundingClientRect();
+  expect(
+    Math.abs(historyRect.top - (bodyRect.top + Number.parseFloat(bodyStyle.paddingTop))),
+    'about terminal history fills from the body content top',
+  ).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(formRect.bottom - (bodyRect.bottom - Number.parseFloat(bodyStyle.paddingBottom))),
+    'about terminal form sits at the body content bottom',
+  ).toBeLessThanOrEqual(2);
+
+  const originalNodes = Array.from(history.childNodes);
+  const historyHeight = history.getBoundingClientRect().height;
+  const terminalHeight = terminal.getBoundingClientRect().height;
+  for (let index = 1; index <= 40; index += 1) {
+    const line = document.createElement('p');
+    line.className = 'terminal-output';
+    line.textContent = `overflow line ${index}`;
+    history.append(line);
+  }
+  await settleLayout();
+  expect(
+    history.scrollHeight,
+    'overflowing output scrolls inside the terminal history',
+  ).toBeGreaterThan(history.clientHeight);
+  expect(
+    history.getBoundingClientRect().height,
+    'overflowing output does not grow the terminal history box',
+  ).toBeLessThanOrEqual(historyHeight + 1);
+  expect(
+    Math.abs(terminal.getBoundingClientRect().height - terminalHeight),
+    'overflowing output does not grow the terminal card',
+  ).toBeLessThanOrEqual(1);
+  history.replaceChildren(...originalNodes);
+  await settleLayout();
 
   expectNoHorizontalOverflow();
   return { terminal };
@@ -141,7 +195,7 @@ export const Dark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
-    const { terminal } = expectDesktopAbout();
+    const { terminal } = await expectDesktopAbout();
 
     expect(
       getComputedStyle(terminal).backgroundColor,
@@ -168,7 +222,7 @@ export const AccentBackground = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
-    const { terminal } = expectDesktopAbout('en');
+    const { terminal } = await expectDesktopAbout('en');
     const { section, heading, label, paragraph } = aboutTextParts('en');
 
     const sectionStyle = getComputedStyle(section);
@@ -202,7 +256,7 @@ export const AccentBackgroundDark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
-    const { terminal } = expectDesktopAbout('en');
+    const { terminal } = await expectDesktopAbout('en');
     const { section, heading, label, paragraph } = aboutTextParts('en');
 
     const sectionStyle = getComputedStyle(section);

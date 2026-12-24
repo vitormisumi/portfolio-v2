@@ -2244,7 +2244,7 @@ html.lightbox-open {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: clamp(2rem, 5vw, 4rem);
-  align-items: start;
+  align-items: stretch;
 }
 
 .about-copy {
@@ -2265,6 +2265,30 @@ html.lightbox-open {
 
 .about-paragraph + .about-paragraph {
   margin-top: 1rem;
+}
+
+@media (min-width: 860px) {
+  .about-grid .terminal-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .about-grid .terminal-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .about-grid .terminal-history {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .about-grid .terminal-form {
+    flex-shrink: 0;
+  }
 }
 
 /* Contact ---------------------------------------------------------------- */
