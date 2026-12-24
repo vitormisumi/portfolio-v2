@@ -443,6 +443,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     frame: string;
     altPrefix: string;
     expand: HTMLButtonElement;
+    frameElement: HTMLElement;
     image: HTMLImageElement;
     counter: HTMLElement;
     prev: HTMLButtonElement | null;
@@ -466,7 +467,99 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     imageLabel: string;
   };
 
+  type SlideDirection = 'next' | 'prev';
+
+  type SlideSurface = {
+    frame: HTMLElement;
+    image: HTMLImageElement;
+  };
+
+  type ActiveSlide = {
+    surface: SlideSurface;
+    ghost: HTMLImageElement;
+    animationEnd: (event: AnimationEvent) => void;
+    timer: number;
+  };
+
   const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+  const SLIDE_DURATION_MS = 280;
+  const SLIDE_ENTER_CLASSES = ['gallery-slide-enter-next', 'gallery-slide-enter-prev'] as const;
+  const SLIDE_EXIT_CLASSES = ['gallery-slide-exit-next', 'gallery-slide-exit-prev'] as const;
+
+  function createSlideController() {
+    let active: ActiveSlide | null = null;
+
+    const finish = () => {
+      if (!active) return;
+      const { surface, ghost, animationEnd, timer } = active;
+      active = null;
+      window.clearTimeout(timer);
+      surface.image.removeEventListener('animationend', animationEnd);
+      ghost.remove();
+      surface.image.classList.remove(...SLIDE_ENTER_CLASSES);
+      ghost.classList.remove(...SLIDE_EXIT_CLASSES);
+      surface.frame.classList.remove('is-sliding');
+      surface.frame.style.removeProperty('--gallery-slide-distance');
+    };
+
+    const slide = (surface: SlideSurface, direction: SlideDirection, update: () => void) => {
+      finish();
+      const frameRect = surface.frame.getBoundingClientRect();
+      const imageRect = surface.image.getBoundingClientRect();
+      if (
+        frameRect.width <= 0 ||
+        frameRect.height <= 0 ||
+        imageRect.width <= 0 ||
+        imageRect.height <= 0
+      ) {
+        update();
+        return;
+      }
+
+      const ghost = surface.image.cloneNode(true) as HTMLImageElement;
+      ghost.classList.remove(...SLIDE_ENTER_CLASSES, ...SLIDE_EXIT_CLASSES);
+      ghost.classList.add('gallery-slide-ghost');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.setAttribute('alt', '');
+      ghost.setAttribute('draggable', 'false');
+      ghost.style.position = 'absolute';
+      ghost.style.left = `${imageRect.left - frameRect.left}px`;
+      ghost.style.top = `${imageRect.top - frameRect.top}px`;
+      ghost.style.width = `${imageRect.width}px`;
+      ghost.style.height = `${imageRect.height}px`;
+      ghost.style.maxWidth = 'none';
+      ghost.style.maxHeight = 'none';
+      ghost.style.margin = '0';
+      ghost.style.pointerEvents = 'none';
+
+      surface.frame.style.setProperty('--gallery-slide-distance', `${frameRect.width}px`);
+      surface.frame.classList.add('is-sliding');
+      surface.frame.append(ghost);
+
+      update();
+
+      // Flush styles so a rapid re-trigger restarts the animation from its start.
+      void surface.image.offsetWidth;
+
+      surface.image.classList.add(`gallery-slide-enter-${direction}`);
+      ghost.classList.add(`gallery-slide-exit-${direction}`);
+
+      const animationEnd = (event: AnimationEvent) => {
+        if (event.target !== surface.image) return;
+        finish();
+      };
+
+      active = {
+        surface,
+        ghost,
+        animationEnd,
+        timer: window.setTimeout(finish, SLIDE_DURATION_MS + 120),
+      };
+      surface.image.addEventListener('animationend', animationEnd);
+    };
+
+    return { slide, finish };
+  }
 
   function setupWork(section: HTMLElement) {
     if (section.dataset.workReady === 'true') return;
@@ -485,9 +578,10 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       if (!panel) continue;
 
       const expand = panel.querySelector<HTMLButtonElement>('.gallery-expand');
+      const frameElement = panel.querySelector<HTMLElement>('.gallery-frame');
       const image = panel.querySelector<HTMLImageElement>('.gallery-image');
       const counter = panel.querySelector<HTMLElement>('.gallery-counter');
-      if (!expand || !image || !counter) continue;
+      if (!expand || !frameElement || !image || !counter) continue;
 
       const prev = panel.querySelector<HTMLButtonElement>('.gallery-prev');
       const next = panel.querySelector<HTMLButtonElement>('.gallery-next');
@@ -521,6 +615,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         frame: panel.dataset.frame ?? 'desktop',
         altPrefix: panel.dataset.altPrefix ?? '',
         expand,
+        frameElement,
         image,
         counter,
         prev,
@@ -575,6 +670,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     let transitionTimer: number | undefined;
     let transitionPanel: HTMLElement | null = null;
     let transitionEndHandler: ((event: TransitionEvent) => void) | null = null;
+    const slideController = createSlideController();
 
     const prefersReducedMotion = () =>
       typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
@@ -692,16 +788,31 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       });
     };
 
-    const setImageIndex = (index: number) => {
+    const setImageIndex = (index: number, direction?: SlideDirection) => {
       const gallery = galleries.get(activeId);
       if (!gallery) return;
       const count = gallery.images.length;
       if (count === 0) return;
-      activeIndex = ((index % count) + count) % count;
-      renderPanel(gallery, activeIndex);
-      if (lightbox?.dialog.open) {
-        renderLightbox(gallery, activeIndex);
+      const nextIndex = ((index % count) + count) % count;
+      const render = () => {
+        activeIndex = nextIndex;
+        renderPanel(gallery, activeIndex);
+        if (lightbox?.dialog.open) {
+          renderLightbox(gallery, activeIndex);
+        }
+      };
+
+      if (direction === undefined || count <= 1 || prefersReducedMotion()) {
+        slideController.finish();
+        render();
+        return;
       }
+
+      slideController.slide(
+        { frame: gallery.frameElement, image: gallery.image },
+        direction,
+        render,
+      );
     };
 
     const openLightbox = (gallery: Gallery) => {
@@ -743,6 +854,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       const previous = galleries.get(activeId);
       const reduceMotion = prefersReducedMotion();
 
+      slideController.finish();
       activeId = id;
       activeIndex = 0;
       renderPanel(target, 0);
@@ -783,10 +895,10 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       gallery.row.addEventListener('click', () => selectProject(gallery.id));
       gallery.expand.addEventListener('click', () => openLightbox(gallery));
       gallery.prev?.addEventListener('click', () => {
-        if (activeId === gallery.id) setImageIndex(activeIndex - 1);
+        if (activeId === gallery.id) setImageIndex(activeIndex - 1, 'prev');
       });
       gallery.next?.addEventListener('click', () => {
-        if (activeId === gallery.id) setImageIndex(activeIndex + 1);
+        if (activeId === gallery.id) setImageIndex(activeIndex + 1, 'next');
       });
       gallery.thumbs.forEach((thumb, thumbIndex) => {
         thumb.addEventListener('click', () => {

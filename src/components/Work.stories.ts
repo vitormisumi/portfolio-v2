@@ -394,6 +394,91 @@ function reducedMotionTransitionRules(): string[] {
   return rules;
 }
 
+function reducedMotionSlideRules(): string[] {
+  const rules: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let sheetRules: CSSRuleList;
+    try {
+      sheetRules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(sheetRules)) {
+      if (!(rule instanceof CSSMediaRule)) continue;
+      if (!rule.conditionText.includes('prefers-reduced-motion')) continue;
+      if (!rule.conditionText.includes('reduce')) continue;
+      for (const inner of Array.from(rule.cssRules)) {
+        if (!(inner instanceof CSSStyleRule)) continue;
+        const selector = inner.selectorText;
+        if (!selector.includes('.gallery-slide-')) continue;
+        const disablesAnimation =
+          inner.style.animation === 'none' ||
+          inner.style.animationName === 'none' ||
+          inner.style.getPropertyValue('animation') === 'none' ||
+          /animation:\s*none/.test(inner.cssText);
+        if (disablesAnimation) {
+          rules.push(inner.cssText);
+        }
+      }
+    }
+  }
+  return rules;
+}
+
+function slideAnimationFor(element: Element, label: string): Animation {
+  const animations = element.getAnimations();
+  const animation =
+    animations.find((entry) => {
+      const effect = entry.effect;
+      return effect instanceof KeyframeEffect && effect.getKeyframes().length > 0;
+    }) ?? animations[0];
+  if (!animation) {
+    throw new Error(`${label}: expected a running slide animation`);
+  }
+  return animation;
+}
+
+function transformXAt(element: Element, animation: Animation, time: number): number {
+  animation.pause();
+  animation.currentTime = time;
+  const transform = getComputedStyle(element).transform;
+  return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
+}
+
+function expectSlideOffsets(
+  image: HTMLImageElement,
+  ghost: HTMLImageElement,
+  distance: number,
+  direction: 'next' | 'prev',
+  label: string,
+): void {
+  const enter = slideAnimationFor(image, `${label} enter`);
+  const exit = slideAnimationFor(ghost, `${label} exit`);
+  const duration = Number(enter.effect?.getComputedTiming().duration ?? 280);
+  const endTime = Math.max(duration - 0.5, 0);
+  const enterStart = transformXAt(image, enter, 0);
+  const enterEnd = transformXAt(image, enter, endTime);
+  const exitStart = transformXAt(ghost, exit, 0);
+  const exitEnd = transformXAt(ghost, exit, endTime);
+  const enterDirection = direction === 'next' ? 1 : -1;
+  const enterSide = direction === 'next' ? 'right' : 'left';
+  const exitSide = direction === 'next' ? 'left' : 'right';
+  expect(
+    Math.abs(enterStart - enterDirection * distance),
+    `${label}: real image enters from the ${enterSide}`,
+  ).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(enterEnd), `${label}: real image settles at rest`).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(exitStart), `${label}: ghost starts from rest`).toBeLessThanOrEqual(1.5);
+  expect(
+    Math.abs(exitEnd + enterDirection * distance),
+    `${label}: ghost exits to the ${exitSide}`,
+  ).toBeLessThanOrEqual(1.5);
+  enter.currentTime = 0;
+  enter.play();
+  exit.currentTime = 0;
+  exit.play();
+}
+
 async function waitForTransitionEnd(section: HTMLElement): Promise<void> {
   await waitFor(
     () => {
@@ -966,6 +1051,263 @@ export const InlineGallery = {
     expect(image).toHaveAttribute('height', String(scaledHeight(secondImage!, frameWidth)));
     expect(thumbs[1]).toHaveAttribute('aria-current', 'true');
     expect(thumbs[0]).not.toHaveAttribute('aria-current');
+
+    expectNoHorizontalOverflow();
+  },
+};
+
+export const GallerySlide = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    const project = enProjects[0]!;
+    const inline = inlineGallery(project);
+    const frame = inline.panel.querySelector<HTMLElement>('.gallery-frame');
+    const next = inline.next;
+    const prev = inline.prev;
+    if (!frame) {
+      throw new Error('Inline gallery is missing its slide frame');
+    }
+    if (!next || !prev) {
+      throw new Error('Inline gallery is missing its navigation buttons');
+    }
+    const count = project.images.length;
+    const [firstImage, secondImage, thirdImage] = project.images;
+    const frameWidth = frameWidthFor(project);
+
+    const expectImageSrc = (image: ProjectImage, label: string) => {
+      expect(inline.image, label).toHaveAttribute(
+        'src',
+        directusAssetUrl(image.id, { width: frameWidth }),
+      );
+    };
+
+    const expectSlideIdle = async () => {
+      await waitFor(() => {
+        expect(frame).not.toHaveClass('is-sliding');
+        expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+        expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+      });
+      expect(
+        getComputedStyle(frame).overflow,
+        'frame clipping is restored after the slide',
+      ).not.toBe('hidden');
+    };
+
+    const expectSlideStart = (
+      direction: 'next' | 'prev',
+      previousSrc: string,
+      previousRect: DOMRect,
+      label: string,
+    ) => {
+      const frameRect = frame.getBoundingClientRect();
+      const distance = Number.parseFloat(frame.style.getPropertyValue('--gallery-slide-distance'));
+      expect(frame, `${label}: frame clips during the slide`).toHaveClass('is-sliding');
+      expect(getComputedStyle(frame).position, `${label}: frame is positioned`).toBe('relative');
+      expect(getComputedStyle(frame).overflow, `${label}: frame clips overflow`).toBe('hidden');
+      expect(Number.isFinite(distance), `${label}: slide distance is set`).toBe(true);
+      expect(
+        Math.abs(distance - frameRect.width),
+        `${label}: slide distance matches the frame width`,
+      ).toBeLessThanOrEqual(1);
+
+      const ghosts = Array.from(frame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'));
+      expect(ghosts, `${label}: exactly one ghost exists`).toHaveLength(1);
+      const ghost = ghosts[0]!;
+      expect(ghost.parentElement, `${label}: ghost sits inside the frame`).toBe(frame);
+      expect(ghost.tagName, `${label}: ghost is an image`).toBe('IMG');
+      expect(ghost, `${label}: ghost is hidden from assistive tech`).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      expect(ghost.getAttribute('alt'), `${label}: ghost has an empty alt`).toBe('');
+      expect(getComputedStyle(ghost).pointerEvents, `${label}: ghost ignores pointer input`).toBe(
+        'none',
+      );
+      expect(ghost, `${label}: ghost shows the previous image`).toHaveAttribute('src', previousSrc);
+
+      const ghostStyle = getComputedStyle(ghost);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.left) - (previousRect.left - frameRect.left)),
+        `${label}: ghost left matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.top) - (previousRect.top - frameRect.top)),
+        `${label}: ghost top matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.width) - previousRect.width),
+        `${label}: ghost width matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.height) - previousRect.height),
+        `${label}: ghost height matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+
+      const enterClass = `gallery-slide-enter-${direction}`;
+      const exitClass = `gallery-slide-exit-${direction}`;
+      expect(inline.image, `${label}: real image has the enter class`).toHaveClass(enterClass);
+      expect(ghost, `${label}: ghost has the exit class`).toHaveClass(exitClass);
+      const enterStyle = getComputedStyle(inline.image);
+      expect(enterStyle.animationName, `${label}: enter animation`).toBe(
+        `gallery-slide-in-${direction}`,
+      );
+      expect(enterStyle.animationDuration, `${label}: slide duration`).toBe('0.28s');
+      expect(enterStyle.animationTimingFunction, `${label}: slide easing`).toMatch(
+        /cubic-bezier\(0\.22,\s*0\.8,\s*0\.25,\s*1\)/,
+      );
+      expect(getComputedStyle(ghost).animationName, `${label}: exit animation`).toBe(
+        `gallery-slide-out-${direction}`,
+      );
+      expectSlideOffsets(inline.image, ghost, distance, direction, label);
+    };
+
+    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+    expectImageSrc(firstImage!, 'gallery starts on the first image');
+    expect(frame, 'frame is not clipping before a slide').not.toHaveClass('is-sliding');
+    expect(getComputedStyle(frame).overflow, 'frame overflow is visible before a slide').not.toBe(
+      'hidden',
+    );
+
+    let previousRect = inline.image.getBoundingClientRect();
+    let previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(next);
+    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+    expectImageSrc(secondImage!, 'next advances to the second image');
+    expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+    expectSlideStart('next', previousSrc, previousRect, 'next');
+    await expectSlideIdle();
+
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(prev);
+    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+    expectImageSrc(firstImage!, 'prev returns to the first image');
+    expectSlideStart('prev', previousSrc, previousRect, 'prev');
+    await expectSlideIdle();
+
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(prev);
+    expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
+    expectImageSrc(thirdImage!, 'prev from the first image wraps to the last');
+    expectSlideStart('prev', previousSrc, previousRect, 'prev wrap');
+    await expectSlideIdle();
+
+    previousRect = inline.image.getBoundingClientRect();
+    previousSrc = inline.image.getAttribute('src')!;
+    await userEvent.click(next);
+    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+    expectImageSrc(firstImage!, 'next from the last image wraps to the first');
+    expectSlideStart('next', previousSrc, previousRect, 'next wrap');
+    await expectSlideIdle();
+
+    await userEvent.click(inline.thumbs[1]!);
+    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+    expectImageSrc(secondImage!, 'thumbnail selects the second image');
+    expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+    expect(frame, 'thumbnail click does not clip the frame').not.toHaveClass('is-sliding');
+    expect(
+      frame.querySelectorAll('.gallery-slide-ghost'),
+      'thumbnail click creates no ghost',
+    ).toHaveLength(0);
+    expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+    expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+    expect(getComputedStyle(inline.image).animationName).not.toContain('gallery-slide');
+    expect(frame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+
+    next.click();
+    expect(inline.counter).toHaveTextContent(`3 / ${count}`);
+    expectImageSrc(thirdImage!, 'rapid click 1 advances to the third image');
+    expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(1);
+    expect(frame.querySelector<HTMLImageElement>('.gallery-slide-ghost')).toHaveAttribute(
+      'src',
+      directusAssetUrl(secondImage!.id, { width: frameWidth }),
+    );
+
+    next.click();
+    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+    expectImageSrc(firstImage!, 'rapid click 2 wraps to the first image');
+    let rapidGhosts = Array.from(frame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'));
+    expect(rapidGhosts, 'rapid navigation leaves a single ghost').toHaveLength(1);
+    expect(rapidGhosts[0]).toHaveAttribute(
+      'src',
+      directusAssetUrl(thirdImage!.id, { width: frameWidth }),
+    );
+    expect(inline.image).toHaveClass('gallery-slide-enter-next');
+
+    prev.click();
+    expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
+    expectImageSrc(thirdImage!, 'rapid click 3 returns to the third image');
+    rapidGhosts = Array.from(frame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'));
+    expect(rapidGhosts, 'rapid navigation never stacks ghosts').toHaveLength(1);
+    expect(rapidGhosts[0]).toHaveAttribute(
+      'src',
+      directusAssetUrl(firstImage!.id, { width: frameWidth }),
+    );
+    expect(inline.image).toHaveClass('gallery-slide-enter-prev');
+    expect(frame).toHaveClass('is-sliding');
+    await expectSlideIdle();
+    expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
+    expectImageSrc(thirdImage!, 'rapid navigation settles on the expected image');
+    expect(inline.thumbs[2]).toHaveAttribute('aria-current', 'true');
+
+    inline.thumbs[0]!.click();
+    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+    expectImageSrc(firstImage!, 'thumbnail reset before reduced motion');
+
+    const reducedRuleText = reducedMotionSlideRules().join('\n');
+    expect(reducedRuleText, 'stylesheet disables slide animations under reduced motion').toContain(
+      '.gallery-slide-',
+    );
+    const probe = document.createElement('style');
+    probe.dataset.reducedMotionProbe = 'true';
+    probe.textContent = reducedRuleText;
+    document.head.append(probe);
+    const originalMatchMedia = window.matchMedia;
+    try {
+      inline.image.classList.add('gallery-slide-enter-next');
+      void inline.image.offsetWidth;
+      expect(
+        getComputedStyle(inline.image).animationName,
+        'reduced-motion rules disable the slide animation',
+      ).toBe('none');
+      inline.image.classList.remove('gallery-slide-enter-next');
+
+      window.matchMedia = ((query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList) as typeof window.matchMedia;
+
+      const srcBefore = inline.image.getAttribute('src');
+      await userEvent.click(next);
+      expect(inline.counter, 'reduced motion still advances').toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(secondImage!, 'reduced motion swaps the image instantly');
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+      expect(frame, 'reduced motion leaves the frame unclipped').not.toHaveClass('is-sliding');
+      expect(
+        frame.querySelectorAll('.gallery-slide-ghost'),
+        'reduced motion creates no ghost',
+      ).toHaveLength(0);
+      expect(frame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+      expect(getComputedStyle(inline.image).animationName).not.toContain('gallery-slide');
+      await nextFrame();
+      expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+      expect(srcBefore).not.toBe(inline.image.getAttribute('src'));
+    } finally {
+      probe.remove();
+      window.matchMedia = originalMatchMedia;
+    }
 
     expectNoHorizontalOverflow();
   },
