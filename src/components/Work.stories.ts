@@ -3160,9 +3160,10 @@ export const GalleryLoading = {
       );
       expect(inlineListeners.count('load'), 'error removes the stale load listener').toBe(0);
       expect(inlineListeners.count('error'), 'error removes the stale error listener').toBe(0);
-      expect(resizeListeners.count('resize'), 'error removes the resize listener').toBe(
-        resizeBaseline,
-      );
+      expect(
+        resizeListeners.count('resize'),
+        'error keeps the resize listener for the placeholder',
+      ).toBe(resizeBaseline + 1);
       inline.image.dispatchEvent(new Event('load'));
       expect(skeletonsIn(frame), 'stale load after error keeps the placeholder').toHaveLength(1);
       expect(inline.image, 'stale load after error keeps the image hidden').toHaveClass(
@@ -3175,6 +3176,28 @@ export const GalleryLoading = {
       });
       expect(skeletonsIn(frame), 'error placeholder persists after the slide').toHaveLength(1);
       expect(frame).not.toHaveAttribute('aria-busy');
+      inline.image.style.width = '320px';
+      window.dispatchEvent(new Event('resize'));
+      const resizedErrorRect = errorSkeleton.getBoundingClientRect();
+      const resizedErrorImageRect = inline.image.getBoundingClientRect();
+      expect(
+        Math.abs(resizedErrorRect.width - resizedErrorImageRect.width),
+        'error placeholder refreshes its width on resize',
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(resizedErrorRect.height - resizedErrorImageRect.height),
+        'error placeholder refreshes its height on resize',
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(resizedErrorRect.left - resizedErrorImageRect.left),
+        'error placeholder refreshes its left position on resize',
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(resizedErrorRect.top - resizedErrorImageRect.top),
+        'error placeholder refreshes its top position on resize',
+      ).toBeLessThanOrEqual(1);
+      inline.image.style.removeProperty('width');
+      window.dispatchEvent(new Event('resize'));
 
       inline.next.click();
       expect(inline.counter).toHaveTextContent(`3 / ${count}`);
@@ -3230,6 +3253,7 @@ export const GalleryLoading = {
       if (lb.dialog.open) {
         lb.dialog.close();
       }
+      inline.image.style.removeProperty('width');
       inlineListeners.restore();
       lightboxListeners.restore();
       resizeListeners.restore();
