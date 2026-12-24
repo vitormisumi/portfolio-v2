@@ -3434,9 +3434,13 @@ export const GalleryPrefetch = {
       expect(preloadLinks(), 'lightbox next hover dedupes the inline prefetch').toHaveLength(4);
       expectPreloadFor(focused.thumbs[1]!, 1, 'lightbox next hover dedupe');
 
+      focusedLb.prev.focus();
+      expect(preloadLinks(), 'lightbox prev focus adds the wrapped target').toHaveLength(5);
+      expectPreloadFor(focused.thumbs[2]!, 1, 'lightbox prev focus wrap');
+
       hover(focusedLb.prev);
-      expect(preloadLinks(), 'lightbox prev hover adds the wrapped target').toHaveLength(5);
-      expectPreloadFor(focused.thumbs[2]!, 1, 'lightbox prev hover wrap');
+      expect(preloadLinks(), 'lightbox prev hover dedupes the focused target').toHaveLength(5);
+      expectPreloadFor(focused.thumbs[2]!, 1, 'lightbox prev hover dedupe');
 
       hover(focusedLb.prev);
       expect(preloadLinks(), 'repeated lightbox prev hover dedupes').toHaveLength(5);
@@ -3446,12 +3450,13 @@ export const GalleryPrefetch = {
         `2 / ${count}`,
       );
 
-      hover(lbThumbs[0]!);
-      expect(preloadLinks(), 'lightbox thumbnail hover adds its target').toHaveLength(6);
-      expectPreloadFor(focused.thumbs[0]!, 1, 'lightbox thumbnail hover');
-
       lbThumbs[0]!.focus();
-      expect(preloadLinks(), 'focusing the lightbox thumbnail dedupes').toHaveLength(6);
+      expect(preloadLinks(), 'lightbox thumbnail focus adds its target').toHaveLength(6);
+      expectPreloadFor(focused.thumbs[0]!, 1, 'lightbox thumbnail focus');
+
+      hover(lbThumbs[0]!);
+      expect(preloadLinks(), 'lightbox thumbnail hover dedupes the focused target').toHaveLength(6);
+      expectPreloadFor(focused.thumbs[0]!, 1, 'lightbox thumbnail hover dedupe');
 
       hover(lbThumbs[1]!);
       expect(preloadLinks(), 'current lightbox thumbnail hover skips prefetch').toHaveLength(6);
