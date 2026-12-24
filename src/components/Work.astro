@@ -461,6 +461,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     close: HTMLButtonElement;
     prev: HTMLButtonElement;
     next: HTMLButtonElement;
+    frame: HTMLElement;
     image: HTMLImageElement;
     counter: HTMLElement;
     thumbs: HTMLElement;
@@ -644,10 +645,22 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       const close = dialog.querySelector<HTMLButtonElement>('[data-lightbox-close]');
       const prev = dialog.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
       const next = dialog.querySelector<HTMLButtonElement>('[data-lightbox-next]');
+      const frame = dialog.querySelector<HTMLElement>('.lightbox-frame');
       const image = dialog.querySelector<HTMLImageElement>('[data-lightbox-image]');
       const counter = dialog.querySelector<HTMLElement>('[data-lightbox-counter]');
       const thumbs = dialog.querySelector<HTMLElement>('[data-lightbox-thumbs]');
-      if (kicker && title && visit && close && prev && next && image && counter && thumbs) {
+      if (
+        kicker &&
+        title &&
+        visit &&
+        close &&
+        prev &&
+        next &&
+        frame &&
+        image &&
+        counter &&
+        thumbs
+      ) {
         lightbox = {
           dialog,
           kicker,
@@ -656,6 +669,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
           close,
           prev,
           next,
+          frame,
           image,
           counter,
           thumbs,
@@ -788,7 +802,11 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       });
     };
 
-    const setImageIndex = (index: number, direction?: SlideDirection) => {
+    const setImageIndex = (
+      index: number,
+      direction?: SlideDirection,
+      target: 'inline' | 'lightbox' = 'inline',
+    ) => {
       const gallery = galleries.get(activeId);
       if (!gallery) return;
       const count = gallery.images.length;
@@ -808,15 +826,16 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         return;
       }
 
-      slideController.slide(
-        { frame: gallery.frameElement, image: gallery.image },
-        direction,
-        render,
-      );
+      const surface =
+        target === 'lightbox' && lightbox
+          ? { frame: lightbox.frame, image: lightbox.image }
+          : { frame: gallery.frameElement, image: gallery.image };
+      slideController.slide(surface, direction, render);
     };
 
     const openLightbox = (gallery: Gallery) => {
       if (!lightbox || lightbox.dialog.open || gallery.id !== activeId) return;
+      slideController.finish();
       opener = gallery.expand;
       buildLightboxThumbs(gallery);
       renderLightbox(gallery, activeIndex);
@@ -913,12 +932,12 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       lightbox.prev.addEventListener('click', () => {
         const gallery = galleries.get(activeId);
         if (!gallery || gallery.images.length <= 1) return;
-        setImageIndex(activeIndex - 1);
+        setImageIndex(activeIndex - 1, 'prev', 'lightbox');
       });
       lightbox.next.addEventListener('click', () => {
         const gallery = galleries.get(activeId);
         if (!gallery || gallery.images.length <= 1) return;
-        setImageIndex(activeIndex + 1);
+        setImageIndex(activeIndex + 1, 'next', 'lightbox');
       });
 
       lightbox.thumbs.addEventListener('click', (event) => {
@@ -940,10 +959,15 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         const gallery = galleries.get(activeId);
         if (!gallery || gallery.images.length <= 1) return;
         event.preventDefault();
-        setImageIndex(activeIndex + (event.key === 'ArrowRight' ? 1 : -1));
+        if (event.key === 'ArrowRight') {
+          setImageIndex(activeIndex + 1, 'next', 'lightbox');
+        } else {
+          setImageIndex(activeIndex - 1, 'prev', 'lightbox');
+        }
       });
 
       lightbox.dialog.addEventListener('close', () => {
+        slideController.finish();
         document.documentElement.classList.remove('lightbox-open');
         if (list) {
           list.removeAttribute('inert');

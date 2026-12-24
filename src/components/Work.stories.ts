@@ -1870,6 +1870,491 @@ export const Lightbox = {
   },
 };
 
+export const LightboxSlide = {
+  args: { lang: 'en' as Lang, projects: enProjects },
+  play: async () => {
+    await waitForComponentScripts();
+    await settleLayout();
+    const project = enProjects[0]!;
+    const inline = inlineGallery(project);
+    const lb = lightboxParts('en');
+    const inlineFrame = inline.panel.querySelector<HTMLElement>('.gallery-frame');
+    const lightboxFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame');
+    if (!inlineFrame || !lightboxFrame) {
+      throw new Error('Work gallery is missing a slide frame');
+    }
+    const count = project.images.length;
+    const [firstImage, secondImage, thirdImage] = project.images;
+    if (!firstImage || !secondImage || !thirdImage) {
+      throw new Error('LightboxSlide fixture needs three images');
+    }
+    const frameWidth = frameWidthFor(project);
+
+    const expectImageSrc = (image: HTMLImageElement, source: ProjectImage, label: string) => {
+      expect(image, label).toHaveAttribute(
+        'src',
+        directusAssetUrl(source.id, { width: frameWidth }),
+      );
+    };
+
+    const expectInlineSynced = (index: number, label: string) => {
+      const source = project.images[index]!;
+      expect(inline.counter, `${label}: inline counter updates immediately`).toHaveTextContent(
+        `${index + 1} / ${count}`,
+      );
+      expectImageSrc(inline.image, source, `${label}: inline image updates immediately`);
+      expect(inline.thumbs[index], `${label}: inline current thumbnail follows`).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      inline.thumbs.forEach((thumb, thumbIndex) => {
+        if (thumbIndex !== index) {
+          expect(
+            thumb,
+            `${label}: inline thumbnail ${thumbIndex + 1} no longer current`,
+          ).not.toHaveAttribute('aria-current');
+        }
+      });
+      expect(inlineFrame, `${label}: inline frame does not clip`).not.toHaveClass('is-sliding');
+      expect(
+        inlineFrame.querySelectorAll('.gallery-slide-ghost'),
+        `${label}: inline creates no ghost`,
+      ).toHaveLength(0);
+      expect(inline.image, `${label}: inline image keeps no enter class`).not.toHaveClass(
+        'gallery-slide-enter-next',
+      );
+      expect(inline.image, `${label}: inline image keeps no prev enter class`).not.toHaveClass(
+        'gallery-slide-enter-prev',
+      );
+      expect(
+        getComputedStyle(inline.image).animationName,
+        `${label}: inline image gets no slide animation`,
+      ).not.toContain('gallery-slide');
+      expect(inlineFrame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+      expect(
+        getComputedStyle(inlineFrame).overflow,
+        `${label}: inline frame overflow is not clipped`,
+      ).not.toBe('hidden');
+    };
+
+    const expectLightboxIdle = async () => {
+      await waitFor(() => {
+        expect(lightboxFrame).not.toHaveClass('is-sliding');
+        expect(lightboxFrame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(lb.image).not.toHaveClass('gallery-slide-enter-next');
+        expect(lb.image).not.toHaveClass('gallery-slide-enter-prev');
+      });
+      expect(
+        getComputedStyle(lightboxFrame).overflow,
+        'lightbox frame clipping is restored after the slide',
+      ).not.toBe('hidden');
+    };
+
+    const expectLightboxSlide = (
+      direction: 'next' | 'prev',
+      previousSrc: string,
+      previousRect: DOMRect,
+      label: string,
+    ) => {
+      const frameRect = lightboxFrame.getBoundingClientRect();
+      const distance = Number.parseFloat(
+        lightboxFrame.style.getPropertyValue('--gallery-slide-distance'),
+      );
+      expect(lightboxFrame, `${label}: lightbox frame clips during the slide`).toHaveClass(
+        'is-sliding',
+      );
+      expect(
+        getComputedStyle(lightboxFrame).position,
+        `${label}: lightbox frame is positioned`,
+      ).toBe('relative');
+      expect(
+        getComputedStyle(lightboxFrame).overflow,
+        `${label}: lightbox frame clips overflow`,
+      ).toBe('hidden');
+      expect(Number.isFinite(distance), `${label}: lightbox slide distance is set`).toBe(true);
+      expect(
+        Math.abs(distance - frameRect.width),
+        `${label}: lightbox slide distance matches the frame width`,
+      ).toBeLessThanOrEqual(1);
+
+      const ghosts = Array.from(
+        lightboxFrame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'),
+      );
+      expect(ghosts, `${label}: exactly one lightbox ghost exists`).toHaveLength(1);
+      const ghost = ghosts[0]!;
+      expect(ghost.parentElement, `${label}: lightbox ghost sits inside the frame`).toBe(
+        lightboxFrame,
+      );
+      expect(ghost.tagName, `${label}: lightbox ghost is an image`).toBe('IMG');
+      expect(ghost, `${label}: lightbox ghost is hidden from assistive tech`).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      expect(ghost.getAttribute('alt'), `${label}: lightbox ghost has an empty alt`).toBe('');
+      expect(
+        getComputedStyle(ghost).pointerEvents,
+        `${label}: lightbox ghost ignores pointer input`,
+      ).toBe('none');
+      expect(ghost, `${label}: lightbox ghost shows the previous image`).toHaveAttribute(
+        'src',
+        previousSrc,
+      );
+
+      const ghostStyle = getComputedStyle(ghost);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.left) - (previousRect.left - frameRect.left)),
+        `${label}: lightbox ghost left matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.top) - (previousRect.top - frameRect.top)),
+        `${label}: lightbox ghost top matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.width) - previousRect.width),
+        `${label}: lightbox ghost width matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number.parseFloat(ghostStyle.height) - previousRect.height),
+        `${label}: lightbox ghost height matches the previous image rect`,
+      ).toBeLessThanOrEqual(1);
+
+      expect(lb.image, `${label}: lightbox image has the enter class`).toHaveClass(
+        `gallery-slide-enter-${direction}`,
+      );
+      expect(ghost, `${label}: lightbox ghost has the exit class`).toHaveClass(
+        `gallery-slide-exit-${direction}`,
+      );
+      const enterStyle = getComputedStyle(lb.image);
+      expect(enterStyle.animationName, `${label}: lightbox enter animation`).toBe(
+        `gallery-slide-in-${direction}`,
+      );
+      expect(enterStyle.animationDuration, `${label}: lightbox slide duration`).toBe('0.28s');
+      expect(getComputedStyle(ghost).animationName, `${label}: lightbox exit animation`).toBe(
+        `gallery-slide-out-${direction}`,
+      );
+      expectSlideOffsets(lb.image, ghost, distance, direction, label);
+    };
+
+    try {
+      expect(lb.dialog.open, 'lightbox starts closed').toBe(false);
+      expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(inline.image, firstImage, 'inline starts on the first image');
+
+      await userEvent.click(inline.expand);
+      expect(lb.dialog.open, 'inline image opens the lightbox').toBe(true);
+      expect(lb.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(lb.image, firstImage, 'lightbox starts on the first image');
+      expect(lightboxFrame).not.toHaveClass('is-sliding');
+      expect(lightboxFrame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+
+      let previousRect = lb.image.getBoundingClientRect();
+      let previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lb.next);
+      expect(lb.counter).toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(lb.image, secondImage, 'lightbox next button advances');
+      expectInlineSynced(1, 'lightbox next button');
+      expect(
+        lb.thumbs.querySelector('[data-lightbox-thumb="1"]'),
+        'lightbox current thumbnail follows next',
+      ).toHaveAttribute('aria-current', 'true');
+      expectLightboxSlide('next', previousSrc, previousRect, 'lightbox next button');
+      await expectLightboxIdle();
+      expectInlineSynced(1, 'lightbox next button settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lb.prev);
+      expect(lb.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(lb.image, firstImage, 'lightbox prev button returns');
+      expectInlineSynced(0, 'lightbox prev button');
+      expectLightboxSlide('prev', previousSrc, previousRect, 'lightbox prev button');
+      await expectLightboxIdle();
+      expectInlineSynced(0, 'lightbox prev button settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.keyboard('{ArrowRight}');
+      expect(lb.counter).toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(lb.image, secondImage, 'ArrowRight advances the lightbox');
+      expectInlineSynced(1, 'lightbox ArrowRight');
+      expectLightboxSlide('next', previousSrc, previousRect, 'lightbox ArrowRight');
+      await expectLightboxIdle();
+      expectInlineSynced(1, 'lightbox ArrowRight settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(lb.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(lb.image, firstImage, 'ArrowLeft returns the lightbox');
+      expectInlineSynced(0, 'lightbox ArrowLeft');
+      expectLightboxSlide('prev', previousSrc, previousRect, 'lightbox ArrowLeft');
+      await expectLightboxIdle();
+      expectInlineSynced(0, 'lightbox ArrowLeft settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lb.prev);
+      expect(lb.counter, 'lightbox prev wraps to the last image').toHaveTextContent(
+        `${count} / ${count}`,
+      );
+      expectImageSrc(lb.image, thirdImage, 'lightbox prev wrap shows the last image');
+      expectInlineSynced(count - 1, 'lightbox prev wrap');
+      expectLightboxSlide('prev', previousSrc, previousRect, 'lightbox prev wrap');
+      await expectLightboxIdle();
+      expectInlineSynced(count - 1, 'lightbox prev wrap settled');
+
+      previousRect = lb.image.getBoundingClientRect();
+      previousSrc = lb.image.getAttribute('src')!;
+      await userEvent.click(lb.next);
+      expect(lb.counter, 'lightbox next wraps to the first image').toHaveTextContent(
+        `1 / ${count}`,
+      );
+      expectImageSrc(lb.image, firstImage, 'lightbox next wrap shows the first image');
+      expectInlineSynced(0, 'lightbox next wrap');
+      expectLightboxSlide('next', previousSrc, previousRect, 'lightbox next wrap');
+      await expectLightboxIdle();
+      expectInlineSynced(0, 'lightbox next wrap settled');
+
+      const lbThumbs = Array.from(
+        lb.thumbs.querySelectorAll<HTMLButtonElement>('[data-lightbox-thumb]'),
+      );
+      expect(lbThumbs).toHaveLength(count);
+      await userEvent.click(lbThumbs[1]!);
+      expect(lb.counter).toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(lb.image, secondImage, 'lightbox thumbnail selects the second image');
+      expect(lbThumbs[1]).toHaveAttribute('aria-current', 'true');
+      expect(lbThumbs[0]).not.toHaveAttribute('aria-current');
+      expectInlineSynced(1, 'lightbox thumbnail click');
+      expect(lightboxFrame, 'lightbox thumbnail click does not clip the frame').not.toHaveClass(
+        'is-sliding',
+      );
+      expect(
+        lightboxFrame.querySelectorAll('.gallery-slide-ghost'),
+        'lightbox thumbnail click creates no ghost',
+      ).toHaveLength(0);
+      expect(lb.image).not.toHaveClass('gallery-slide-enter-next');
+      expect(lb.image).not.toHaveClass('gallery-slide-enter-prev');
+      expect(getComputedStyle(lb.image).animationName).not.toContain('gallery-slide');
+      expect(lightboxFrame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+      expect(getComputedStyle(lightboxFrame).overflow).not.toBe('hidden');
+
+      lb.next.click();
+      expect(lb.counter).toHaveTextContent(`3 / ${count}`);
+      expectImageSrc(lb.image, thirdImage, 'rapid lightbox click 1 advances to the third image');
+      expectInlineSynced(2, 'rapid lightbox click 1');
+      expect(lightboxFrame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(1);
+      expect(lightboxFrame.querySelector<HTMLImageElement>('.gallery-slide-ghost')).toHaveAttribute(
+        'src',
+        directusAssetUrl(secondImage.id, { width: frameWidth }),
+      );
+
+      lb.next.click();
+      expect(lb.counter, 'rapid lightbox click 2 wraps to the first image').toHaveTextContent(
+        `1 / ${count}`,
+      );
+      expectImageSrc(lb.image, firstImage, 'rapid lightbox click 2 wraps');
+      expectInlineSynced(0, 'rapid lightbox click 2');
+      let rapidGhosts = Array.from(
+        lightboxFrame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'),
+      );
+      expect(rapidGhosts, 'rapid lightbox navigation leaves a single ghost').toHaveLength(1);
+      expect(rapidGhosts[0]).toHaveAttribute(
+        'src',
+        directusAssetUrl(thirdImage.id, { width: frameWidth }),
+      );
+      expect(lb.image).toHaveClass('gallery-slide-enter-next');
+
+      lb.prev.click();
+      expect(lb.counter, 'rapid lightbox click 3 returns to the third image').toHaveTextContent(
+        `${count} / ${count}`,
+      );
+      expectImageSrc(lb.image, thirdImage, 'rapid lightbox click 3 returns');
+      expectInlineSynced(count - 1, 'rapid lightbox click 3');
+      rapidGhosts = Array.from(
+        lightboxFrame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'),
+      );
+      expect(rapidGhosts, 'rapid lightbox navigation never stacks ghosts').toHaveLength(1);
+      expect(rapidGhosts[0]).toHaveAttribute(
+        'src',
+        directusAssetUrl(firstImage.id, { width: frameWidth }),
+      );
+      expect(lb.image).toHaveClass('gallery-slide-enter-prev');
+      expect(lightboxFrame).toHaveClass('is-sliding');
+      await expectLightboxIdle();
+      expect(lb.counter).toHaveTextContent(`${count} / ${count}`);
+      expectImageSrc(
+        lb.image,
+        thirdImage,
+        'rapid lightbox navigation settles on the expected image',
+      );
+      expect(lb.thumbs.querySelector('[data-lightbox-thumb="2"]')).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      expectInlineSynced(count - 1, 'rapid lightbox navigation settled');
+
+      previousSrc = lb.image.getAttribute('src')!;
+      lb.next.click();
+      expect(lb.counter, 'mid-slide close advances to the first image').toHaveTextContent(
+        `1 / ${count}`,
+      );
+      expectImageSrc(lb.image, firstImage, 'mid-slide close shows the first image');
+      expect(lightboxFrame, 'mid-slide close starts a lightbox slide').toHaveClass('is-sliding');
+      expect(lightboxFrame.querySelector('.gallery-slide-ghost')).not.toBeNull();
+      expect(lightboxFrame.querySelector('.gallery-slide-ghost')).toHaveAttribute(
+        'src',
+        previousSrc,
+      );
+      lb.close.click();
+      await waitFor(() => {
+        expect(lb.dialog.open, 'close button closes the lightbox mid-slide').toBe(false);
+        expect(lightboxFrame, 'mid-slide close removes frame clipping').not.toHaveClass(
+          'is-sliding',
+        );
+        expect(
+          lightboxFrame.querySelectorAll('.gallery-slide-ghost'),
+          'mid-slide close removes the ghost',
+        ).toHaveLength(0);
+        expect(lb.image, 'mid-slide close removes enter classes').not.toHaveClass(
+          'gallery-slide-enter-next',
+        );
+        expect(lb.image, 'mid-slide close removes prev enter classes').not.toHaveClass(
+          'gallery-slide-enter-prev',
+        );
+        expect(
+          lightboxFrame.style.getPropertyValue('--gallery-slide-distance'),
+          'mid-slide close clears slide distance',
+        ).toBe('');
+        expect(
+          getComputedStyle(lightboxFrame).overflow,
+          'mid-slide close restores frame overflow',
+        ).not.toBe('hidden');
+        expect(document.documentElement).not.toHaveClass('lightbox-open');
+        expect(document.activeElement).toBe(inline.expand);
+      });
+      expectInlineSynced(0, 'mid-slide close');
+
+      inline.next.click();
+      expect(inline.counter, 'inline navigation before opening advances').toHaveTextContent(
+        `2 / ${count}`,
+      );
+      expectImageSrc(
+        inline.image,
+        secondImage,
+        'inline navigation before opening shows the second image',
+      );
+      expect(inlineFrame, 'inline slide is in flight before opening the lightbox').toHaveClass(
+        'is-sliding',
+      );
+      expect(inlineFrame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(1);
+      inline.expand.click();
+      expect(lb.dialog.open, 'opening the lightbox during an inline slide opens it').toBe(true);
+      expect(lightboxFrame, 'opening the lightbox leaves its own frame unclipped').not.toHaveClass(
+        'is-sliding',
+      );
+      expect(inlineFrame, 'opening the lightbox finishes the inline slide').not.toHaveClass(
+        'is-sliding',
+      );
+      expect(
+        inlineFrame.querySelectorAll('.gallery-slide-ghost'),
+        'opening the lightbox removes the inline ghost',
+      ).toHaveLength(0);
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+      expect(
+        getComputedStyle(inlineFrame).overflow,
+        'opening the lightbox restores inline frame overflow',
+      ).not.toBe('hidden');
+      expect(inlineFrame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+      expect(lb.counter, 'lightbox opens on the synced inline image').toHaveTextContent(
+        `2 / ${count}`,
+      );
+      expectImageSrc(lb.image, secondImage, 'lightbox opens with the second image');
+      expectInlineSynced(1, 'lightbox opened during inline slide');
+      lb.close.click();
+      await waitFor(() => {
+        expect(lb.dialog.open).toBe(false);
+        expect(document.activeElement).toBe(inline.expand);
+      });
+
+      await userEvent.click(inline.expand);
+      expect(lb.dialog.open, 'lightbox reopens for reduced-motion navigation').toBe(true);
+      expect(lb.counter).toHaveTextContent(`2 / ${count}`);
+
+      const reducedRuleText = reducedMotionSlideRules().join('\n');
+      for (const selector of [
+        '.gallery-slide-enter-next',
+        '.gallery-slide-enter-prev',
+        '.gallery-slide-exit-next',
+        '.gallery-slide-exit-prev',
+        '.gallery-slide-ghost',
+      ]) {
+        expect(reducedRuleText, `stylesheet defines reduced-motion rule for ${selector}`).toContain(
+          selector,
+        );
+      }
+
+      const probe = document.createElement('style');
+      probe.dataset.reducedMotionProbe = 'true';
+      probe.textContent = reducedRuleText;
+      document.head.append(probe);
+      const originalMatchMedia = window.matchMedia;
+      try {
+        lb.image.classList.add('gallery-slide-enter-next');
+        void lb.image.offsetWidth;
+        expect(
+          getComputedStyle(lb.image).animationName,
+          'reduced-motion rules disable the lightbox slide animation',
+        ).toBe('none');
+        lb.image.classList.remove('gallery-slide-enter-next');
+
+        window.matchMedia = ((query: string) =>
+          ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList) as typeof window.matchMedia;
+
+        const srcBefore = lb.image.getAttribute('src');
+        await userEvent.click(lb.next);
+        expect(lb.counter, 'reduced motion still advances the lightbox').toHaveTextContent(
+          `${count} / ${count}`,
+        );
+        expectImageSrc(lb.image, thirdImage, 'reduced motion swaps the lightbox image instantly');
+        expectInlineSynced(count - 1, 'reduced motion lightbox navigation');
+        expect(lb.image).not.toHaveClass('gallery-slide-enter-next');
+        expect(lb.image).not.toHaveClass('gallery-slide-enter-prev');
+        expect(lightboxFrame, 'reduced motion leaves the lightbox frame unclipped').not.toHaveClass(
+          'is-sliding',
+        );
+        expect(
+          lightboxFrame.querySelectorAll('.gallery-slide-ghost'),
+          'reduced motion creates no lightbox ghost',
+        ).toHaveLength(0);
+        expect(lightboxFrame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+        expect(getComputedStyle(lb.image).animationName).not.toContain('gallery-slide');
+        await nextFrame();
+        expect(lightboxFrame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(srcBefore).not.toBe(lb.image.getAttribute('src'));
+      } finally {
+        probe.remove();
+        window.matchMedia = originalMatchMedia;
+      }
+
+      expectNoHorizontalOverflow();
+    } finally {
+      if (lb.dialog.open) {
+        lb.dialog.close();
+      }
+    }
+  },
+};
+
 export const SingleImage = {
   args: { lang: 'en' as Lang, projects: singleImageProjects },
   play: async () => {

@@ -1671,8 +1671,6 @@ button {
   position: absolute;
   z-index: 0;
   margin: 0;
-  max-width: none;
-  max-height: none;
   pointer-events: none;
   user-select: none;
 }
