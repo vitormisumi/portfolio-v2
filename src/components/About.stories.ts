@@ -222,7 +222,7 @@ export const AccentBackground = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
-    const { terminal } = expectDesktopAbout('en');
+    const { terminal } = await expectDesktopAbout('en');
     const { section, heading, label, paragraph } = aboutTextParts('en');
 
     const sectionStyle = getComputedStyle(section);
@@ -256,7 +256,7 @@ export const AccentBackgroundDark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
-    const { terminal } = expectDesktopAbout('en');
+    const { terminal } = await expectDesktopAbout('en');
     const { section, heading, label, paragraph } = aboutTextParts('en');
 
     const sectionStyle = getComputedStyle(section);
