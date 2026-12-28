@@ -90,6 +90,31 @@ function scaledHeight(image: ProjectImage, width: number): number {
   return Math.round((width * image.height) / image.width);
 }
 
+function overrideImageReadiness(image: HTMLImageElement, naturalWidth: number): () => void {
+  const savedComplete = Object.getOwnPropertyDescriptor(image, 'complete');
+  const savedNaturalWidth = Object.getOwnPropertyDescriptor(image, 'naturalWidth');
+  Object.defineProperty(image, 'complete', {
+    configurable: true,
+    get: () => true,
+  });
+  Object.defineProperty(image, 'naturalWidth', {
+    configurable: true,
+    get: () => naturalWidth,
+  });
+  return () => {
+    if (savedComplete) {
+      Object.defineProperty(image, 'complete', savedComplete);
+    } else {
+      Reflect.deleteProperty(image, 'complete');
+    }
+    if (savedNaturalWidth) {
+      Object.defineProperty(image, 'naturalWidth', savedNaturalWidth);
+    } else {
+      Reflect.deleteProperty(image, 'naturalWidth');
+    }
+  };
+}
+
 type ProjectFixture = Omit<WorkProject, 'images' | 'imagesFrame'>;
 
 function withImages(project: ProjectFixture): WorkProject {
@@ -1275,211 +1300,219 @@ export const GallerySlide = {
       expectSlideOffsets(inline.image, ghost, distance, direction, label);
     };
 
-    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'gallery starts on the first image');
-    expect(frame, 'frame is not clipping before a slide').not.toHaveClass('is-sliding');
-    expect(getComputedStyle(frame).overflow, 'frame overflow is visible before a slide').not.toBe(
-      'hidden',
-    );
-
-    let previousRect = inline.image.getBoundingClientRect();
-    let previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(next);
-    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
-    expectImageSrc(secondImage!, 'next advances to the second image');
-    expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
-    expectSlideStart('next', previousSrc, previousRect, 'next');
-    await expectSlideIdle();
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(prev);
-    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'prev returns to the first image');
-    expectSlideStart('prev', previousSrc, previousRect, 'prev');
-    await expectSlideIdle();
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(prev);
-    expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
-    expectImageSrc(thirdImage!, 'prev from the first image wraps to the last');
-    expectSlideStart('prev', previousSrc, previousRect, 'prev wrap');
-    await expectSlideIdle();
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(next);
-    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'next from the last image wraps to the first');
-    expectSlideStart('next', previousSrc, previousRect, 'next wrap');
-    await expectSlideIdle();
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(inline.thumbs[0]!);
-    expect(
-      inline.counter,
-      'clicking the active thumbnail keeps the current image',
-    ).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'same-index thumbnail click keeps the first image');
-    expect(inline.image.getAttribute('src')).toBe(previousSrc);
-    expect(frame, 'same-index thumbnail click does not clip the frame').not.toHaveClass(
-      'is-sliding',
-    );
-    expect(
-      frame.querySelectorAll('.gallery-slide-ghost'),
-      'same-index thumbnail click creates no ghost',
-    ).toHaveLength(0);
-    expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
-    expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
-    expect(getComputedStyle(inline.image).animationName).not.toContain('gallery-slide');
-    expect(frame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(inline.thumbs[1]!);
-    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
-    expectImageSrc(secondImage!, 'thumbnail selects the second image');
-    expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
-    expectSlideStart('next', previousSrc, previousRect, 'thumbnail forward');
-    await expectSlideIdle();
-
-    await userEvent.click(inline.thumbs[1]!);
-    expect(
-      inline.counter,
-      'clicking the active second thumbnail keeps the image',
-    ).toHaveTextContent(`2 / ${count}`);
-    expect(frame, 'active second thumbnail click does not slide').not.toHaveClass('is-sliding');
-    expect(
-      frame.querySelectorAll('.gallery-slide-ghost'),
-      'active second thumbnail click creates no ghost',
-    ).toHaveLength(0);
-    expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
-    expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(inline.thumbs[0]!);
-    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'backward thumbnail selects the first image');
-    expect(inline.thumbs[0]).toHaveAttribute('aria-current', 'true');
-    expectSlideStart('prev', previousSrc, previousRect, 'thumbnail backward');
-    await expectSlideIdle();
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(inline.thumbs[2]!);
-    expect(inline.counter).toHaveTextContent(`3 / ${count}`);
-    expectImageSrc(thirdImage!, 'multi-step thumbnail selects the third image');
-    expect(inline.thumbs[2]).toHaveAttribute('aria-current', 'true');
-    expectSlideStart('next', previousSrc, previousRect, 'thumbnail multi-step forward');
-    await expectSlideIdle();
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    await userEvent.click(inline.thumbs[1]!);
-    expect(inline.counter).toHaveTextContent(`2 / ${count}`);
-    expectImageSrc(secondImage!, 'thumbnail returns to the second image');
-    expectSlideStart('prev', previousSrc, previousRect, 'thumbnail backward to second');
-    await expectSlideIdle();
-
-    next.click();
-    expect(inline.counter).toHaveTextContent(`3 / ${count}`);
-    expectImageSrc(thirdImage!, 'rapid click 1 advances to the third image');
-    expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(1);
-    expect(frame.querySelector<HTMLImageElement>('.gallery-slide-ghost')).toHaveAttribute(
-      'src',
-      directusAssetUrl(secondImage!.id, { width: frameWidth }),
-    );
-
-    next.click();
-    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'rapid click 2 wraps to the first image');
-    let rapidGhosts = Array.from(frame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'));
-    expect(rapidGhosts, 'rapid navigation leaves a single ghost').toHaveLength(1);
-    expect(rapidGhosts[0]).toHaveAttribute(
-      'src',
-      directusAssetUrl(thirdImage!.id, { width: frameWidth }),
-    );
-    expect(inline.image).toHaveClass('gallery-slide-enter-next');
-
-    prev.click();
-    expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
-    expectImageSrc(thirdImage!, 'rapid click 3 returns to the third image');
-    rapidGhosts = Array.from(frame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'));
-    expect(rapidGhosts, 'rapid navigation never stacks ghosts').toHaveLength(1);
-    expect(rapidGhosts[0]).toHaveAttribute(
-      'src',
-      directusAssetUrl(firstImage!.id, { width: frameWidth }),
-    );
-    expect(inline.image).toHaveClass('gallery-slide-enter-prev');
-    expect(frame).toHaveClass('is-sliding');
-    await expectSlideIdle();
-    expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
-    expectImageSrc(thirdImage!, 'rapid navigation settles on the expected image');
-    expect(inline.thumbs[2]).toHaveAttribute('aria-current', 'true');
-
-    previousRect = inline.image.getBoundingClientRect();
-    previousSrc = inline.image.getAttribute('src')!;
-    inline.thumbs[0]!.click();
-    expect(inline.counter).toHaveTextContent(`1 / ${count}`);
-    expectImageSrc(firstImage!, 'multi-step backward thumbnail resets before reduced motion');
-    expectSlideStart('prev', previousSrc, previousRect, 'thumbnail multi-step backward');
-    await expectSlideIdle();
-
-    const reducedRuleText = reducedMotionSlideRules().join('\n');
-    expect(reducedRuleText, 'stylesheet disables slide animations under reduced motion').toContain(
-      '.gallery-slide-',
-    );
-    const probe = document.createElement('style');
-    probe.dataset.reducedMotionProbe = 'true';
-    probe.textContent = reducedRuleText;
-    document.head.append(probe);
-    const originalMatchMedia = window.matchMedia;
+    const restoreImageReadiness = overrideImageReadiness(inline.image, frameWidth);
     try {
-      inline.image.classList.add('gallery-slide-enter-next');
-      void inline.image.offsetWidth;
-      expect(
-        getComputedStyle(inline.image).animationName,
-        'reduced-motion rules disable the slide animation',
-      ).toBe('none');
-      inline.image.classList.remove('gallery-slide-enter-next');
+      expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(firstImage!, 'gallery starts on the first image');
+      expect(frame, 'frame is not clipping before a slide').not.toHaveClass('is-sliding');
+      expect(getComputedStyle(frame).overflow, 'frame overflow is visible before a slide').not.toBe(
+        'hidden',
+      );
 
-      window.matchMedia = ((query: string) =>
-        ({
-          matches: query === '(prefers-reduced-motion: reduce)',
-          media: query,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList) as typeof window.matchMedia;
-
-      const srcBefore = inline.image.getAttribute('src');
+      let previousRect = inline.image.getBoundingClientRect();
+      let previousSrc = inline.image.getAttribute('src')!;
       await userEvent.click(next);
-      expect(inline.counter, 'reduced motion still advances').toHaveTextContent(`2 / ${count}`);
-      expectImageSrc(secondImage!, 'reduced motion swaps the image instantly');
-      expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
-      expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
-      expect(frame, 'reduced motion leaves the frame unclipped').not.toHaveClass('is-sliding');
+      expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(secondImage!, 'next advances to the second image');
+      expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+      expectSlideStart('next', previousSrc, previousRect, 'next');
+      await expectSlideIdle();
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(prev);
+      expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(firstImage!, 'prev returns to the first image');
+      expectSlideStart('prev', previousSrc, previousRect, 'prev');
+      await expectSlideIdle();
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(prev);
+      expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
+      expectImageSrc(thirdImage!, 'prev from the first image wraps to the last');
+      expectSlideStart('prev', previousSrc, previousRect, 'prev wrap');
+      await expectSlideIdle();
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(next);
+      expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(firstImage!, 'next from the last image wraps to the first');
+      expectSlideStart('next', previousSrc, previousRect, 'next wrap');
+      await expectSlideIdle();
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(inline.thumbs[0]!);
+      expect(
+        inline.counter,
+        'clicking the active thumbnail keeps the current image',
+      ).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(firstImage!, 'same-index thumbnail click keeps the first image');
+      expect(inline.image.getAttribute('src')).toBe(previousSrc);
+      expect(frame, 'same-index thumbnail click does not clip the frame').not.toHaveClass(
+        'is-sliding',
+      );
       expect(
         frame.querySelectorAll('.gallery-slide-ghost'),
-        'reduced motion creates no ghost',
+        'same-index thumbnail click creates no ghost',
       ).toHaveLength(0);
-      expect(frame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
       expect(getComputedStyle(inline.image).animationName).not.toContain('gallery-slide');
-      await nextFrame();
-      expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
-      expect(srcBefore).not.toBe(inline.image.getAttribute('src'));
-    } finally {
-      probe.remove();
-      window.matchMedia = originalMatchMedia;
-    }
+      expect(frame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
 
-    expectNoHorizontalOverflow();
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(inline.thumbs[1]!);
+      expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(secondImage!, 'thumbnail selects the second image');
+      expect(inline.thumbs[1]).toHaveAttribute('aria-current', 'true');
+      expectSlideStart('next', previousSrc, previousRect, 'thumbnail forward');
+      await expectSlideIdle();
+
+      await userEvent.click(inline.thumbs[1]!);
+      expect(
+        inline.counter,
+        'clicking the active second thumbnail keeps the image',
+      ).toHaveTextContent(`2 / ${count}`);
+      expect(frame, 'active second thumbnail click does not slide').not.toHaveClass('is-sliding');
+      expect(
+        frame.querySelectorAll('.gallery-slide-ghost'),
+        'active second thumbnail click creates no ghost',
+      ).toHaveLength(0);
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+      expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(inline.thumbs[0]!);
+      expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(firstImage!, 'backward thumbnail selects the first image');
+      expect(inline.thumbs[0]).toHaveAttribute('aria-current', 'true');
+      expectSlideStart('prev', previousSrc, previousRect, 'thumbnail backward');
+      await expectSlideIdle();
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(inline.thumbs[2]!);
+      expect(inline.counter).toHaveTextContent(`3 / ${count}`);
+      expectImageSrc(thirdImage!, 'multi-step thumbnail selects the third image');
+      expect(inline.thumbs[2]).toHaveAttribute('aria-current', 'true');
+      expectSlideStart('next', previousSrc, previousRect, 'thumbnail multi-step forward');
+      await expectSlideIdle();
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      await userEvent.click(inline.thumbs[1]!);
+      expect(inline.counter).toHaveTextContent(`2 / ${count}`);
+      expectImageSrc(secondImage!, 'thumbnail returns to the second image');
+      expectSlideStart('prev', previousSrc, previousRect, 'thumbnail backward to second');
+      await expectSlideIdle();
+
+      next.click();
+      expect(inline.counter).toHaveTextContent(`3 / ${count}`);
+      expectImageSrc(thirdImage!, 'rapid click 1 advances to the third image');
+      expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(1);
+      expect(frame.querySelector<HTMLImageElement>('.gallery-slide-ghost')).toHaveAttribute(
+        'src',
+        directusAssetUrl(secondImage!.id, { width: frameWidth }),
+      );
+
+      next.click();
+      expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(firstImage!, 'rapid click 2 wraps to the first image');
+      let rapidGhosts = Array.from(
+        frame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'),
+      );
+      expect(rapidGhosts, 'rapid navigation leaves a single ghost').toHaveLength(1);
+      expect(rapidGhosts[0]).toHaveAttribute(
+        'src',
+        directusAssetUrl(thirdImage!.id, { width: frameWidth }),
+      );
+      expect(inline.image).toHaveClass('gallery-slide-enter-next');
+
+      prev.click();
+      expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
+      expectImageSrc(thirdImage!, 'rapid click 3 returns to the third image');
+      rapidGhosts = Array.from(frame.querySelectorAll<HTMLImageElement>('.gallery-slide-ghost'));
+      expect(rapidGhosts, 'rapid navigation never stacks ghosts').toHaveLength(1);
+      expect(rapidGhosts[0]).toHaveAttribute(
+        'src',
+        directusAssetUrl(firstImage!.id, { width: frameWidth }),
+      );
+      expect(inline.image).toHaveClass('gallery-slide-enter-prev');
+      expect(frame).toHaveClass('is-sliding');
+      await expectSlideIdle();
+      expect(inline.counter).toHaveTextContent(`${count} / ${count}`);
+      expectImageSrc(thirdImage!, 'rapid navigation settles on the expected image');
+      expect(inline.thumbs[2]).toHaveAttribute('aria-current', 'true');
+
+      previousRect = inline.image.getBoundingClientRect();
+      previousSrc = inline.image.getAttribute('src')!;
+      inline.thumbs[0]!.click();
+      expect(inline.counter).toHaveTextContent(`1 / ${count}`);
+      expectImageSrc(firstImage!, 'multi-step backward thumbnail resets before reduced motion');
+      expectSlideStart('prev', previousSrc, previousRect, 'thumbnail multi-step backward');
+      await expectSlideIdle();
+
+      const reducedRuleText = reducedMotionSlideRules().join('\n');
+      expect(
+        reducedRuleText,
+        'stylesheet disables slide animations under reduced motion',
+      ).toContain('.gallery-slide-');
+      const probe = document.createElement('style');
+      probe.dataset.reducedMotionProbe = 'true';
+      probe.textContent = reducedRuleText;
+      document.head.append(probe);
+      const originalMatchMedia = window.matchMedia;
+      try {
+        inline.image.classList.add('gallery-slide-enter-next');
+        void inline.image.offsetWidth;
+        expect(
+          getComputedStyle(inline.image).animationName,
+          'reduced-motion rules disable the slide animation',
+        ).toBe('none');
+        inline.image.classList.remove('gallery-slide-enter-next');
+
+        window.matchMedia = ((query: string) =>
+          ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList) as typeof window.matchMedia;
+
+        const srcBefore = inline.image.getAttribute('src');
+        await userEvent.click(next);
+        expect(inline.counter, 'reduced motion still advances').toHaveTextContent(`2 / ${count}`);
+        expectImageSrc(secondImage!, 'reduced motion swaps the image instantly');
+        expect(inline.image).not.toHaveClass('gallery-slide-enter-next');
+        expect(inline.image).not.toHaveClass('gallery-slide-enter-prev');
+        expect(frame, 'reduced motion leaves the frame unclipped').not.toHaveClass('is-sliding');
+        expect(
+          frame.querySelectorAll('.gallery-slide-ghost'),
+          'reduced motion creates no ghost',
+        ).toHaveLength(0);
+        expect(frame.style.getPropertyValue('--gallery-slide-distance')).toBe('');
+        expect(getComputedStyle(inline.image).animationName).not.toContain('gallery-slide');
+        await nextFrame();
+        expect(frame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(srcBefore).not.toBe(inline.image.getAttribute('src'));
+      } finally {
+        probe.remove();
+        window.matchMedia = originalMatchMedia;
+      }
+
+      expectNoHorizontalOverflow();
+    } finally {
+      restoreImageReadiness();
+    }
   },
 };
 
@@ -2205,6 +2238,8 @@ export const LightboxSlide = {
       expectSlideOffsets(lb.image, ghost, distance, direction, label);
     };
 
+    const restoreInlineReadiness = overrideImageReadiness(inline.image, frameWidth);
+    const restoreLightboxReadiness = overrideImageReadiness(lb.image, frameWidth);
     try {
       expect(lb.dialog.open, 'lightbox starts closed').toBe(false);
       expect(inline.counter).toHaveTextContent(`1 / ${count}`);
@@ -2604,6 +2639,8 @@ export const LightboxSlide = {
 
       expectNoHorizontalOverflow();
     } finally {
+      restoreLightboxReadiness();
+      restoreInlineReadiness();
       if (lb.dialog.open) {
         lb.dialog.close();
       }
@@ -3285,28 +3322,7 @@ export const GalleryPrefetch = {
     const restores: Array<() => void> = [];
 
     const overrideReadiness = (image: HTMLImageElement) => {
-      const savedComplete = Object.getOwnPropertyDescriptor(image, 'complete');
-      const savedNaturalWidth = Object.getOwnPropertyDescriptor(image, 'naturalWidth');
-      Object.defineProperty(image, 'complete', {
-        configurable: true,
-        get: () => true,
-      });
-      Object.defineProperty(image, 'naturalWidth', {
-        configurable: true,
-        get: () => frameWidth,
-      });
-      const restore = () => {
-        if (savedComplete) {
-          Object.defineProperty(image, 'complete', savedComplete);
-        } else {
-          Reflect.deleteProperty(image, 'complete');
-        }
-        if (savedNaturalWidth) {
-          Object.defineProperty(image, 'naturalWidth', savedNaturalWidth);
-        } else {
-          Reflect.deleteProperty(image, 'naturalWidth');
-        }
-      };
+      const restore = overrideImageReadiness(image, frameWidth);
       restores.push(restore);
       return restore;
     };
