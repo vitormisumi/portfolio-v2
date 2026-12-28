@@ -3904,6 +3904,7 @@ export const GalleryMobile = {
     const lightboxStage = lb.dialog.querySelector<HTMLElement>('.lightbox-stage')!;
     const lightboxFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame')!;
     const source = project.images[0]!;
+    await waitFor(() => expect(lb.image.naturalWidth).toBeGreaterThan(0));
     const preRotation = lb.image.getBoundingClientRect();
     expect(
       Math.abs(preRotation.width / preRotation.height - source.width / source.height),
@@ -3995,6 +3996,7 @@ export const GalleryMobile = {
     expect(lb.image.dataset.rotation).toBe('90');
     await userEvent.click(lb.next);
     await settleLayout();
+    await waitFor(() => expect(lightboxFrame).not.toHaveClass('is-sliding'));
     expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
     expect(lb.image.dataset.rotation).toBe('0');
     expectUnrotatedRotation();
