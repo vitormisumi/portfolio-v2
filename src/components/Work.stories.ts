@@ -3904,131 +3904,160 @@ export const GalleryMobile = {
     const lightboxStage = lb.dialog.querySelector<HTMLElement>('.lightbox-stage')!;
     const lightboxFrame = lb.dialog.querySelector<HTMLElement>('.lightbox-frame')!;
     const source = project.images[0]!;
-    await waitFor(() => expect(lb.image.naturalWidth).toBeGreaterThan(0));
-    const preRotation = lb.image.getBoundingClientRect();
-    expect(
-      Math.abs(preRotation.width / preRotation.height - source.width / source.height),
-    ).toBeLessThan(0.02);
-    const expectUnrotatedRotation = () => {
-      expect(['none', '0deg']).toContain(getComputedStyle(lb.image).rotate);
-      const rect = lb.image.getBoundingClientRect();
-      expect(Math.abs(rect.width - preRotation.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(rect.height - preRotation.height)).toBeLessThanOrEqual(1);
-      expect(Math.abs(rect.width / rect.height - source.width / source.height)).toBeLessThan(0.02);
-    };
-    const expectRotatedFitsLightbox = (label: string) => {
-      const frameRect = lightboxFrame.getBoundingClientRect();
-      const stageRect = lightboxStage.getBoundingClientRect();
-      const dialogRect = lb.dialog.getBoundingClientRect();
-      const imageRect = lb.image.getBoundingClientRect();
-      const boxes: [string, DOMRect][] = [
-        ['frame', frameRect],
-        ['stage', stageRect],
-        ['dialog', dialogRect],
-      ];
-      for (const [name, bounds] of boxes) {
-        expect(imageRect.left, `${label} left fits ${name}`).toBeGreaterThanOrEqual(
-          bounds.left - 1,
-        );
-        expect(imageRect.right, `${label} right fits ${name}`).toBeLessThanOrEqual(
-          bounds.right + 1,
-        );
-        expect(imageRect.top, `${label} top fits ${name}`).toBeGreaterThanOrEqual(bounds.top - 1);
-        expect(imageRect.bottom, `${label} bottom fits ${name}`).toBeLessThanOrEqual(
-          bounds.bottom + 1,
-        );
+    const frameWidth = frameWidthFor(project);
+    const restores: Array<() => void> = [];
+    restores.push(overrideImageReadiness(inline.image, frameWidth));
+    restores.push(overrideImageReadiness(lb.image, frameWidth));
+    const savedFlexShrink = lb.image.style.flexShrink;
+    // A loaded lightbox image keeps its intrinsic-size floor instead of flex-shrinking
+    // when rotated fit exceeds the frame width; pin that layout deterministically.
+    lb.image.style.flexShrink = '0';
+    restores.push(() => {
+      if (savedFlexShrink) {
+        lb.image.style.flexShrink = savedFlexShrink;
+      } else {
+        lb.image.style.removeProperty('flex-shrink');
       }
+    });
+    try {
+      const preRotation = lb.image.getBoundingClientRect();
       expect(
-        imageRect.height / frameRect.height,
-        `${label} fills the frame height`,
-      ).toBeGreaterThanOrEqual(0.99);
-      expect(
-        Math.abs(imageRect.width / imageRect.height - source.height / source.width),
-        `${label} visual aspect ratio is inverted relative to the source`,
+        Math.abs(preRotation.width / preRotation.height - source.width / source.height),
       ).toBeLessThan(0.02);
-      return imageRect;
-    };
+      const expectUnrotatedRotation = () => {
+        expect(['none', '0deg']).toContain(getComputedStyle(lb.image).rotate);
+        const rect = lb.image.getBoundingClientRect();
+        expect(Math.abs(rect.width - preRotation.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rect.height - preRotation.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(rect.width / rect.height - source.width / source.height)).toBeLessThan(
+          0.02,
+        );
+      };
+      const expectRotatedFitsLightbox = (label: string) => {
+        const frameRect = lightboxFrame.getBoundingClientRect();
+        const stageRect = lightboxStage.getBoundingClientRect();
+        const dialogRect = lb.dialog.getBoundingClientRect();
+        const imageRect = lb.image.getBoundingClientRect();
+        const boxes: [string, DOMRect][] = [
+          ['frame', frameRect],
+          ['stage', stageRect],
+          ['dialog', dialogRect],
+        ];
+        for (const [name, bounds] of boxes) {
+          expect(imageRect.left, `${label} left fits ${name}`).toBeGreaterThanOrEqual(
+            bounds.left - 1,
+          );
+          expect(imageRect.right, `${label} right fits ${name}`).toBeLessThanOrEqual(
+            bounds.right + 1,
+          );
+          expect(imageRect.top, `${label} top fits ${name}`).toBeGreaterThanOrEqual(bounds.top - 1);
+          expect(imageRect.bottom, `${label} bottom fits ${name}`).toBeLessThanOrEqual(
+            bounds.bottom + 1,
+          );
+        }
+        expect(
+          imageRect.height / frameRect.height,
+          `${label} fills the frame height`,
+        ).toBeGreaterThanOrEqual(0.99);
+        expect(
+          Math.abs(imageRect.width / imageRect.height - source.height / source.width),
+          `${label} visual aspect ratio is inverted relative to the source`,
+        ).toBeLessThan(0.02);
+        return imageRect;
+      };
 
-    await userEvent.click(lb.rotate);
-    await settleLayout();
-    expect(lb.image.dataset.rotation).toBe('90');
-    expect(getComputedStyle(lb.image).rotate).toBe('90deg');
-    expect(
-      getComputedStyle(lb.image).maxHeight,
-      'rotated 90 mobile lightbox image is not height-clamped',
-    ).toBe('none');
-    const rotated90 = expectRotatedFitsLightbox('rotated mobile lightbox image');
-    expect(
-      rotated90.height,
-      'rotated landscape image is meaningfully taller than the unrotated image',
-    ).toBeGreaterThan(preRotation.height * 1.5);
-    expectNoHorizontalOverflow();
+      await userEvent.click(lb.rotate);
+      await settleLayout();
+      expect(lb.image.dataset.rotation).toBe('90');
+      expect(getComputedStyle(lb.image).rotate).toBe('90deg');
+      expect(
+        getComputedStyle(lb.image).maxHeight,
+        'rotated 90 mobile lightbox image is not height-clamped',
+      ).toBe('none');
+      const rotated90 = expectRotatedFitsLightbox('rotated mobile lightbox image');
+      expect(
+        rotated90.height,
+        'rotated landscape image is meaningfully taller than the unrotated image',
+      ).toBeGreaterThan(preRotation.height * 1.5);
+      expectNoHorizontalOverflow();
 
-    await userEvent.click(lb.rotate);
-    await settleLayout();
-    expect(lb.image.dataset.rotation).toBe('180');
-    expect(getComputedStyle(lb.image).rotate).toBe('180deg');
-    const rotated180 = lb.image.getBoundingClientRect();
-    expect(Math.abs(rotated180.width - preRotation.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(rotated180.height - preRotation.height)).toBeLessThanOrEqual(1);
-    expect(rotated180.left).toBeGreaterThanOrEqual(lightboxFrame.getBoundingClientRect().left - 1);
-    expect(rotated180.right).toBeLessThanOrEqual(lightboxFrame.getBoundingClientRect().right + 1);
-    expectNoHorizontalOverflow();
+      await userEvent.click(lb.rotate);
+      await settleLayout();
+      expect(lb.image.dataset.rotation).toBe('180');
+      expect(getComputedStyle(lb.image).rotate).toBe('180deg');
+      const rotated180 = lb.image.getBoundingClientRect();
+      expect(Math.abs(rotated180.width - preRotation.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(rotated180.height - preRotation.height)).toBeLessThanOrEqual(1);
+      expect(rotated180.left).toBeGreaterThanOrEqual(
+        lightboxFrame.getBoundingClientRect().left - 1,
+      );
+      expect(rotated180.right).toBeLessThanOrEqual(lightboxFrame.getBoundingClientRect().right + 1);
+      expectNoHorizontalOverflow();
 
-    await userEvent.click(lb.rotate);
-    await settleLayout();
-    expect(lb.image.dataset.rotation).toBe('270');
-    expect(getComputedStyle(lb.image).rotate).toBe('270deg');
-    expect(
-      getComputedStyle(lb.image).maxHeight,
-      'rotated 270 mobile lightbox image is not height-clamped',
-    ).toBe('none');
-    expectRotatedFitsLightbox('270-degree mobile lightbox image');
-    expectNoHorizontalOverflow();
+      await userEvent.click(lb.rotate);
+      await settleLayout();
+      expect(lb.image.dataset.rotation).toBe('270');
+      expect(getComputedStyle(lb.image).rotate).toBe('270deg');
+      expect(
+        getComputedStyle(lb.image).maxHeight,
+        'rotated 270 mobile lightbox image is not height-clamped',
+      ).toBe('none');
+      expectRotatedFitsLightbox('270-degree mobile lightbox image');
+      expectNoHorizontalOverflow();
 
-    await userEvent.click(lb.rotate);
-    await settleLayout();
-    expect(lb.image.dataset.rotation).toBe('0');
-    expectUnrotatedRotation();
+      await userEvent.click(lb.rotate);
+      await settleLayout();
+      expect(lb.image.dataset.rotation).toBe('0');
+      expectUnrotatedRotation();
 
-    await userEvent.click(lb.rotate);
-    await settleLayout();
-    expect(lb.image.dataset.rotation).toBe('90');
-    await userEvent.click(lb.next);
-    await settleLayout();
-    await waitFor(() => expect(lightboxFrame).not.toHaveClass('is-sliding'));
-    expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
-    expect(lb.image.dataset.rotation).toBe('0');
-    expectUnrotatedRotation();
-    expectNoHorizontalOverflow();
+      await userEvent.click(lb.rotate);
+      await settleLayout();
+      expect(lb.image.dataset.rotation).toBe('90');
+      await userEvent.click(lb.next);
+      await settleLayout();
+      await waitFor(() => {
+        expect(lightboxFrame).not.toHaveClass('is-sliding');
+        expect(lightboxFrame.querySelectorAll('.gallery-slide-ghost')).toHaveLength(0);
+        expect(lb.image).not.toHaveClass('gallery-slide-enter-next');
+        expect(lb.image).not.toHaveClass('gallery-slide-enter-prev');
+      });
+      expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
+      expect(lb.image.dataset.rotation).toBe('0');
+      expectUnrotatedRotation();
+      expectNoHorizontalOverflow();
 
-    await userEvent.click(lb.rotate);
-    await settleLayout();
-    expect(lb.image.dataset.rotation).toBe('90');
-    expectVisibleInViewport(lb.image);
+      await userEvent.click(lb.rotate);
+      await settleLayout();
+      expect(lb.image.dataset.rotation).toBe('90');
+      expectVisibleInViewport(lb.image);
 
-    await userEvent.click(lb.close);
-    await waitFor(() => {
-      expect(lb.dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('lightbox-open');
-      expect(document.activeElement).toBe(inline.expand);
-    });
-    expect(lb.image.dataset.rotation, 'closing resets the image rotation').toBe('0');
+      await userEvent.click(lb.close);
+      await waitFor(() => {
+        expect(lb.dialog.open).toBe(false);
+        expect(document.documentElement).not.toHaveClass('lightbox-open');
+        expect(document.activeElement).toBe(inline.expand);
+      });
+      expect(lb.image.dataset.rotation, 'closing resets the image rotation').toBe('0');
 
-    await userEvent.click(inline.expand);
-    await settleLayout();
-    expect(lb.dialog.open, 'lightbox reopens from the inline image on mobile').toBe(true);
-    expect(lb.image.dataset.rotation, 'reopening resets the image rotation').toBe('0');
-    expectUnrotatedRotation();
-    expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
-    expectNoHorizontalOverflow();
+      await userEvent.click(inline.expand);
+      await settleLayout();
+      expect(lb.dialog.open, 'lightbox reopens from the inline image on mobile').toBe(true);
+      expect(lb.image.dataset.rotation, 'reopening resets the image rotation').toBe('0');
+      expectUnrotatedRotation();
+      expect(lb.counter).toHaveTextContent(`2 / ${project.images.length}`);
+      expectNoHorizontalOverflow();
 
-    await userEvent.click(lb.close);
-    await waitFor(() => {
-      expect(lb.dialog.open).toBe(false);
-      expect(document.documentElement).not.toHaveClass('lightbox-open');
-      expect(document.activeElement).toBe(inline.expand);
-    });
+      await userEvent.click(lb.close);
+      await waitFor(() => {
+        expect(lb.dialog.open).toBe(false);
+        expect(document.documentElement).not.toHaveClass('lightbox-open');
+        expect(document.activeElement).toBe(inline.expand);
+      });
+    } finally {
+      for (const restore of restores) {
+        restore();
+      }
+    }
   },
 };
 
