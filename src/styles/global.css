@@ -1853,6 +1853,10 @@ html.lightbox-open {
   gap: 0.55rem;
 }
 
+.lightbox-rotate {
+  display: none;
+}
+
 .lightbox-stage {
   flex: 1;
   overflow: hidden;
@@ -1874,6 +1878,29 @@ html.lightbox-open {
   object-fit: contain;
 }
 
+.lightbox-image[data-rotation='90'] {
+  rotate: 90deg;
+}
+
+.lightbox-image[data-rotation='180'] {
+  rotate: 180deg;
+}
+
+.lightbox-image[data-rotation='270'] {
+  rotate: 270deg;
+}
+
+/* The element is still the same source image, so it keeps its source
+   aspect ratio. Only the layout width constraint swaps to the frame height
+   for 90/270, letting the rotated visual box fit the frame; the layout box
+   may overflow the frame width or height and is clipped by the stage. */
+.lightbox-image[data-rotation='90'],
+.lightbox-image[data-rotation='270'] {
+  width: min(100cqh, calc(100cqw * var(--gallery-ratio, 16 / 9)));
+  max-width: none;
+  max-height: none;
+}
+
 .lightbox-nav {
   width: 2.3rem;
   height: 2.3rem;
@@ -1885,13 +1912,26 @@ html.lightbox-open {
 }
 
 @media (max-width: 759.98px) {
+  .work-gallery-collapse-inner {
+    margin-inline: calc(-1 * clamp(1.25rem, 4vw, 3.5rem));
+  }
+
   .work-gallery-body {
     padding: 0 0 0.9rem;
+  }
+
+  .embedded-gallery {
+    border-inline: 0;
+    border-radius: 0;
   }
 
   .gallery-stage {
     gap: 0.45rem;
     padding: 0.65rem;
+  }
+
+  .embedded-gallery .gallery-stage {
+    padding: 0.65rem 0;
   }
 
   .embedded-gallery .gallery-image {
@@ -1918,8 +1958,11 @@ html.lightbox-open {
   }
 
   .work-lightbox {
-    width: calc(100vw - 1rem);
-    height: calc(100dvh - 1rem);
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
   }
 
   .lightbox-head {
@@ -1928,13 +1971,42 @@ html.lightbox-open {
   }
 
   .lightbox-stage {
+    position: relative;
     gap: 0.45rem;
-    padding: 0.65rem;
+    padding: 0;
   }
 
-  .lightbox-nav {
+  .lightbox-frame {
+    touch-action: none;
+  }
+
+  .lightbox-prev,
+  .lightbox-next {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
     width: 1.9rem;
     height: 1.9rem;
+    transform: translateY(-50%);
+  }
+
+  .lightbox-prev {
+    left: 0.4rem;
+  }
+
+  .lightbox-next {
+    right: 0.4rem;
+  }
+
+  .lightbox-rotate {
+    display: inline-flex;
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+
+  .lightbox-image {
+    padding: 0;
+    border: 0;
   }
 
   .lightbox-foot {
