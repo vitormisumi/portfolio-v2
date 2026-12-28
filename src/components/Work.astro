@@ -358,6 +358,14 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
               {t.gallery.visit} <span aria-hidden="true">↗</span>
             </a>
             <button
+              class="gallery-nav lightbox-rotate"
+              type="button"
+              aria-label={t.gallery.rotate}
+              data-lightbox-rotate
+            >
+              ⟳
+            </button>
+            <button
               class="gallery-close lightbox-close"
               type="button"
               aria-label={t.gallery.closeImage}
@@ -455,13 +463,14 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
 
   type Lightbox = {
     dialog: HTMLDialogElement;
+    frame: HTMLElement;
     kicker: HTMLElement;
     title: HTMLElement;
     visit: HTMLAnchorElement;
     close: HTMLButtonElement;
     prev: HTMLButtonElement;
     next: HTMLButtonElement;
-    frame: HTMLElement;
+    rotate: HTMLButtonElement;
     image: HTMLImageElement;
     counter: HTMLElement;
     thumbs: HTMLElement;
@@ -489,6 +498,33 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     onLoad: (() => void) | null;
     onError: (() => void) | null;
     onResize: (() => void) | null;
+  };
+
+  type PointerPosition = {
+    x: number;
+    y: number;
+  };
+
+  type SinglePointerState = {
+    id: number;
+    startX: number;
+    startY: number;
+    startPanX: number;
+    startPanY: number;
+    moved: boolean;
+  };
+
+  type PinchState = {
+    distance: number;
+    zoom: number;
+    panX: number;
+    panY: number;
+  };
+
+  type TapState = {
+    time: number;
+    x: number;
+    y: number;
   };
 
   const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -789,37 +825,40 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
     const dialog = section.querySelector<HTMLDialogElement>('dialog[data-work-lightbox]');
     let lightbox: Lightbox | null = null;
     if (dialog) {
+      const frame = dialog.querySelector<HTMLElement>('.lightbox-frame');
       const kicker = dialog.querySelector<HTMLElement>('[data-lightbox-kicker]');
       const title = dialog.querySelector<HTMLElement>('[data-lightbox-title]');
       const visit = dialog.querySelector<HTMLAnchorElement>('[data-lightbox-visit]');
       const close = dialog.querySelector<HTMLButtonElement>('[data-lightbox-close]');
       const prev = dialog.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
       const next = dialog.querySelector<HTMLButtonElement>('[data-lightbox-next]');
-      const frame = dialog.querySelector<HTMLElement>('.lightbox-frame');
+      const rotate = dialog.querySelector<HTMLButtonElement>('[data-lightbox-rotate]');
       const image = dialog.querySelector<HTMLImageElement>('[data-lightbox-image]');
       const counter = dialog.querySelector<HTMLElement>('[data-lightbox-counter]');
       const thumbs = dialog.querySelector<HTMLElement>('[data-lightbox-thumbs]');
       if (
+        frame &&
         kicker &&
         title &&
         visit &&
         close &&
         prev &&
         next &&
-        frame &&
+        rotate &&
         image &&
         counter &&
         thumbs
       ) {
         lightbox = {
           dialog,
+          frame,
           kicker,
           title,
           visit,
           close,
           prev,
           next,
-          frame,
+          rotate,
           image,
           counter,
           thumbs,
@@ -830,6 +869,15 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
 
     let opener: HTMLButtonElement | null = null;
     let lightboxThumbs: HTMLButtonElement[] = [];
+    let rotation = 0;
+    let zoom = 1;
+    let panX = 0;
+    let panY = 0;
+    const activePointers = new Map<number, PointerPosition>();
+    let singlePointer: SinglePointerState | null = null;
+    let pinchState: PinchState | null = null;
+    let lastTap: TapState | null = null;
+    let lastTouchZoomAt = Number.NEGATIVE_INFINITY;
     let busy = false;
     let transitionTimer: number | undefined;
     let transitionPanel: HTMLElement | null = null;
@@ -918,6 +966,61 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       const { image } = surface;
       if (image.complete && image.naturalWidth > 0) return;
       loadingController.start(surface);
+    };
+
+    const setRotation = (value: number) => {
+      rotation = ((value % 360) + 360) % 360;
+      if (lightbox) {
+        lightbox.image.dataset.rotation = String(rotation);
+      }
+    };
+
+    const applyView = () => {
+      if (!lightbox) return;
+      lightbox.image.style.scale = String(zoom);
+      lightbox.image.style.translate = `${panX}px ${panY}px`;
+    };
+
+    const clampPan = () => {
+      if (!lightbox) return;
+      if (zoom <= 1) {
+        zoom = 1;
+        panX = 0;
+        panY = 0;
+        applyView();
+        return;
+      }
+      const image = lightbox.image;
+      const rotated = rotation === 90 || rotation === 270;
+      const baseWidth = rotated ? image.offsetHeight : image.offsetWidth;
+      const baseHeight = rotated ? image.offsetWidth : image.offsetHeight;
+      const overflowX = Math.max(0, (baseWidth * zoom - lightbox.frame.clientWidth) / 2);
+      const overflowY = Math.max(0, (baseHeight * zoom - lightbox.frame.clientHeight) / 2);
+      panX = Math.max(-overflowX, Math.min(overflowX, panX));
+      panY = Math.max(-overflowY, Math.min(overflowY, panY));
+      applyView();
+    };
+
+    const setZoom = (next: number) => {
+      zoom = Math.min(4, Math.max(1, next));
+      if (zoom === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      clampPan();
+    };
+
+    const resetView = () => {
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      activePointers.clear();
+      singlePointer = null;
+      pinchState = null;
+      lastTap = null;
+      lastTouchZoomAt = Number.NEGATIVE_INFINITY;
+      setRotation(0);
+      applyView();
     };
 
     const renderPanel = (gallery: Gallery, index: number, options?: { loading?: boolean }) => {
@@ -1019,6 +1122,9 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       const count = gallery.images.length;
       if (count === 0) return;
       const nextIndex = ((index % count) + count) % count;
+      if (lightbox?.dialog.open) {
+        resetView();
+      }
       const animate = direction !== undefined && count > 1 && !prefersReducedMotion();
       const render = () => {
         activeIndex = nextIndex;
@@ -1048,6 +1154,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       loadingController.finishAll();
       opener = gallery.expand;
       buildLightboxThumbs(gallery);
+      resetView();
       renderLightbox(gallery, activeIndex);
       lightbox.dialog.showModal();
       document.documentElement.classList.add('lightbox-open');
@@ -1158,7 +1265,12 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         if (!gallery || gallery.images.length <= 1) return;
         prefetchGalleryIndex(gallery, activeIndex + offset);
       };
+      const frame = lightbox.frame;
       lightbox.close.addEventListener('click', () => lightbox.dialog.close());
+      lightbox.rotate.addEventListener('click', () => {
+        setRotation(rotation + 90);
+        clampPan();
+      });
 
       lightbox.prev.addEventListener('pointerenter', () => prefetchLightbox(-1));
       lightbox.prev.addEventListener('focus', () => prefetchLightbox(-1));
@@ -1211,6 +1323,7 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
       lightbox.dialog.addEventListener('close', () => {
         slideController.finish();
         loadingController.finishAll();
+        resetView();
         document.documentElement.classList.remove('lightbox-open');
         if (list) {
           list.removeAttribute('inert');
@@ -1220,6 +1333,162 @@ const lightboxInitialImage = activeGallery?.images[0] ?? null;
         opener = null;
         focusTarget?.focus();
       });
+
+      const capturePointer = (pointerId: number) => {
+        try {
+          frame.setPointerCapture(pointerId);
+        } catch {
+          // Synthetic pointer events have no active pointer to capture.
+        }
+      };
+
+      const releasePointer = (pointerId: number) => {
+        try {
+          frame.releasePointerCapture(pointerId);
+        } catch {
+          // Ignore pointers that were not captured.
+        }
+      };
+
+      const pinchDistance = () => {
+        const positions = Array.from(activePointers.values());
+        const first = positions[0];
+        const second = positions[1];
+        if (!first || !second) return 1;
+        return Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
+      };
+
+      const startPinch = () => {
+        pinchState = {
+          distance: pinchDistance(),
+          zoom,
+          panX,
+          panY,
+        };
+        singlePointer = null;
+        lastTap = null;
+      };
+
+      frame.addEventListener('pointerdown', (event) => {
+        if (!lightbox || !lightbox.dialog.open) return;
+        if (event.pointerType === 'mouse') return;
+        event.preventDefault();
+        capturePointer(event.pointerId);
+        activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (activePointers.size === 1) {
+          singlePointer = {
+            id: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            startPanX: panX,
+            startPanY: panY,
+            moved: false,
+          };
+          pinchState = null;
+        } else if (activePointers.size === 2) {
+          startPinch();
+        }
+      });
+
+      frame.addEventListener('pointermove', (event) => {
+        if (!lightbox || !lightbox.dialog.open) return;
+        const position = activePointers.get(event.pointerId);
+        if (!position) return;
+        position.x = event.clientX;
+        position.y = event.clientY;
+        event.preventDefault();
+        if (activePointers.size >= 2 && pinchState) {
+          const distance = pinchDistance();
+          zoom = Math.min(4, Math.max(1, (pinchState.zoom * distance) / pinchState.distance));
+          if (zoom === 1) {
+            panX = 0;
+            panY = 0;
+          }
+          clampPan();
+          return;
+        }
+        if (activePointers.size === 1 && singlePointer?.id === event.pointerId) {
+          const dx = event.clientX - singlePointer.startX;
+          const dy = event.clientY - singlePointer.startY;
+          if (Math.abs(dx) + Math.abs(dy) > 8) {
+            singlePointer.moved = true;
+          }
+          if (zoom > 1) {
+            panX = singlePointer.startPanX + dx;
+            panY = singlePointer.startPanY + dy;
+            clampPan();
+          }
+        }
+      });
+
+      const endPointer = (event: PointerEvent, cancelled: boolean) => {
+        if (!activePointers.has(event.pointerId)) return;
+        releasePointer(event.pointerId);
+        const wasPinch = activePointers.size >= 2 || pinchState !== null;
+        activePointers.delete(event.pointerId);
+        if (wasPinch) {
+          lastTap = null;
+          if (activePointers.size >= 2) {
+            startPinch();
+          } else if (activePointers.size === 1) {
+            const remaining = Array.from(activePointers.entries())[0];
+            if (remaining) {
+              pinchState = null;
+              singlePointer = {
+                id: remaining[0],
+                startX: remaining[1].x,
+                startY: remaining[1].y,
+                startPanX: panX,
+                startPanY: panY,
+                moved: true,
+              };
+            }
+          } else {
+            pinchState = null;
+            singlePointer = null;
+          }
+          return;
+        }
+        const current = singlePointer;
+        singlePointer = null;
+        if (cancelled) {
+          lastTap = null;
+          return;
+        }
+        if (!current || current.id !== event.pointerId || current.moved) {
+          lastTap = null;
+          return;
+        }
+        const now = performance.now();
+        if (
+          lastTap &&
+          now - lastTap.time <= 320 &&
+          Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= 30
+        ) {
+          lastTap = null;
+          setZoom(zoom > 1 ? 1 : 2);
+          lastTouchZoomAt = now;
+          return;
+        }
+        lastTap = { time: now, x: event.clientX, y: event.clientY };
+      };
+
+      frame.addEventListener('pointerup', (event) => endPointer(event, false));
+      frame.addEventListener('pointercancel', (event) => endPointer(event, true));
+
+      frame.addEventListener('dblclick', (event) => {
+        if (!lightbox || !lightbox.dialog.open) return;
+        if (performance.now() - lastTouchZoomAt <= 500) return;
+        event.preventDefault();
+        setZoom(zoom > 1 ? 1 : 2);
+      });
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('resize', () => {
+          if (!lightbox?.dialog.open) return;
+          clampPan();
+        });
+      }
     }
   }
 

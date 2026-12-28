@@ -1,6 +1,6 @@
 import type { Lang } from '../content/site';
 import { content } from '../content/site';
-import { expect, screen, within } from 'storybook/test';
+import { expect, screen, waitFor, within } from 'storybook/test';
 import About from './About.astro';
 import { terminalStoryProjects } from './terminal-fixtures';
 import {
@@ -34,7 +34,7 @@ export const English = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
-    expectDesktopAbout('en');
+    await expectDesktopAbout('en');
   },
 };
 
@@ -43,7 +43,7 @@ export const Portuguese = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
-    expectDesktopAbout('pt');
+    await expectDesktopAbout('pt');
   },
 };
 
@@ -90,7 +90,7 @@ function expectStackedAbout(viewport: 'mobile' | 'tablet', lang: Lang = 'en') {
   expectNoHorizontalOverflow();
 }
 
-function expectDesktopAbout(lang: Lang = 'en') {
+async function expectDesktopAbout(lang: Lang = 'en') {
   expectNoHorizontalOverflow();
   const { section, heading, grid, copy, terminal } = aboutParts(lang);
 
@@ -109,6 +109,60 @@ function expectDesktopAbout(lang: Lang = 'en') {
     Math.abs(terminalRect.top - copyRect.top),
     'about columns align at the top',
   ).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(terminalRect.height - copyRect.height),
+    'about terminal stretches to the copy height',
+  ).toBeLessThanOrEqual(2);
+
+  const history = terminal.querySelector<HTMLElement>('.terminal-history');
+  const body = terminal.querySelector<HTMLElement>('.terminal-body');
+  const form = terminal.querySelector<HTMLFormElement>('.terminal-form');
+  if (!history || !body || !form) {
+    throw new Error('About terminal is missing its history, body or form');
+  }
+
+  await waitFor(() => {
+    expect(form.hidden, 'about terminal form is revealed after init').toBe(false);
+  });
+  await settleLayout();
+
+  const bodyStyle = getComputedStyle(body);
+  const bodyRect = body.getBoundingClientRect();
+  const historyRect = history.getBoundingClientRect();
+  const formRect = form.getBoundingClientRect();
+  expect(
+    Math.abs(historyRect.top - (bodyRect.top + Number.parseFloat(bodyStyle.paddingTop))),
+    'about terminal history fills from the body content top',
+  ).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(formRect.bottom - (bodyRect.bottom - Number.parseFloat(bodyStyle.paddingBottom))),
+    'about terminal form sits at the body content bottom',
+  ).toBeLessThanOrEqual(2);
+
+  const originalNodes = Array.from(history.childNodes);
+  const historyHeight = history.getBoundingClientRect().height;
+  const terminalHeight = terminal.getBoundingClientRect().height;
+  for (let index = 1; index <= 40; index += 1) {
+    const line = document.createElement('p');
+    line.className = 'terminal-output';
+    line.textContent = `overflow line ${index}`;
+    history.append(line);
+  }
+  await settleLayout();
+  expect(
+    history.scrollHeight,
+    'overflowing output scrolls inside the terminal history',
+  ).toBeGreaterThan(history.clientHeight);
+  expect(
+    history.getBoundingClientRect().height,
+    'overflowing output does not grow the terminal history box',
+  ).toBeLessThanOrEqual(historyHeight + 1);
+  expect(
+    Math.abs(terminal.getBoundingClientRect().height - terminalHeight),
+    'overflowing output does not grow the terminal card',
+  ).toBeLessThanOrEqual(1);
+  history.replaceChildren(...originalNodes);
+  await settleLayout();
 
   expectNoHorizontalOverflow();
   return { terminal };
@@ -141,13 +195,91 @@ export const Dark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
-    const { terminal } = expectDesktopAbout();
+    const { terminal } = await expectDesktopAbout();
 
     expect(
       getComputedStyle(terminal).backgroundColor,
       'about terminal uses the dark surface token',
     ).toBe('rgb(20, 18, 15)');
     expect(getComputedStyle(terminal).color, 'about terminal uses the dark text token').toBe(
+      'rgb(236, 231, 220)',
+    );
+  },
+};
+
+function aboutTextParts(lang: Lang = 'en') {
+  const parts = aboutParts(lang);
+  const label = parts.section.querySelector<HTMLElement>('.section-label');
+  const paragraph = parts.section.querySelector<HTMLElement>('.about-paragraph');
+  if (!label || !paragraph) {
+    throw new Error('About is missing its label or paragraph');
+  }
+  return { ...parts, label, paragraph };
+}
+
+export const AccentBackground = {
+  args: { lang: 'en' as Lang },
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const { terminal } = await expectDesktopAbout('en');
+    const { section, heading, label, paragraph } = aboutTextParts('en');
+
+    const sectionStyle = getComputedStyle(section);
+    expect(sectionStyle.backgroundColor, 'about section uses the light accent band').toBe(
+      'rgb(31, 74, 58)',
+    );
+    expect(sectionStyle.backgroundImage, 'about section draws the accent grid texture').toContain(
+      'linear-gradient',
+    );
+    expect(getComputedStyle(heading).color, 'about heading uses accent ink').toBe(
+      'rgb(248, 246, 238)',
+    );
+    expect(getComputedStyle(label).color, 'about label uses accent ink').toBe('rgb(248, 246, 238)');
+    expect(getComputedStyle(paragraph).color, 'about paragraph uses accent ink mix').toBe(
+      'color(srgb 0.972549 0.964706 0.933333 / 0.86)',
+    );
+    expect(
+      getComputedStyle(terminal).backgroundColor,
+      'about terminal keeps the light surface token',
+    ).toBe('rgb(251, 250, 245)');
+    expect(getComputedStyle(terminal).color, 'about terminal keeps the light text token').toBe(
+      'rgb(31, 30, 24)',
+    );
+  },
+};
+
+export const AccentBackgroundDark = {
+  args: { lang: 'en' as Lang },
+  globals: darkGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    expectDarkTheme();
+    const { terminal } = await expectDesktopAbout('en');
+    const { section, heading, label, paragraph } = aboutTextParts('en');
+
+    const sectionStyle = getComputedStyle(section);
+    expect(sectionStyle.backgroundColor, 'about section uses the dark accent band').toBe(
+      'rgb(143, 192, 169)',
+    );
+    expect(sectionStyle.backgroundImage, 'about section draws the accent grid texture').toContain(
+      'linear-gradient',
+    );
+    expect(getComputedStyle(heading).color, 'about heading uses dark accent ink').toBe(
+      'rgb(19, 32, 27)',
+    );
+    expect(getComputedStyle(label).color, 'about label uses dark accent ink').toBe(
+      'rgb(19, 32, 27)',
+    );
+    expect(getComputedStyle(paragraph).color, 'about paragraph uses dark accent ink mix').toBe(
+      'color(srgb 0.0745098 0.12549 0.105882 / 0.86)',
+    );
+    expect(
+      getComputedStyle(terminal).backgroundColor,
+      'about terminal keeps the dark surface token',
+    ).toBe('rgb(20, 18, 15)');
+    expect(getComputedStyle(terminal).color, 'about terminal keeps the dark text token').toBe(
       'rgb(236, 231, 220)',
     );
   },

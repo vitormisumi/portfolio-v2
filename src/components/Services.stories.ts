@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor } from 'storybook/test';
 import Services from './Services.astro';
 import {
   darkGlobals,
+  desktopGlobals,
   expectDarkTheme,
   expectGridColumns,
   expectNoHorizontalOverflow,
@@ -14,6 +15,63 @@ import {
   tabletGlobals,
 } from './story-helpers';
 
+const scriptWaits = new WeakMap<HTMLScriptElement, Promise<void>>();
+let scriptObserver: MutationObserver | undefined;
+
+function matchesComponentScript(script: HTMLScriptElement): boolean {
+  return script.type === 'module' && script.src.includes('Services.astro');
+}
+
+function trackComponentScript(script: HTMLScriptElement): Promise<void> {
+  const existing = scriptWaits.get(script);
+  if (existing) {
+    return existing;
+  }
+  const wait = new Promise<void>((resolve, reject) => {
+    script.addEventListener('load', () => resolve(), { once: true });
+    script.addEventListener(
+      'error',
+      () => reject(new Error('Services component script failed to load')),
+      { once: true },
+    );
+  });
+  scriptWaits.set(script, wait);
+  return wait;
+}
+
+function observeComponentScripts(): void {
+  if (typeof MutationObserver === 'undefined') {
+    return;
+  }
+  if (!scriptObserver) {
+    scriptObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of Array.from(mutation.addedNodes)) {
+          const scripts =
+            node instanceof HTMLScriptElement
+              ? [node]
+              : node instanceof Element
+                ? Array.from(node.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'))
+                : [];
+          for (const script of scripts) {
+            if (matchesComponentScript(script)) {
+              trackComponentScript(script);
+            }
+          }
+        }
+      }
+    });
+  }
+  scriptObserver.observe(document.documentElement, { childList: true, subtree: true });
+}
+
+async function waitForComponentScripts(): Promise<void> {
+  const scripts = Array.from(
+    document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
+  ).filter(matchesComponentScript);
+  await Promise.all(scripts.map((script) => trackComponentScript(script)));
+}
+
 const meta = {
   title: 'Components/Services',
   component: Services,
@@ -23,6 +81,12 @@ const meta = {
       control: 'inline-radio' as const,
       options: ['en', 'pt'],
     },
+  },
+  beforeEach: () => {
+    observeComponentScripts();
+  },
+  afterEach: async () => {
+    await waitForComponentScripts();
   },
 };
 
@@ -63,7 +127,7 @@ function serviceCardParts(card: HTMLElement) {
 
 function expectNoIconAnimations(card: HTMLElement) {
   for (const animated of card.querySelectorAll<SVGElement>(
-    '.icon-dot, .icon-tile, .icon-refresh',
+    '.icon-dot, .icon-layers .layer, .icon-refresh',
   )) {
     expect(getComputedStyle(animated).animationName, 'inactive card icon does not animate').toBe(
       'none',
@@ -92,6 +156,60 @@ function expectCardPanels(cards: HTMLElement[]) {
       `service card ${i + 1} matches the other panel borders`,
     ).toBe(baseBorder);
     expectNoIconAnimations(card);
+  });
+}
+
+const revealReadyClass = 'is-reveal-ready';
+const revealedClass = 'is-revealed';
+const revealTransitionProperties = ['background-color', 'border-color', 'transform', 'opacity'];
+const revealTransitionDurations = ['0.2s', '0.2s', '1.6s', '1.6s'];
+
+function transitionList(value: string): string[] {
+  return value.split(',').map((part) => part.trim());
+}
+
+function expectRevealSettled(cards: HTMLElement[]) {
+  cards.forEach((card, i) => {
+    const style = getComputedStyle(card);
+    expect(style.opacity, `service card ${i + 1} reveal opacity settles`).toBe('1');
+    expect(style.transform, `service card ${i + 1} reveal transform settles`).toBe('none');
+  });
+}
+
+async function waitForRevealSettled() {
+  const { grid, cards } = servicesParts();
+  await waitFor(
+    () => {
+      expect(grid.classList.contains(revealReadyClass), 'services grid is reveal ready').toBe(true);
+      expect(grid.classList.contains(revealedClass), 'services grid is revealed').toBe(true);
+    },
+    { timeout: 4000 },
+  );
+  await waitFor(
+    () => {
+      expectRevealSettled(cards);
+    },
+    { timeout: 4000 },
+  );
+  return { grid, cards };
+}
+
+function expectRevealTransitions(cards: HTMLElement[]) {
+  cards.forEach((card, i) => {
+    const style = getComputedStyle(card);
+    const delay = `${Number((i * 0.3).toFixed(2))}s`;
+    expect(
+      transitionList(style.transitionProperty),
+      `service card ${i + 1} reveal transition properties`,
+    ).toEqual(revealTransitionProperties);
+    expect(
+      transitionList(style.transitionDuration),
+      `service card ${i + 1} reveal transition durations`,
+    ).toEqual(revealTransitionDurations);
+    expect(
+      transitionList(style.transitionDelay),
+      `service card ${i + 1} reveal transition delays`,
+    ).toEqual(['0s', '0s', delay, delay]);
   });
 }
 
@@ -156,6 +274,7 @@ export const Mobile = {
   play: async () => {
     await settleLayout();
     expectViewport('mobile');
+    await waitForRevealSettled();
     expectStackedServices('mobile');
   },
 };
@@ -166,6 +285,7 @@ export const Tablet = {
   play: async () => {
     await settleLayout();
     expectViewport('tablet');
+    await waitForRevealSettled();
     expectStackedServices('tablet');
   },
 };
@@ -175,6 +295,7 @@ export const FocusedIcons = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    await waitForRevealSettled();
     const { cards } = servicesParts();
     expectCardPanels(cards);
 
@@ -237,23 +358,22 @@ export const FocusedIcons = {
     expectNoIconAnimations(websites);
     expectNoIconAnimations(care);
 
-    const tiles = Array.from(apps.querySelectorAll<SVGElement>('.icon-tile'));
-    expect(tiles, 'web apps icon has four dashboard tiles').toHaveLength(4);
-    const tileAnimations = [
-      'service-tile-long',
-      'service-tile-short',
-      'service-tile-long',
-      'service-tile-short',
-    ];
-    tiles.forEach((tile, i) => {
-      const style = getComputedStyle(tile);
-      expect(style.animationName, `tile ${i + 1} loops while card is active`).toBe(
-        tileAnimations[i],
-      );
-      expect(style.animationDuration, `tile ${i + 1} duration`).toBe('2.6s');
-      expect(style.animationTimingFunction, `tile ${i + 1} easing`).toBe('ease-in-out');
-      expect(style.animationIterationCount, `tile ${i + 1} repeats`).toBe('infinite');
-    });
+    const layers = Array.from(apps.querySelectorAll<SVGElement>('.icon-layers .layer'));
+    expect(layers, 'web apps icon has three stacked layers').toHaveLength(3);
+    const topStyle = getComputedStyle(layers[0]!);
+    const middleStyle = getComputedStyle(layers[1]!);
+    const bottomStyle = getComputedStyle(layers[2]!);
+    expect(topStyle.animationName, 'active top layer loops').toBe('service-layer-top');
+    expect(middleStyle.animationName, 'middle layer stays still').toBe('none');
+    expect(bottomStyle.animationName, 'active bottom layer loops').toBe('service-layer-bottom');
+    for (const [name, style] of [
+      ['top', topStyle],
+      ['bottom', bottomStyle],
+    ] as const) {
+      expect(style.animationDuration, `${name} layer duration`).toBe('2s');
+      expect(style.animationTimingFunction, `${name} layer easing`).toBe('ease-in-out');
+      expect(style.animationIterationCount, `${name} layer repeats`).toBe('infinite');
+    }
 
     await userEvent.tab();
     expect(document.activeElement, 'third tab focuses the care link').toBe(careParts.link);
@@ -272,6 +392,15 @@ export const FocusedIcons = {
     expect(refreshStyle.animationDuration, 'refresh icon duration').toBe('4s');
     expect(refreshStyle.animationTimingFunction, 'refresh icon easing').toBe('linear');
     expect(refreshStyle.animationIterationCount, 'refresh icon repeats').toBe('infinite');
+
+    const careSvg = care.querySelector<SVGSVGElement>('.service-icon svg');
+    if (!careSvg) {
+      throw new Error('Care service card is missing its service icon SVG');
+    }
+    expect(
+      getComputedStyle(careSvg).overflow,
+      'care icon SVG overflow is visible so the rotated refresh arrow is not clipped',
+    ).toBe('visible');
   },
 };
 
@@ -280,6 +409,7 @@ export const Focus = {
   play: async () => {
     await settleLayout();
     expectViewport('desktop');
+    await waitForRevealSettled();
     const { cards } = servicesParts();
     expectCardPanels(cards);
 
@@ -333,6 +463,7 @@ export const Dark = {
     await settleLayout();
     expectViewport('desktop');
     expectDarkTheme();
+    await waitForRevealSettled();
     const { cards } = expectDesktopServices();
 
     for (const card of cards) {
@@ -347,5 +478,21 @@ export const Dark = {
         'rgb(236, 231, 220)',
       );
     }
+  },
+};
+
+export const ScrollReveal = {
+  args: { lang: 'en' as Lang },
+  globals: desktopGlobals,
+  play: async () => {
+    await settleLayout();
+    expectViewport('desktop');
+    const { grid, cards } = await waitForRevealSettled();
+    expect(
+      grid.classList.contains(revealReadyClass) && grid.classList.contains(revealedClass),
+      'services grid keeps its reveal-ready and revealed classes',
+    ).toBe(true);
+    expectRevealTransitions(cards);
+    expectRevealSettled(cards);
   },
 };

@@ -122,6 +122,7 @@ export interface SiteContent {
       enlarge: string;
       enlargeLabel: string;
       closeImage: string;
+      rotate: string;
     };
   };
   services: {
@@ -232,7 +233,7 @@ export const content: Record<Lang, SiteContent> = {
           description: 'list sections and projects',
         },
         open: {
-          usage: 'open <section|social|project>',
+          usage: 'open <target>',
           description: 'open a section, social profile, or project',
         },
         work: {
@@ -289,7 +290,7 @@ export const content: Record<Lang, SiteContent> = {
         sectionsLabel: 'sections',
         projectsLabel: 'projects',
         noProjects: 'no projects yet',
-        openMissing: 'usage: open <section|social|project>',
+        openMissing: 'usage: open <target>',
         openUnknown: 'open: unknown target: {target}',
         openAmbiguous: 'open: ambiguous project: {target} ({matches})',
         openHint: 'try: open work, open github, or open <project>',
@@ -326,6 +327,7 @@ export const content: Record<Lang, SiteContent> = {
         enlarge: 'Enlarge',
         enlargeLabel: 'Enlarge screenshot of',
         closeImage: 'Close enlarged image',
+        rotate: 'Rotate image',
       },
     },
     services: {
@@ -477,7 +479,7 @@ export const content: Record<Lang, SiteContent> = {
           description: 'lista seções e projetos',
         },
         open: {
-          usage: 'open <seção|rede|projeto>',
+          usage: 'open <alvo>',
           description: 'abre uma seção, rede social ou projeto',
         },
         work: {
@@ -534,7 +536,7 @@ export const content: Record<Lang, SiteContent> = {
         sectionsLabel: 'seções',
         projectsLabel: 'projetos',
         noProjects: 'nenhum projeto ainda',
-        openMissing: 'uso: open <seção|rede|projeto>',
+        openMissing: 'uso: open <alvo>',
         openUnknown: 'open: destino desconhecido: {target}',
         openAmbiguous: 'open: projeto ambíguo: {target} ({matches})',
         openHint: 'tente: open work, open github ou open <projeto>',
@@ -571,6 +573,7 @@ export const content: Record<Lang, SiteContent> = {
         enlarge: 'Ampliar',
         enlargeLabel: 'Ampliar captura de',
         closeImage: 'Fechar imagem ampliada',
+        rotate: 'Girar imagem',
       },
     },
     services: {

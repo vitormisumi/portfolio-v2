@@ -1975,6 +1975,10 @@ html.lightbox-open {
   gap: 0.55rem;
 }
 
+.lightbox-rotate {
+  display: none;
+}
+
 .lightbox-stage {
   flex: 1;
   overflow: hidden;
@@ -1996,6 +2000,29 @@ html.lightbox-open {
   object-fit: contain;
 }
 
+.lightbox-image[data-rotation='90'] {
+  rotate: 90deg;
+}
+
+.lightbox-image[data-rotation='180'] {
+  rotate: 180deg;
+}
+
+.lightbox-image[data-rotation='270'] {
+  rotate: 270deg;
+}
+
+/* The element is still the same source image, so it keeps its source
+   aspect ratio. Only the layout width constraint swaps to the frame height
+   for 90/270, letting the rotated visual box fit the frame; the layout box
+   may overflow the frame width or height and is clipped by the stage. */
+.lightbox-image[data-rotation='90'],
+.lightbox-image[data-rotation='270'] {
+  width: min(100cqh, calc(100cqw * var(--gallery-ratio, 16 / 9)));
+  max-width: none;
+  max-height: none;
+}
+
 .lightbox-nav {
   width: 2.3rem;
   height: 2.3rem;
@@ -2007,13 +2034,26 @@ html.lightbox-open {
 }
 
 @media (max-width: 759.98px) {
+  .work-gallery-collapse-inner {
+    margin-inline: calc(-1 * clamp(1.25rem, 4vw, 3.5rem));
+  }
+
   .work-gallery-body {
     padding: 0 0 0.9rem;
+  }
+
+  .embedded-gallery {
+    border-inline: 0;
+    border-radius: 0;
   }
 
   .gallery-stage {
     gap: 0.45rem;
     padding: 0.65rem;
+  }
+
+  .embedded-gallery .gallery-stage {
+    padding: 0.65rem 0;
   }
 
   .embedded-gallery .gallery-image {
@@ -2040,8 +2080,11 @@ html.lightbox-open {
   }
 
   .work-lightbox {
-    width: calc(100vw - 1rem);
-    height: calc(100dvh - 1rem);
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
   }
 
   .lightbox-head {
@@ -2050,13 +2093,42 @@ html.lightbox-open {
   }
 
   .lightbox-stage {
+    position: relative;
     gap: 0.45rem;
-    padding: 0.65rem;
+    padding: 0;
   }
 
-  .lightbox-nav {
+  .lightbox-frame {
+    touch-action: none;
+  }
+
+  .lightbox-prev,
+  .lightbox-next {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
     width: 1.9rem;
     height: 1.9rem;
+    transform: translateY(-50%);
+  }
+
+  .lightbox-prev {
+    left: 0.4rem;
+  }
+
+  .lightbox-next {
+    right: 0.4rem;
+  }
+
+  .lightbox-rotate {
+    display: inline-flex;
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+
+  .lightbox-image {
+    padding: 0;
+    border: 0;
   }
 
   .lightbox-foot {
@@ -2146,6 +2218,7 @@ html.lightbox-open {
   display: block;
   width: 1.25rem;
   height: 1.25rem;
+  overflow: visible;
 }
 
 .service-title {
@@ -2220,26 +2293,23 @@ html.lightbox-open {
   transform: translateX(2px);
 }
 
-/* Looping icon animations while a card is active */
-
-.icon-tile {
-  transform-box: fill-box;
-  vector-effect: non-scaling-stroke;
-}
-
-.icon-tile--top {
-  transform-origin: 50% 0%;
-}
-
-.icon-tile--bottom {
-  transform-origin: 50% 100%;
-}
+/* Icon motion while a card is active */
 
 .icon-refresh {
   transform-origin: 12px 12px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .service-card:hover .layer--top,
+  .service-card:focus-within .layer--top {
+    animation: service-layer-top 2s ease-in-out infinite;
+  }
+
+  .service-card:hover .layer--bottom,
+  .service-card:focus-within .layer--bottom {
+    animation: service-layer-bottom 2s ease-in-out infinite;
+  }
+
   .service-card:hover .icon-dot,
   .service-card:focus-within .icon-dot {
     animation: service-dot 1.6s ease-in-out infinite;
@@ -2255,26 +2325,26 @@ html.lightbox-open {
     animation-delay: 0.52s;
   }
 
-  .service-card:hover .icon-tile,
-  .service-card:focus-within .icon-tile {
-    animation-duration: 2.6s;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-  }
-
-  .service-card:hover .icon-tile--long,
-  .service-card:focus-within .icon-tile--long {
-    animation-name: service-tile-long;
-  }
-
-  .service-card:hover .icon-tile--short,
-  .service-card:focus-within .icon-tile--short {
-    animation-name: service-tile-short;
-  }
-
   .service-card:hover .icon-refresh,
   .service-card:focus-within .icon-refresh {
     animation: service-spin 4s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .services-grid.is-reveal-ready .service-card {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--reveal-index, 0) * 300ms),
+      opacity 1.6s ease calc(var(--reveal-index, 0) * 300ms);
+  }
+
+  .services-grid.is-revealed .service-card {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -2288,29 +2358,29 @@ html.lightbox-open {
   }
 }
 
-@keyframes service-tile-long {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.5556);
-  }
-}
-
-@keyframes service-tile-short {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(1.8);
-  }
-}
-
 @keyframes service-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes service-layer-top {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes service-layer-bottom {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(1.5px);
   }
 }
 
@@ -2336,11 +2406,37 @@ html.lightbox-open {
 
 /* About ------------------------------------------------------------------ */
 
+.about-section {
+  background-color: var(--accent);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent-ink) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent-ink) 6%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 56px 56px;
+  border-top-color: var(--accent);
+  border-bottom: 1px solid var(--accent);
+}
+
+.about-section .section-label {
+  color: var(--accent-ink);
+}
+
+.about-section .section-title {
+  color: var(--accent-ink);
+}
+
+.about-section .about-paragraph {
+  color: color-mix(in srgb, var(--accent-ink) 86%, transparent);
+}
+
 .about-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: clamp(2rem, 5vw, 4rem);
-  align-items: start;
+  align-items: stretch;
 }
 
 .about-copy {
@@ -2361,6 +2457,30 @@ html.lightbox-open {
 
 .about-paragraph + .about-paragraph {
   margin-top: 1rem;
+}
+
+@media (min-width: 860px) {
+  .about-grid .terminal-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .about-grid .terminal-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .about-grid .terminal-history {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .about-grid .terminal-form {
+    flex-shrink: 0;
+  }
 }
 
 /* Contact ---------------------------------------------------------------- */
